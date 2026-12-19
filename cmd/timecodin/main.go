@@ -1,0 +1,235 @@
+// Command TimeCodin is the single binary: `timecodin serve` runs the server, and
+// `timecodin user create` provisions users on a self-hosted instance.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/davidamunga/timecodin/internal/agenthook"
+	"github.com/davidamunga/timecodin/internal/api"
+	"github.com/davidamunga/timecodin/internal/demo"
+	"github.com/davidamunga/timecodin/internal/store"
+	"github.com/davidamunga/timecodin/web"
+)
+
+func main() {
+	if len(os.Args) < 2 {
+		usage()
+		os.Exit(2)
+	}
+	var err error
+	switch os.Args[1] {
+	case "serve":
+		err = serve(os.Args[2:])
+	case "user":
+		err = user(os.Args[2:])
+	case "backup":
+		err = backup(os.Args[2:])
+	case "hook":
+		err = hook(os.Args[2:])
+	case "agent":
+		err = agentCmd(os.Args[2:])
+	default:
+		usage()
+		os.Exit(2)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(1)
+	}
+}
+
+func usage() {
+	fmt.Fprintln(os.Stderr, `usage:
+  timecodin serve [-addr :8080] [-db path|postgres://...] [-signup] [-demo]
+  timecodin user create <username> [-db path]
+  timecodin backup [-db path] <file>
+  timecodin agent install|uninstall|status   track Claude Code sessions
+  timecodin hook <agent>                     called by an agent's hooks (JSON on stdin)`)
+}
+
+func defaultDB() string {
+	if v := os.Getenv("TIMECODIN_DB"); v != "" {
+		return v
+	}
+	return filepath.Join(agenthook.DataDir(), "timecodin.db")
+}
+
+func serve(args []string) error {
+	fs := flag.NewFlagSet("serve", flag.ExitOnError)
+	addr := fs.String("addr", envOr("TIMECODIN_ADDR", "127.0.0.1:8080"), "listen address")
+	dbPath := fs.String("db", defaultDB(), "SQLite file path, or a postgres:// URL")
+	metricsOn := fs.Bool("metrics", os.Getenv("TIMECODIN_METRICS") == "true", "serve Prometheus metrics at /metrics")
+	metricsToken := fs.String("metrics-token", os.Getenv("TIMECODIN_METRICS_TOKEN"), "bearer token required to read /metrics")
+	admins := fs.String("admin", os.Getenv("TIMECODIN_ADMINS"), "comma-separated usernames that may open the server admin page (default: the first account)")
+	signup := fs.Bool("signup", os.Getenv("TIMECODIN_SIGNUP") == "true", "allow anyone to create an account (for a public instance)")
+	demoMode := fs.Bool("demo", os.Getenv("TIMECODIN_DEMO") == "true", "seed a read-only demo account with sample data and offer it on the login page")
+	publicURL := fs.String("public-url", os.Getenv("TIMECODIN_PUBLIC_URL"), "address people reach this server at, e.g. https://timecodin.example.com (for sign-in callbacks)")
+	ghID := fs.String("github-client-id", os.Getenv("TIMECODIN_GITHUB_CLIENT_ID"), "GitHub OAuth app client ID, to offer sign-in with GitHub")
+	ghSecret := fs.String("github-client-secret", os.Getenv("TIMECODIN_GITHUB_CLIENT_SECRET"), "GitHub OAuth app client secret (prefer the env var)")
+	googleID := fs.String("google-client-id", os.Getenv("TIMECODIN_GOOGLE_CLIENT_ID"), "Google OAuth client ID, to offer sign-in with Google")
+	googleSecret := fs.String("google-client-secret", os.Getenv("TIMECODIN_GOOGLE_CLIENT_SECRET"), "Google OAuth client secret (prefer the env var)")
+	oidcIssuer := fs.String("oidc-issuer", os.Getenv("TIMECODIN_OIDC_ISSUER"), "OpenID Connect issuer URL, to offer sign-in with your identity provider")
+	oidcID := fs.String("oidc-client-id", os.Getenv("TIMECODIN_OIDC_CLIENT_ID"), "OIDC client ID")
+	oidcSecret := fs.String("oidc-client-secret", os.Getenv("TIMECODIN_OIDC_CLIENT_SECRET"), "OIDC client secret (prefer the env var)")
+	oidcName := fs.String("oidc-name", envOr("TIMECODIN_OIDC_NAME", "SSO"), "label for the OIDC sign-in button")
+	fs.Parse(args)
+
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	st, err := store.Open(context.Background(), *dbPath)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+
+	// Local-first: on a fresh database, create a default user and print the
+	// key so a single-user install works immediately.
+	// A demo instance is for visitors, so it skips this.
+	if n, err := st.UserCount(context.Background()); err == nil && n == 0 && !*demoMode {
+		u, key, err := st.CreateUser(context.Background(), defaultUsername())
+		if err != nil {
+			return err
+		}
+		fmt.Printf("\nCreated user %q. API key: %s\n", u.Username, key)
+		fmt.Printf("Add to ~/.wakatime.cfg:\n\n[settings]\napi_url = http://%s/api\napi_key = %s\n\n", publicAddr(*addr), key)
+	}
+
+	// A private instance (no open signup) may forward to its own network, such
+	// as a team server on the LAN; a public one may not.
+	var adminList []string
+	for _, a := range strings.Split(*admins, ",") {
+		if a = strings.TrimSpace(strings.ToLower(a)); a != "" {
+			adminList = append(adminList, a)
+		}
+	}
+	cfg := api.Config{Metrics: *metricsOn || *metricsToken != "", MetricsToken: *metricsToken, Admins: adminList, AllowSignup: *signup, UI: web.UI(), ForwardPrivate: !*signup, PublicURL: *publicURL}
+	if *ghID != "" && *ghSecret != "" {
+		cfg.OAuth = append(cfg.OAuth, api.GitHubProvider(*ghID, *ghSecret))
+	}
+	if *googleID != "" && *googleSecret != "" {
+		cfg.OAuth = append(cfg.OAuth, api.GoogleProvider(*googleID, *googleSecret))
+	}
+	if *oidcIssuer != "" && *oidcID != "" {
+		cfg.OAuth = append(cfg.OAuth, api.OIDCProvider("oidc", *oidcName, *oidcIssuer, *oidcID, *oidcSecret))
+	}
+	if *demoMode {
+		began := time.Now()
+		if err := demo.Seed(context.Background(), st, time.Now()); err != nil {
+			return err
+		}
+		log.Info("demo ready", "username", demo.Username, "password", demo.Password, "took", time.Since(began).Round(time.Millisecond))
+		cfg.Demo = &api.DemoAccount{Username: demo.Username, Password: demo.Password, Org: demo.OrgSlug}
+	}
+
+	app := api.New(st, log, cfg)
+	srv := &http.Server{
+		Addr:              *addr,
+		Handler:           app.Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	app.StartForwarder(ctx)
+	app.StartDigests(ctx)
+	go func() {
+		<-ctx.Done()
+		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		srv.Shutdown(shutdown)
+	}()
+	log.Info("listening", "addr", *addr, "db", *dbPath)
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+// backup copies a SQLite database to a new file; safe while serving.
+func backup(args []string) error {
+	fs := flag.NewFlagSet("backup", flag.ExitOnError)
+	dbPath := fs.String("db", defaultDB(), "SQLite file path")
+	fs.Parse(args)
+	if fs.NArg() != 1 {
+		usage()
+		return errors.New("expected: backup <file>")
+	}
+	out := fs.Arg(0)
+	if err := store.Backup(context.Background(), *dbPath, out); err != nil {
+		return err
+	}
+	info, err := os.Stat(out)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Wrote %s (%.1f MB)\n", out, float64(info.Size())/1e6)
+	return nil
+}
+
+func user(args []string) error {
+	if len(args) < 2 || args[0] != "create" {
+		usage()
+		return errors.New("expected: user create <username>")
+	}
+	fs := flag.NewFlagSet("user", flag.ExitOnError)
+	dbPath := fs.String("db", defaultDB(), "SQLite file path, or a postgres:// URL")
+	fs.Parse(args[2:])
+	st, err := store.Open(context.Background(), *dbPath)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	u, key, err := st.CreateUser(context.Background(), args[1])
+	if err != nil {
+		return err
+	}
+	fmt.Printf("user: %s\napi key: %s\n", u.Username, key)
+	return nil
+}
+
+func envOr(k, def string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return def
+}
+
+// defaultUsername names the first local user after the OS account when that is
+// a valid slug, since the username is also the personal organization's slug.
+// publicAddr turns a listen address such as ":8080" into one an editor can
+// reach on this machine.
+func publicAddr(addr string) string {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return addr
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "localhost"
+	}
+	return net.JoinHostPort(host, port)
+}
+
+func defaultUsername() string {
+	name := strings.ToLower(os.Getenv("USER"))
+	name = strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+			return r
+		}
+		return -1
+	}, name)
+	if store.ValidSlug(name) {
+		return name
+	}
+	return "timecodin-user"
+}

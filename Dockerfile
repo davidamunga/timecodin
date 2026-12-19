@@ -1,0 +1,34 @@
+# syntax=docker/dockerfile:1
+# TimeCodin in one small image: the web UI is built, embedded in the Go binary,
+# and the binary runs alone on a distroless base. Data lives in /data.
+
+FROM node:22-alpine AS web
+WORKDIR /src/web
+RUN corepack enable
+COPY web/package.json web/pnpm-lock.yaml ./
+# A private registry, if you use one: docker build --secret id=npmrc,src=$HOME/.npmrc .
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc pnpm install --frozen-lockfile
+COPY web/ ./
+RUN pnpm build
+
+FROM golang:1.26-alpine AS server
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd ./cmd
+COPY internal ./internal
+COPY web/embed.go ./web/
+COPY --from=web /src/web/dist ./web/dist
+# SQLite is pure Go here, so the binary needs no C libraries.
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/timecodin ./cmd/timecodin
+RUN mkdir -p /out/data
+
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=server /out/timecodin /timecodin
+COPY --from=server --chown=65532:65532 /out/data /data
+ENV TIMECODIN_ADDR=:8080 \
+    TIMECODIN_DB=/data/timecodin.db
+VOLUME /data
+EXPOSE 8080
+ENTRYPOINT ["/timecodin"]
+CMD ["serve"]
