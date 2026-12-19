@@ -1,0 +1,345 @@
+// Package api exposes the WakaTime-compatible HTTP API.
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/davidamunga/timecodin/internal/heartbeat"
+	"github.com/davidamunga/timecodin/internal/store"
+)
+
+const (
+	maxBodyBytes = 4 << 20
+	maxBulk      = 500 // wakatime.com documents 25; be lenient for offline queues
+)
+
+// Config holds server behaviour switches.
+type Config struct {
+	// AllowSignup enables POST /api/auth/register. Off by default: a
+	// self-hosted instance should not let strangers create accounts.
+	AllowSignup bool
+	// Admins are the usernames that may open the server admin page. Empty
+	// means the first account made.
+	Admins []string
+	// Metrics serves Prometheus metrics at /metrics, behind MetricsToken
+	// (a bearer token) when one is set.
+	Metrics      bool
+	MetricsToken string
+	// Demo, when set, is a shared account whose credentials the login page
+	// shows. The API refuses every change made by that account, so visitors
+	// cannot lock each other out or wipe the sample data.
+	Demo *DemoAccount
+	// ForwardPrivate lets users forward heartbeats to loopback and private
+	// network addresses. Leave it off on a public instance.
+	ForwardPrivate bool
+	// UI is the built dashboard (index at "_shell.html"). Nil serves the API only.
+	UI fs.FS
+	// OAuth are the outside sign-in providers offered on the login page.
+	OAuth []*OAuthProvider
+	// PublicURL is the address people reach the server at, such as
+	// https://timecodin.example.com, used for sign-in callbacks.
+	PublicURL string
+}
+
+type Server struct {
+	store   store.Store
+	log     *slog.Logger
+	cfg     Config
+	timeout float64
+	limiter *failureLimiter
+	ingest  *ingestLimiter
+
+	insightCache insightsCache
+
+	forwardKick chan struct{}
+	digestFails failCounter
+	metrics     *metrics
+}
+
+func New(s store.Store, log *slog.Logger, cfg Config) *Server {
+	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), metrics: newMetrics()}
+}
+
+type ctxKey struct{}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte("ok")) })
+
+	// wakatime-cli appends "/users/current/..." directly to the configured
+	// api_url, so the same routes are served with and without "/v1": users can
+	// set api_url to http://host/api or http://host/api/v1 (WakaTime's own form).
+	for _, p := range []string{"/api", "/api/v1", "/api/compat/wakatime/v1"} {
+		mux.HandleFunc("POST "+p+"/users/{user}/heartbeats", s.auth(s.limitIngest(s.postHeartbeats)))
+		mux.HandleFunc("POST "+p+"/users/{user}/heartbeats.bulk", s.auth(s.limitIngest(s.postHeartbeats)))
+		mux.HandleFunc("GET "+p+"/users/{user}/heartbeats", s.auth(s.getHeartbeats))
+		mux.HandleFunc("GET "+p+"/users/{user}/durations", s.auth(s.getDurations))
+		mux.HandleFunc("GET "+p+"/users/{user}/summaries", s.auth(s.getSummaries))
+		mux.HandleFunc("GET "+p+"/users/{user}/stats", s.auth(s.getStats))
+		mux.HandleFunc("GET "+p+"/users/{user}/stats/{range}", s.auth(s.getStats))
+		mux.HandleFunc("GET "+p+"/users/{user}/all_time_since_today", s.auth(s.getAllTime))
+		mux.HandleFunc("GET "+p+"/users/{user}/projects", s.auth(s.getWakaProjects))
+		mux.HandleFunc("GET "+p+"/leaders", s.getLeaders)
+		// The CLI polls "statusbar", the public docs say "status_bar".
+		mux.HandleFunc("GET "+p+"/users/{user}/statusbar/today", s.auth(s.getStatusBar))
+		mux.HandleFunc("GET "+p+"/users/{user}/status_bar/today", s.auth(s.getStatusBar))
+	}
+	s.authRoutes(mux)
+	s.accountRoutes(mux)
+	s.portabilityRoutes(mux)
+	s.forwardRoutes(mux)
+	s.inviteRoutes(mux)
+	s.publicRoutes(mux)
+	s.insightsRoutes(mux)
+	s.rulesRoutes(mux)
+	s.oauthRoutes(mux)
+	s.twoFactorRoutes(mux)
+	s.tokenRoutes(mux)
+	s.adminRoutes(mux)
+	s.metricsRoutes(mux)
+	s.auditRoutes(mux)
+	s.agentRoutes(mux)
+	if s.cfg.UI != nil {
+		mux.Handle("/", s.spa())
+	}
+	return s.logging(mux)
+}
+
+// auth authenticates via an API key ("Authorization: Basic base64(key)", a
+// Bearer token, or ?api_key=) or, for the web UI, a session cookie. It checks
+// that the {user} path segment is "current" or the caller's own username.
+func (s *Server) auth(next func(http.ResponseWriter, *http.Request, store.User)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		u, ok := s.authenticate(w, r)
+		if !ok {
+			return
+		}
+		if name := r.PathValue("user"); name != "current" && name != u.Username {
+			writeErr(w, http.StatusForbidden, "forbidden")
+			return
+		}
+		next(w, r, u)
+	}
+}
+
+type hbResult struct {
+	Data  any `json:"data,omitempty"`
+	Error any `json:"error,omitempty"`
+}
+
+// postHeartbeats handles both the single (object) and bulk (array) forms.
+// The bulk response is {"responses": [[{"data": {...}}, 201], ...]}.
+func (s *Server) postHeartbeats(w http.ResponseWriter, r *http.Request, u store.User) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	if err != nil {
+		writeErr(w, http.StatusRequestEntityTooLarge, "body too large")
+		return
+	}
+	body = trimSpace(body)
+	if len(body) == 0 {
+		writeErr(w, http.StatusBadRequest, "empty body")
+		return
+	}
+	single := body[0] == '{'
+
+	var in []heartbeat.Heartbeat
+	if single {
+		var h heartbeat.Heartbeat
+		if err := json.Unmarshal(body, &h); err != nil {
+			writeErr(w, http.StatusBadRequest, "invalid json: "+err.Error())
+			return
+		}
+		in = []heartbeat.Heartbeat{h}
+	} else if err := json.Unmarshal(body, &in); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid json: "+err.Error())
+		return
+	}
+	if len(in) > maxBulk {
+		writeErr(w, http.StatusBadRequest, "too many heartbeats in one request")
+		return
+	}
+
+	ua := r.Header.Get("User-Agent")
+	machine := r.Header.Get("X-Machine-Name")
+	statuses := make([]int, len(in))
+	errs := make([]string, len(in))
+	var valid []heartbeat.Heartbeat
+	var validIdx []int
+	for i := range in {
+		h := &in[i]
+		if err := h.Validate(); err != nil {
+			statuses[i], errs[i] = http.StatusBadRequest, err.Error()
+			continue
+		}
+		if h.UserAgent == "" {
+			h.UserAgent = ua
+		}
+		if h.Machine == "" {
+			h.Machine = machine
+		}
+		h.Editor, h.OS = heartbeat.ParseUserAgent(h.UserAgent)
+		valid = append(valid, *h)
+		validIdx = append(validIdx, i)
+	}
+
+	ids := []int64(nil)
+	if len(valid) > 0 {
+		var added int
+		ids, added, err = s.store.InsertHeartbeats(r.Context(), u.ID, valid)
+		s.metrics.heartbeats.Add(int64(added))
+		if err != nil {
+			s.log.Error("insert heartbeats", "err", err)
+			writeErr(w, http.StatusInternalServerError, "could not store heartbeats")
+			return
+		}
+	}
+	ok := 0
+	results := make([][2]any, len(in))
+	for i := range in {
+		if statuses[i] != 0 {
+			results[i] = [2]any{hbResult{Error: errs[i]}, statuses[i]}
+		}
+	}
+	for k, i := range validIdx {
+		ok++
+		results[i] = [2]any{hbResult{Data: map[string]any{
+			"id": strconv.FormatInt(ids[k], 10), "entity": in[i].Entity, "type": in[i].Type, "time": in[i].Time,
+		}}, http.StatusCreated}
+	}
+	if ok == 0 {
+		writeErr(w, http.StatusBadRequest, "no valid heartbeat given")
+		return
+	}
+	if single {
+		writeJSON(w, http.StatusAccepted, results[0][0])
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"responses": results})
+}
+
+func (s *Server) getHeartbeats(w http.ResponseWriter, r *http.Request, u store.User) {
+	from, to, ok := dayRange(w, r)
+	if !ok {
+		return
+	}
+	hbs, err := s.store.Heartbeats(r.Context(), u.ID, from, to)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "query failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"data": hbs})
+}
+
+func (s *Server) getDurations(w http.ResponseWriter, r *http.Request, u store.User) {
+	from, to, ok := dayRange(w, r)
+	if !ok {
+		return
+	}
+	_, hbs, err := s.activity(r.Context(), u.ID, from, to, s.timeout)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "query failed")
+		return
+	}
+	ds := heartbeat.ComputeDurations(hbs, s.timeout)
+	if ds == nil {
+		ds = []heartbeat.Duration{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"data": ds, "start": time.Unix(int64(from), 0).UTC(), "end": time.Unix(int64(to), 0).UTC(),
+	})
+}
+
+// getStatusBar returns today's total, shaped like WakaTime's status bar
+// endpoint, which the editor plugins poll to render the "Xh Ym" label.
+func (s *Server) getStatusBar(w http.ResponseWriter, r *http.Request, u store.User) {
+	now := time.Now()
+	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	spans, _, err := s.activity(r.Context(), u.ID, float64(start.Unix()), float64(start.AddDate(0, 0, 1).Unix()), s.timeout)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "query failed")
+		return
+	}
+	var secs float64
+	lo, hi := float64(start.Unix()), float64(start.AddDate(0, 0, 1).Unix())
+	for _, sp := range spans {
+		secs += max(0, min(sp.Start+sp.Duration, hi)-max(sp.Start, lo))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{
+		"grand_total": map[string]any{
+			"decimal":       strconv.FormatFloat(secs/3600, 'f', 2, 64),
+			"digital":       digital(secs),
+			"hours":         int(secs) / 3600,
+			"minutes":       int(secs) % 3600 / 60,
+			"text":          humanText(secs),
+			"total_seconds": secs,
+		},
+		"range": map[string]any{"start": start.UTC(), "end": start.AddDate(0, 0, 1).UTC(), "timezone": now.Location().String()},
+	}})
+}
+
+// dayRange parses ?date=YYYY-MM-DD (default today, server local time) and
+// ?timezone=... into a [from, to) epoch range.
+func dayRange(w http.ResponseWriter, r *http.Request) (from, to float64, ok bool) {
+	loc := time.Local
+	if tz := r.URL.Query().Get("timezone"); tz != "" {
+		l, err := time.LoadLocation(tz)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, "invalid timezone")
+			return 0, 0, false
+		}
+		loc = l
+	}
+	day := time.Now().In(loc)
+	if d := r.URL.Query().Get("date"); d != "" {
+		t, err := time.ParseInLocation("2006-01-02", d, loc)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, "date must be YYYY-MM-DD")
+			return 0, 0, false
+		}
+		day = t
+	}
+	start := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, loc)
+	return float64(start.Unix()), float64(start.AddDate(0, 0, 1).Unix()), true
+}
+
+func (s *Server) logging(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		sw := &statusWriter{ResponseWriter: w, status: 200}
+		req := r.WithContext(context.WithValue(r.Context(), ctxKey{}, start))
+		next.ServeHTTP(sw, req)
+		s.metrics.observe(r.Method, req.Pattern, sw.status, time.Since(start))
+		s.log.Info("request", "method", r.Method, "path", r.URL.Path, "status", sw.status, "dur", time.Since(start).Round(time.Microsecond))
+	})
+}
+
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusWriter) WriteHeader(c int) { w.status = c; w.ResponseWriter.WriteHeader(c) }
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+func trimSpace(b []byte) []byte {
+	for len(b) > 0 && (b[0] == ' ' || b[0] == '\n' || b[0] == '\t' || b[0] == '\r') {
+		b = b[1:]
+	}
+	return b
+}
