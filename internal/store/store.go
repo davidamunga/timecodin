@@ -1,0 +1,179 @@
+// Package store defines persistence for TimeCodin. SQLite backs local mode;
+// a Postgres implementation will back the hosted mode behind this interface.
+package store
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/davidamunga/timecodin/internal/heartbeat"
+)
+
+var ErrNotFound = errors.New("not found")
+
+type User struct {
+	ID       int64
+	Username string
+}
+
+type Store interface {
+	// CreateUser creates a user and returns it with a newly generated API key.
+	// The key is returned only once; only its hash is stored.
+	CreateUser(ctx context.Context, username string) (User, string, error)
+	// UserByAPIKey resolves an API key to its user. Returns ErrNotFound.
+	UserByAPIKey(ctx context.Context, key string) (User, error)
+	UserCount(ctx context.Context) (int, error)
+
+	// Web login. Passwords are stored as bcrypt hashes supplied by the caller.
+	SetPassword(ctx context.Context, userID int64, hash string) error
+	// UserForLogin returns the user and stored password hash ("" if none set).
+	UserForLogin(ctx context.Context, username string) (User, string, error)
+	// CreateSession returns an opaque token valid for ttl; only its hash is stored.
+	CreateSession(ctx context.Context, userID int64, ttl time.Duration) (string, error)
+	// UserBySession resolves an unexpired session token. Returns ErrNotFound.
+	UserBySession(ctx context.Context, token string) (User, error)
+	DeleteSession(ctx context.Context, token string) error
+
+	// InsertHeartbeats stores heartbeats, ignoring exact duplicates. It returns
+	// per-heartbeat IDs (existing ID for duplicates) in input order, and how
+	// many of them were new.
+	InsertHeartbeats(ctx context.Context, userID int64, hbs []heartbeat.Heartbeat) (ids []int64, added int, err error)
+	// Heartbeats returns heartbeats with from <= time < to, ordered by time.
+	Heartbeats(ctx context.Context, userID int64, from, to float64) ([]heartbeat.Heartbeat, error)
+
+	// UserProjects lists the distinct project names in the user's heartbeats.
+	UserProjects(ctx context.Context, userID int64) ([]string, error)
+	DeleteUser(ctx context.Context, userID int64) error
+	// RotateAPIKey issues a new API key; the old one stops working.
+	RotateAPIKey(ctx context.Context, userID int64) (string, error)
+	// DeleteOtherSessions ends every session of the user except keep's.
+	DeleteOtherSessions(ctx context.Context, userID int64, keep string) error
+	// HeartbeatStats returns the first and last heartbeat time and the count.
+	HeartbeatStats(ctx context.Context, userID int64) (first, last float64, count int64, err error)
+
+	// Forwarding to another server (see Forward).
+	Forward(ctx context.Context, userID int64) (Forward, error)
+	SetForward(ctx context.Context, userID int64, url, apiKey string, history bool) (Forward, error)
+	SetForwardEnabled(ctx context.Context, userID int64, enabled bool) error
+	DeleteForward(ctx context.Context, userID int64) error
+	EnabledForwards(ctx context.Context) ([]Forward, error)
+	ForwardProgress(ctx context.Context, userID, lastID int64, sent int, errMsg string) error
+	HeartbeatsAfterID(ctx context.Context, userID, afterID int64, limit int) ([]heartbeat.Heartbeat, error)
+
+	// Invite links (see Invite).
+	CreateInvite(ctx context.Context, orgID, createdBy int64, role Role, ttl time.Duration, maxUses int) (Invite, string, error)
+	Invites(ctx context.Context, orgID int64) ([]Invite, error)
+	DeleteInvite(ctx context.Context, orgID, id int64) error
+	InviteByToken(ctx context.Context, token string) (Invite, error)
+	AcceptInvite(ctx context.Context, token string, userID int64) (Invite, bool, error)
+
+	// Members who keep their name off the organization's leaderboard.
+	LeaderboardOptOuts(ctx context.Context, orgID int64) (map[int64]bool, error)
+	SetLeaderboardOptOut(ctx context.Context, orgID, userID int64, out bool) error
+
+	// Public profile and badge settings.
+	Profile(ctx context.Context, userID int64) (Profile, error)
+	SetProfile(ctx context.Context, userID int64, p Profile) error
+
+	// Goals, streak rules and the weekly digest.
+	Prefs(ctx context.Context, userID int64) (Prefs, error)
+	SetPrefs(ctx context.Context, userID int64, p Prefs) error
+	DigestDue(ctx context.Context) ([]DigestTarget, error)
+	MarkDigestSent(ctx context.Context, userID int64, week string) error
+	ProjectGoals(ctx context.Context, userID int64) (map[string]int, error)
+	SetProjectGoal(ctx context.Context, userID int64, project string, weeklyMinutes int) error
+
+	ProjectSpans(ctx context.Context, userID int64) ([]ProjectSpan, error)
+	PublicUsers(ctx context.Context) ([]PublicUser, error)
+
+	UserByID(ctx context.Context, id int64) (User, error)
+	GoalAlerts(ctx context.Context, userID int64) (off bool, sentWeek string, err error)
+	SetGoalAlerts(ctx context.Context, userID int64, off bool, sentWeek string) error
+
+	// Organization audit log.
+	AddAudit(ctx context.Context, orgID int64, e AuditEntry) error
+	Audit(ctx context.Context, orgID, before int64, limit int) ([]AuditEntry, error)
+
+	// Instance administration.
+	UserStats(ctx context.Context) ([]UserStat, error)
+	FirstUserID(ctx context.Context) (int64, error)
+	Setting(ctx context.Context, key string) (string, bool, error)
+	SetSetting(ctx context.Context, key, value string) error
+	DiskUsage(ctx context.Context) (int64, error)
+
+	// Read-only API tokens.
+	Tokens(ctx context.Context, userID int64) ([]Token, error)
+	CreateToken(ctx context.Context, userID int64, name string) (string, Token, error)
+	UserByToken(ctx context.Context, token string) (User, error)
+	DeleteToken(ctx context.Context, userID, id int64) error
+
+	// Two-factor sign-in with an authenticator app.
+	TwoFactor(ctx context.Context, userID int64) (TwoFactor, error)
+	SetTwoFactor(ctx context.Context, userID int64, t TwoFactor) error
+	UseTwoFactorStep(ctx context.Context, userID, step int64) (bool, error)
+	UseRecoveryCode(ctx context.Context, userID int64, code string) (bool, error)
+	DeleteTwoFactor(ctx context.Context, userID int64) error
+	CreateLoginChallenge(ctx context.Context, userID int64, ttl time.Duration) (string, error)
+	LoginChallenge(ctx context.Context, token string, maxAttempts int) (int64, error)
+	DeleteLoginChallenge(ctx context.Context, token string) error
+
+	// Identities are sign-ins through GitHub, Google or an OIDC provider.
+	UserByIdentity(ctx context.Context, provider, subject string) (User, error)
+	LinkIdentity(ctx context.Context, userID int64, id Identity) error
+	Identities(ctx context.Context, userID int64) ([]Identity, error)
+	UnlinkIdentity(ctx context.Context, userID int64, provider string) error
+
+	// Rules rename and hide projects and files when time is read.
+	Rules(ctx context.Context, userID int64) ([]heartbeat.Rule, error)
+	AddRule(ctx context.Context, userID int64, r heartbeat.Rule) (heartbeat.Rule, error)
+	DeleteRule(ctx context.Context, userID, id int64) error
+	// ManualEntries returns typed-in time overlapping [from, to).
+	ManualEntries(ctx context.Context, userID int64, from, to float64) ([]ManualEntry, error)
+	AddManualEntry(ctx context.Context, userID int64, m ManualEntry) (ManualEntry, error)
+
+	// Coding agents.
+	RecordAgentEvent(ctx context.Context, userID int64, e AgentEvent, tools *int64, cost *float64) (bool, error)
+	InsertAgentEvent(ctx context.Context, userID int64, e AgentEvent) (bool, error)
+	AgentEvents(ctx context.Context, userID int64, from, to float64) ([]AgentEvent, error)
+	DeleteManualEntry(ctx context.Context, userID, id int64) error
+
+	Orgs
+
+	Close() error
+}
+
+// Orgs is the organization, membership, team and folder surface.
+type Orgs interface {
+	CreateOrg(ctx context.Context, creator User, slug, name string) (Org, error)
+	EnsurePersonalOrg(ctx context.Context, u User) (Org, error)
+	OrgBySlug(ctx context.Context, slug string) (Org, error)
+	OrgByID(ctx context.Context, id int64) (Org, error)
+	OrgsForUser(ctx context.Context, userID int64) ([]OrgWithRole, error)
+	MemberRole(ctx context.Context, orgID, userID int64) (Role, error)
+	UpdateOrg(ctx context.Context, orgID int64, name *string, settings *OrgSettings) error
+	DeleteOrg(ctx context.Context, orgID int64) error
+
+	Members(ctx context.Context, orgID int64) ([]Member, error)
+	UserIDByUsername(ctx context.Context, username string) (int64, error)
+	AddMember(ctx context.Context, orgID, userID int64, role Role) error
+	SetMemberRole(ctx context.Context, orgID, userID int64, role Role) error
+	RemoveMember(ctx context.Context, orgID, userID int64) error
+
+	Teams(ctx context.Context, orgID int64) ([]Team, error)
+	TeamBySlug(ctx context.Context, orgID int64, slug string) (Team, error)
+	CreateTeam(ctx context.Context, orgID int64, slug, name, description string) (Team, error)
+	UpdateTeam(ctx context.Context, teamID int64, name, description, visibility *string) error
+	DeleteTeam(ctx context.Context, teamID int64) error
+	TeamMembers(ctx context.Context, teamID int64) ([]TeamMember, error)
+	IsTeamMember(ctx context.Context, teamID, userID int64) (bool, error)
+	AddTeamMember(ctx context.Context, teamID, userID int64, role string) error
+	RemoveTeamMember(ctx context.Context, teamID, userID int64) error
+
+	Folders(ctx context.Context, orgID int64) ([]Folder, error)
+	FolderInOrg(ctx context.Context, orgID, folderID int64) error
+	CreateFolder(ctx context.Context, orgID int64, parentID *int64, name, color string) (Folder, error)
+	UpdateFolder(ctx context.Context, folderID int64, name, color *string) error
+	DeleteFolder(ctx context.Context, folderID int64) error
+	SetFolderProjects(ctx context.Context, orgID, folderID int64, projects []string) error
+}
