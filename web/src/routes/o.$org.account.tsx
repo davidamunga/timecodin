@@ -1,0 +1,658 @@
+import { useState, type ReactNode } from 'react'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { Field, FieldLabel } from '@ui-sdk/react/field'
+import { Input } from '@ui-sdk/react/input'
+import { PasswordInput, PasswordInputControl, PasswordInputToggle } from '@ui-sdk/react/password-input'
+import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
+import { Masthead, SectionHead } from '../components/Masthead'
+import { DigestSettings, GoalSettings } from '../components/Goals'
+import { ManualTime, ProjectRules } from '../components/Rules'
+import { ReadOnlyTokens, SignInMethods, TwoFactorSetting } from '../components/Security'
+import { api, ApiError, type Forward } from '../lib/api'
+import { meQuery } from '../lib/session'
+import { LinesSkeleton } from '../components/Loading'
+
+export const Route = createFileRoute('/o/$org/account')({ component: Account })
+
+const accountQuery = { queryKey: ['account'], queryFn: api.account }
+
+function Account() {
+  const { data: me } = useSuspenseQuery(meQuery)
+  const { org } = Route.useParams()
+  const { data: account } = useQuery(accountQuery)
+  const hasPassword = account?.has_password ?? true
+
+  return (
+    <div className="page">
+      <Masthead crumbs={[{ label: 'Account' }]} title="Account">
+        Signed in as <b>{me.username}</b>.
+        {me.admin && (
+          <>
+            {' '}
+            You run this server:{' '}
+            <Link to="/o/$org/admin" params={{ org }}>
+              accounts and signups
+            </Link>
+            .
+          </>
+        )}
+      </Masthead>
+
+      <section>
+        <SectionHead title="Editor connection" />
+        <ApiKey hasPassword={hasPassword} />
+        <ReadOnlyTokens />
+      </section>
+
+      <section className="section">
+        <SectionHead title="Goals and streak" />
+        <GoalSettings />
+      </section>
+
+      <section className="section">
+        <SectionHead title="Projects and rules" />
+        <ProjectRules />
+      </section>
+
+      <section className="section">
+        <SectionHead title="Manual time" />
+        <ManualTime />
+      </section>
+
+      <section className="section">
+        <SectionHead title="Weekly digest" />
+        <DigestSettings />
+      </section>
+
+      <section className="section">
+        <SectionHead title="Public profile" />
+        <PublicSettings username={me.username} />
+      </section>
+
+      <section className="section">
+        <SectionHead title="Send time to another server" />
+        <Forwarding />
+      </section>
+
+      <section className="section">
+        <SectionHead title="Your data" />
+        <YourData />
+      </section>
+
+      <section className="section">
+        <SectionHead title="Security" />
+        <ChangePassword hasPassword={hasPassword} />
+        <TwoFactorSetting hasPassword={hasPassword} />
+        <SignInMethods />
+        <Sessions />
+      </section>
+
+      <DeleteAccount username={me.username} hasPassword={hasPassword} />
+    </div>
+  )
+}
+
+function errorText(err: unknown) {
+  return err instanceof ApiError ? err.message : 'Could not reach the server'
+}
+
+function Secret({ label, value, onChange, autoComplete = 'current-password' }: { label: ReactNode; value: string; onChange: (v: string) => void; autoComplete?: string }) {
+  return (
+    <Field>
+      <FieldLabel>{label}</FieldLabel>
+      <PasswordInput value={value} onValueChange={(v: string) => onChange(v)} autoComplete={autoComplete}>
+        <PasswordInputControl />
+        <PasswordInputToggle aria-label="Show password" />
+      </PasswordInput>
+    </Field>
+  )
+}
+
+/** The key is stored hashed, so it cannot be shown again: replacing it is the
+ * way to recover a lost key or retire a leaked one. */
+function ApiKey({ hasPassword }: { hasPassword: boolean }) {
+  const [open, setOpen] = useState(false)
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [key, setKey] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const snippet = key ? `[settings]\napi_url = ${window.location.origin}/api\napi_key = ${key}` : ''
+
+  return (
+    <div className="setting">
+      <div>
+        <h3>API key</h3>
+        <p>
+          Your editor’s WakaTime plugin sends time with this key. It is stored hashed and can’t be shown again; if you lost it, or it
+          leaked, make a new one. The old key stops working straight away.
+        </p>
+      </div>
+      <div className="setting-control" style={{ display: 'grid', gap: '0.8rem' }}>
+        {key ? (
+          <>
+            <span className="label">
+              New key. Replace <code>~/.wakatime.cfg</code> with:
+            </span>
+            <pre className="plain-input" style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+              {snippet}
+            </pre>
+            <div style={{ display: 'flex', gap: '0.6rem' }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(snippet)
+                  setCopied(true)
+                }}
+              >
+                {copied ? 'Copied' : 'Copy'}
+              </button>
+              <button type="button" className="btn btn-quiet btn-sm" onClick={() => (setKey(null), setOpen(false), setCopied(false))}>
+                Done
+              </button>
+            </div>
+            <p className="role-note">This is the only time it is shown.</p>
+          </>
+        ) : !open ? (
+          <div>
+            <button type="button" className="btn" onClick={() => setOpen(true)}>
+              Make a new key
+            </button>
+          </div>
+        ) : (
+          <form
+            style={{ display: 'grid', gap: '0.8rem' }}
+            onSubmit={async (e) => {
+              e.preventDefault()
+              setBusy(true)
+              setError(null)
+              try {
+                const r = await api.rotateKey(password)
+                setKey(r.api_key)
+                setPassword('')
+              } catch (err) {
+                setError(errorText(err))
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            {hasPassword && <Secret label="Current password" value={password} onChange={setPassword} />}
+            <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={busy || (hasPassword && !password)}>
+                {busy ? 'Replacing…' : 'Replace key'}
+              </button>
+              <button type="button" className="btn btn-quiet btn-sm" onClick={() => (setOpen(false), setError(null))}>
+                Cancel
+              </button>
+            </div>
+            {error && (
+              <p role="alert" className="field-error">
+                {error}
+              </p>
+            )}
+          </form>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function PublicSettings({ username }: { username: string }) {
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: ['profile'], queryFn: api.profile })
+  const p = q.data ?? { public: false, show_projects: false }
+  const [error, setError] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const origin = window.location.origin
+  const badge = `${origin}/api/public/users/${username}/badge.svg`
+  const page = `${origin}/u/${username}`
+  const markdown = `[![Coding time](${badge})](${page})`
+
+  const save = async (next: typeof p) => {
+    setError(null)
+    qc.setQueryData(['profile'], next)
+    try {
+      qc.setQueryData(['profile'], await api.setProfile(next))
+    } catch (err) {
+      qc.setQueryData(['profile'], p)
+      setError(errorText(err))
+    }
+  }
+
+  return (
+    <>
+      <div className="setting">
+        <div>
+          <h3>Share my coding time</h3>
+          <p>
+            Turns on a public page and a README badge with your totals, languages and editors. Nothing is public until you switch this on.
+          </p>
+        </div>
+        <div className="setting-control" style={{ display: 'grid', gap: '0.7rem' }}>
+          <label className="switch-line">
+            <Switch checked={p.public} disabled={q.isPending} onCheckedChange={(v) => save({ public: v, show_projects: v && p.show_projects })}>
+              <SwitchThumb />
+            </Switch>
+            {p.public ? 'Public' : 'Private'}
+          </label>
+          {p.public && (
+            <label className="check">
+              <input type="checkbox" checked={p.show_projects} onChange={(e) => save({ ...p, show_projects: e.currentTarget.checked })} />
+              <span>Also show project names</span>
+            </label>
+          )}
+          {error && <span className="field-error">{error}</span>}
+        </div>
+      </div>
+      {p.public && (
+        <div className="setting">
+          <div>
+            <h3>Badge</h3>
+            <p>
+              Paste this into a README. Add <code>?days=7</code> or <code>?days=365</code> for another period
+              {p.show_projects ? (
+                <>
+                  , or <code>?project=name</code> for one project
+                </>
+              ) : null}
+              . Your page is at{' '}
+              <a href={page} target="_blank" rel="noreferrer">
+                /u/{username}
+              </a>
+              .
+            </p>
+          </div>
+          <div className="setting-control" style={{ display: 'grid', gap: '0.7rem' }}>
+            <img src={badge} alt="Your coding time badge" style={{ justifySelf: 'start' }} />
+            <pre className="plain-input" style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-all', fontSize: 'var(--step--1)' }}>
+              {markdown}
+            </pre>
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ justifySelf: 'start' }}
+              onClick={async () => {
+                await navigator.clipboard.writeText(markdown)
+                setCopied(true)
+              }}
+            >
+              {copied ? 'Copied' : 'Copy Markdown'}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+const ago = (unix: number) => {
+  const s = Math.max(0, Date.now() / 1000 - unix)
+  if (s < 90) return 'just now'
+  if (s < 3600) return `${Math.round(s / 60)} min ago`
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`
+  return dateFmt.format(unix * 1000)
+}
+
+/** Copies every heartbeat to a second WakaTime-compatible server, so a
+ * private local install can still feed a team's hosted leaderboard. */
+function Forwarding() {
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: ['forward'], queryFn: api.forward, refetchInterval: 15_000 })
+  const f = q.data?.forward ?? null
+  const [editing, setEditing] = useState(false)
+  const set = (next: Forward | null) => qc.setQueryData(['forward'], { forward: next })
+
+  if (q.isPending) return <LinesSkeleton />
+  if (!f || editing) return <ForwardForm current={f} onDone={(next) => (next && set(next), setEditing(false))} />
+
+  const host = f.url.replace(/\/api\/v1$/, '')
+  return (
+    <div className="setting">
+      <div>
+        <h3>Sending to {host.replace(/^https?:\/\//, '')}</h3>
+        <p>
+          {f.last_error ? (
+            <span className="field-error">Last attempt failed: {f.last_error}. It will retry.</span>
+          ) : f.enabled ? (
+            f.last_ok ? (
+              <>
+                {f.sent.toLocaleString()} heartbeats sent, last {ago(f.last_ok)}. New activity goes out within a minute.
+              </>
+            ) : (
+              'Waiting for new activity.'
+            )
+          ) : (
+            'Paused. Nothing is sent until you resume; activity in the meantime is sent when you do.'
+          )}{' '}
+          Key ending <code>{f.key_hint}</code>.
+        </p>
+      </div>
+      <div className="setting-control" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignContent: 'start' }}>
+        <button type="button" className="btn btn-sm" onClick={async () => set((await api.toggleForward(!f.enabled)).forward)}>
+          {f.enabled ? 'Pause' : 'Resume'}
+        </button>
+        <button type="button" className="btn btn-quiet btn-sm" onClick={() => setEditing(true)}>
+          Change
+        </button>
+        <button
+          type="button"
+          className="btn btn-quiet btn-sm"
+          onClick={async () => {
+            await api.deleteForward()
+            set(null)
+          }}
+        >
+          Stop sending
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function ForwardForm({ current, onDone }: { current: Forward | null; onDone: (f: Forward | null) => void }) {
+  const [url, setUrl] = useState(current?.url.replace(/\/api\/v1$/, '') ?? '')
+  const [key, setKey] = useState('')
+  const [history, setHistory] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <div className="setting">
+      <div>
+        <h3>Forward heartbeats</h3>
+        <p>
+          Keep everything here and also send a copy to your team’s TimeCodin, or to wakatime.com. Use your API key from that server. It is
+          checked before saving.
+        </p>
+      </div>
+      <form
+        className="setting-control"
+        style={{ display: 'grid', gap: '0.8rem' }}
+        onSubmit={async (e) => {
+          e.preventDefault()
+          setBusy(true)
+          setError(null)
+          try {
+            onDone((await api.setForward({ url, api_key: key, history })).forward)
+          } catch (err) {
+            setError(errorText(err))
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        <Field>
+          <FieldLabel>Server address</FieldLabel>
+          <Input placeholder="https://timecodin.example.com" value={url} onChange={(e) => setUrl(e.currentTarget.value)} autoComplete="url" />
+        </Field>
+        <Secret label="API key on that server" value={key} onChange={setKey} autoComplete="off" />
+        <label className="check">
+          <input type="checkbox" checked={history} onChange={(e) => setHistory(e.currentTarget.checked)} />
+          <span>Also send everything recorded so far</span>
+        </label>
+        <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !url.trim() || !key.trim()}>
+            {busy ? 'Checking…' : 'Start sending'}
+          </button>
+          {current && (
+            <button type="button" className="btn btn-quiet btn-sm" onClick={() => onDone(null)}>
+              Cancel
+            </button>
+          )}
+        </div>
+        {error && (
+          <p role="alert" className="field-error" style={{ margin: 0 }}>
+            {error}
+          </p>
+        )}
+      </form>
+    </div>
+  )
+}
+
+const dateFmt = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+
+function YourData() {
+  const qc = useQueryClient()
+  const stats = useQuery({ queryKey: ['data-stats'], queryFn: api.dataStats })
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const n = stats.data?.heartbeats ?? 0
+
+  return (
+    <>
+      <div className="setting">
+        <div>
+          <h3>Import from WakaTime</h3>
+          <p>
+            Bring your history with you. On wakatime.com go to Settings, Account, <i>Export my data</i>, choose heartbeats, and upload the
+            file here. A TimeCodin export works too, and brings its project rules, manual time and agent activity along. Importing the same file twice adds nothing.
+          </p>
+        </div>
+        <div className="setting-control" style={{ display: 'grid', gap: '0.6rem' }}>
+          <label className={`btn${busy ? ' is-busy' : ''}`} style={{ justifySelf: 'start' }} aria-disabled={busy}>
+            {busy ? 'Importing…' : 'Choose file'}
+            <input
+              type="file"
+              accept=".json,application/json"
+              hidden
+              disabled={busy}
+              onChange={async (e) => {
+                const file = e.currentTarget.files?.[0]
+                e.currentTarget.value = ''
+                if (!file) return
+                setBusy(true)
+                setError(null)
+                setResult(null)
+                try {
+                  const r = await api.importData(file)
+                  const n = (v: number) => v.toLocaleString()
+                  const why = [
+                    r.duplicates ? `${n(r.duplicates)} already here` : '',
+                    r.invalid ? `${n(r.invalid)} incomplete` : '',
+                  ].filter(Boolean)
+                  const extra = (label: string, x?: { added: number; skipped: number }) =>
+                    x && x.added + x.skipped > 0 ? ` ${label}: added ${n(x.added)}${x.skipped ? `, ${n(x.skipped)} already here or not valid` : ''}.` : ''
+                  setResult(
+                    (r.read > 0
+                      ? `Read ${n(r.read)} heartbeats: added ${n(r.stored)}` + (r.skipped ? `, skipped ${n(r.skipped)} (${why.join(', ')})` : '') + '.'
+                      : '') +
+                      extra('Rules', r.rules) +
+                      extra('Manual entries', r.manual_entries) +
+                      extra('Agent events', r.agent_events),
+                  )
+                  // Every chart may change.
+                  qc.invalidateQueries()
+                } catch (err) {
+                  setError(errorText(err))
+                } finally {
+                  setBusy(false)
+                }
+              }}
+            />
+          </label>
+          {result && (
+            <p className="muted small" role="status" style={{ margin: 0 }}>
+              {result}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="field-error" style={{ margin: 0 }}>
+              {error}
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="setting">
+        <div>
+          <h3>Export</h3>
+          <p>
+            {n > 0 && stats.data
+              ? `${n.toLocaleString()} heartbeats, ${dateFmt.format(stats.data.first * 1000)} to ${dateFmt.format(stats.data.last * 1000)}.`
+              : 'Nothing recorded yet.'}{' '}
+            Download everything as one JSON file you can keep, inspect, or import into another TimeCodin server: heartbeats, project rules,
+            manual time and coding agent activity.
+          </p>
+        </div>
+        <div className="setting-control" style={{ display: 'grid' }}>
+          <a className="btn" href="/api/account/export" download style={{ justifySelf: 'start' }}>
+            Download export
+          </a>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function ChangePassword({ hasPassword }: { hasPassword: boolean }) {
+  const qc = useQueryClient()
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [done, setDone] = useState(false)
+  const short = next.length > 0 && next.length < 8
+
+  return (
+    <div className="setting">
+      <div>
+        <h3>{hasPassword ? 'Password' : 'Set a password'}</h3>
+        <p>
+          {hasPassword
+            ? 'Changing it signs you out on every other device.'
+            : 'This account signs in with its API key. Add a password to sign in with your username instead.'}
+        </p>
+      </div>
+      <form
+        className="setting-control"
+        style={{ display: 'grid', gap: '0.8rem' }}
+        onSubmit={async (e) => {
+          e.preventDefault()
+          setBusy(true)
+          setError(null)
+          setDone(false)
+          try {
+            await api.changePassword(current, next)
+            setCurrent('')
+            setNext('')
+            setDone(true)
+            qc.invalidateQueries({ queryKey: ['account'] })
+          } catch (err) {
+            setError(errorText(err))
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        {hasPassword && <Secret label="Current password" value={current} onChange={setCurrent} />}
+        <Secret label="New password" value={next} onChange={setNext} autoComplete="new-password" />
+        {short && <span className="field-error">At least 8 characters.</span>}
+        <div style={{ display: 'flex', gap: '0.8rem', alignItems: 'center' }}>
+          <button type="submit" className="btn btn-sm" disabled={busy || next.length < 8 || (hasPassword && !current)}>
+            {busy ? 'Saving…' : hasPassword ? 'Change password' : 'Set password'}
+          </button>
+          {done && (
+            <span className="muted small" role="status">
+              Saved.
+            </span>
+          )}
+        </div>
+        {error && (
+          <p role="alert" className="field-error">
+            {error}
+          </p>
+        )}
+      </form>
+    </div>
+  )
+}
+
+function Sessions() {
+  const [state, setState] = useState<'idle' | 'busy' | 'done' | string>('idle')
+  return (
+    <div className="setting">
+      <div>
+        <h3>Other devices</h3>
+        <p>Sign out every browser except this one. Your API key keeps working.</p>
+      </div>
+      <div className="setting-control" style={{ display: 'flex', gap: '0.8rem', alignItems: 'center' }}>
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={state === 'busy'}
+          onClick={async () => {
+            setState('busy')
+            try {
+              await api.revokeSessions()
+              setState('done')
+            } catch (err) {
+              setState(errorText(err))
+            }
+          }}
+        >
+          Sign out other devices
+        </button>
+        {state === 'done' && (
+          <span className="muted small" role="status">
+            Done.
+          </span>
+        )}
+        {state !== 'idle' && state !== 'busy' && state !== 'done' && <span className="field-error">{state}</span>}
+      </div>
+    </div>
+  )
+}
+
+function DeleteAccount({ username, hasPassword }: { username: string; hasPassword: boolean }) {
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const [confirm, setConfirm] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  return (
+    <form
+      className="danger-zone"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        setBusy(true)
+        setError(null)
+        try {
+          await api.deleteAccount(password, confirm)
+        } catch (err) {
+          setBusy(false)
+          return setError(errorText(err))
+        }
+        qc.clear()
+        navigate({ to: '/login' })
+      }}
+    >
+      <h3>Delete account</h3>
+      <p className="small">
+        Removes your account, your personal workspace and all your recorded time, and takes you off every organization. If you are the only
+        owner of an organization, hand it over or delete it first. This cannot be undone.
+      </p>
+      <Field>
+        <FieldLabel>
+          Type <code>{username}</code> to confirm
+        </FieldLabel>
+        <Input autoComplete="off" value={confirm} onChange={(e) => setConfirm(e.currentTarget.value)} style={{ maxWidth: '20rem' }} />
+      </Field>
+      {hasPassword && (
+        <div style={{ maxWidth: '20rem' }}>
+          <Secret label="Current password" value={password} onChange={setPassword} />
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+        <button type="submit" className="btn btn-danger" disabled={confirm !== username || (hasPassword && !password) || busy}>
+          {busy ? 'Deleting…' : 'Delete account'}
+        </button>
+        {error && <span className="field-error">{error}</span>}
+      </div>
+    </form>
+  )
+}
