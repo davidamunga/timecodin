@@ -1,0 +1,69 @@
+// App-level UI state, held in TanStack Store: theme, overlays, and the
+// organization the user last worked in. Server data lives in Query / DB.
+
+import { createStore } from '@tanstack/react-store'
+
+export type ThemePref = 'system' | 'light' | 'dark'
+
+const KEYS = { theme: 'timecodin.theme', org: 'timecodin.org' } as const
+
+function read(key: string): string | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function write(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    /* private mode: preference simply does not persist */
+  }
+}
+
+export const ui = createStore({
+  theme: (read(KEYS.theme) as ThemePref | null) ?? 'system',
+  lastOrg: read(KEYS.org) as string | null,
+  paletteOpen: false,
+  helpOpen: false,
+})
+
+const darkQuery = typeof window === 'undefined' ? null : window.matchMedia('(prefers-color-scheme: dark)')
+
+/** BoardUI components switch on a `.dark` class; ours follow color-scheme.
+ * Keep the class in step with the theme actually showing. */
+function syncDarkClass() {
+  const root = document.documentElement
+  const pref = root.getAttribute('data-theme')
+  root.classList.toggle('dark', pref ? pref === 'dark' : !!darkQuery?.matches)
+}
+darkQuery?.addEventListener('change', syncDarkClass)
+
+export function applyTheme(pref: ThemePref) {
+  const root = document.documentElement
+  if (pref === 'system') root.removeAttribute('data-theme')
+  else root.setAttribute('data-theme', pref)
+  syncDarkClass()
+}
+
+export function setTheme(theme: ThemePref) {
+  write(KEYS.theme, theme)
+  ui.setState((s) => ({ ...s, theme }))
+  applyTheme(theme)
+}
+
+export function cycleTheme() {
+  const order: ThemePref[] = ['system', 'light', 'dark']
+  setTheme(order[(order.indexOf(ui.state.theme) + 1) % order.length])
+}
+
+export function rememberOrg(slug: string) {
+  if (ui.state.lastOrg === slug) return
+  write(KEYS.org, slug)
+  ui.setState((s) => ({ ...s, lastOrg: slug }))
+}
+
+export const setPalette = (paletteOpen: boolean) => ui.setState((s) => ({ ...s, paletteOpen }))
+export const setHelp = (helpOpen: boolean) => ui.setState((s) => ({ ...s, helpOpen }))
