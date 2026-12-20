@@ -1,0 +1,143 @@
+# TimeCodin
+
+TimeCodin is a time tracker for developers. It receives heartbeats from the
+WakaTime editor plugins and shows where your coding time goes, alone or in a
+team. It is one binary with the web interface inside. It runs on your laptop
+with SQLite, or on a server with Postgres.
+
+## Quick start
+
+```bash
+cd web && pnpm install && pnpm build && cd ..
+go build -o timecodin ./cmd/timecodin
+./timecodin serve
+```
+
+On a new database, `serve` creates a user and prints its API key and the lines
+for `~/.wakatime.cfg`:
+
+```ini
+[settings]
+api_url = http://127.0.0.1:8080/api
+api_key = <your key>
+```
+
+Open http://127.0.0.1:8080 and sign in with that key. To use a password,
+set one on the **Account** page.
+
+To try it with sample data first:
+
+```bash
+./timecodin serve -demo
+```
+
+The login page then shows a read-only demo account with a team and about a year
+of activity.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `timecodin serve` | Runs the server and the web interface. |
+| `timecodin user create <name>` | Creates a user and prints the API key. Use this on a private instance. |
+| `timecodin backup <file>` | Writes a copy of a SQLite database to a new file. You can do this while the server runs. |
+
+## Settings
+
+Every flag has an environment variable. The flag wins when you give both.
+
+| Flag | Variable | Default | Meaning |
+| --- | --- | --- | --- |
+| `-addr` | `TIMECODIN_ADDR` | `127.0.0.1:8080` | Address to listen on. Use `:8080` to accept connections from other machines. |
+| `-db` | `TIMECODIN_DB` | `~/.timecodin/timecodin.db` | A SQLite file path, or a `postgres://` URL. |
+| `-signup` | `TIMECODIN_SIGNUP=true` | off | Lets anyone create an account. Use this for a public instance. |
+| `-demo` | `TIMECODIN_DEMO=true` | off | Adds the read-only demo account and offers it on the login page. |
+
+TimeCodin has no TLS. On a server, put it behind a reverse proxy (Caddy, nginx,
+Traefik) that serves HTTPS.
+
+## Docker
+
+```bash
+docker build -t timecodin .
+docker run -d --name timecodin -p 8080:8080 -v timecodin-data:/data timecodin
+```
+
+The database is at `/data/timecodin.db` in the volume. To see the first API key:
+
+```bash
+docker logs timecodin
+```
+
+For a public instance, add `-e TIMECODIN_SIGNUP=true`. For Postgres, add
+`-e TIMECODIN_DB=postgres://user:pass@host:5432/timecodin`.
+
+## Backups
+
+**SQLite.** Make a copy with the server still running:
+
+```bash
+timecodin backup -db ~/.timecodin/timecodin.db timecodin-$(date +%F).db
+```
+
+In Docker:
+
+```bash
+docker exec timecodin /timecodin backup /data/backup.db
+```
+
+To restore, stop the server and put the copy where `-db` points.
+
+**Postgres.** Use `pg_dump`:
+
+```bash
+pg_dump --format=custom --file=timecodin.dump "$TIMECODIN_DB"
+```
+
+Each user can also export their own heartbeats as JSON from the **Account**
+page. They can import that file, or a WakaTime export, into any TimeCodin server.
+
+## Teams
+
+Every user has a personal organization. To work with others, create an
+organization and send an invite link from **Members**. Members see the team
+dashboard and the leaderboard. Each member can hide themselves from the
+leaderboard; their time still counts toward the team total. An admin can hide
+file names for the whole organization.
+
+## Sharing
+
+Turn on **Public profile** on the Account page to get a page at `/u/<name>` and
+a badge for a README:
+
+```markdown
+[![Coding time](https://your-timecodin/api/public/users/<name>/badge.svg)](https://your-timecodin/u/<name>)
+```
+
+Add `?days=7` or `?days=365` to change the period. If you also allow project
+names, `?project=<name>` shows the time for one project. Profiles are private
+until you turn them on.
+
+## Forwarding
+
+TimeCodin can send a copy of each heartbeat to another WakaTime-compatible server,
+for example WakaTime itself or a team TimeCodin. Set this on the **Account** page.
+
+A private instance (no `-signup`) can forward to addresses on your own network.
+A public instance can forward only to public addresses, so its users cannot
+reach machines behind it.
+
+## Limits
+
+- A user can send 120 heartbeat requests at once, then one every 2 seconds.
+  The editor plugins keep heartbeats they cannot send and try again later, so
+  nothing is lost.
+- After 10 failed sign-ins from one address, TimeCodin refuses more for 15 minutes.
+
+## Development
+
+```bash
+cd web && pnpm dev          # the interface, with hot reload
+go run ./cmd/timecodin serve   # the API, in another terminal
+go test ./internal/...
+```
