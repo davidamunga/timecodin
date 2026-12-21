@@ -1,8 +1,8 @@
 # TimeCodin
 
-TimeCodin is a time tracker for developers. It receives heartbeats from the
-WakaTime editor plugins and shows where your coding time goes, alone or in a
-team. It is one binary with the web interface inside. It runs on your laptop
+TimeCodin is a time tracker for developers. Its editor extension sends what
+you work on to a TimeCodin server, which shows where your coding time goes,
+alone or in a team. It is one binary with the web interface inside. It runs on your laptop
 with SQLite, or on a server with Postgres.
 
 ## Quick start
@@ -13,16 +13,8 @@ go build -o timecodin ./cmd/timecodin
 ./timecodin serve
 ```
 
-On a new database, `serve` creates a user and prints its API key and the lines
-for `~/.wakatime.cfg`:
-
-```ini
-[settings]
-api_url = http://127.0.0.1:8080/api
-api_key = <your key>
-```
-
-Open http://127.0.0.1:8080 and sign in with that key. To use a password,
+On a new database, `serve` creates a user and prints its API key. Open
+http://127.0.0.1:8080 and sign in with that key. To use a password,
 set one on the **Account** page.
 
 To try it with sample data first:
@@ -34,6 +26,32 @@ To try it with sample data first:
 The login page then shows a read-only demo account with a team and about a year
 of activity.
 
+## Connect your editor
+
+Each computer you code on needs the `timecodin` program and one sign-in:
+
+```bash
+go install github.com/davidamunga/timecodin/cmd/timecodin@latest
+timecodin login -server http://127.0.0.1:8080 -key <your key>
+```
+
+The address and key are saved in `~/.timecodin/config`, which is separate from
+any WakaTime setup. Then install the editor extension:
+
+| Editor | Extension |
+| --- | --- |
+| VS Code, Cursor, Windsurf, VSCodium | [`editors/vscode`](editors/vscode) |
+
+The extension runs `timecodin heartbeat` when you edit, save or switch files,
+and shows today's time in the status bar. When the server cannot be reached,
+heartbeats wait in `~/.timecodin/heartbeats.jsonl` and are sent later.
+
+To give a folder a project name other than its own, put the name on the first
+line of a `.timecodin-project` file in it.
+
+The server also accepts the WakaTime editor plugins and `wakatime-cli`. Point
+their `api_url` at `http://<server>/api/v1` to use them instead.
+
 ## Commands
 
 | Command | What it does |
@@ -41,6 +59,10 @@ of activity.
 | `timecodin serve` | Runs the server and the web interface. |
 | `timecodin user create <name>` | Creates a user and prints the API key. Use this on a private instance. |
 | `timecodin backup <file>` | Writes a copy of a SQLite database to a new file. You can do this while the server runs. |
+| `timecodin login` | Connects this computer to a server. |
+| `timecodin heartbeat -entity <file>` | Sends one heartbeat. Editor extensions run this. |
+| `timecodin today` | Prints today's coding time. Add `-json` for status bars. |
+| `timecodin agent install` | Tracks Claude Code sessions. |
 
 ## Settings
 
@@ -130,7 +152,7 @@ reach machines behind it.
 ## Limits
 
 - A user can send 120 heartbeat requests at once, then one every 2 seconds.
-  The editor plugins keep heartbeats they cannot send and try again later, so
+  The editor extensions keep heartbeats they cannot send and try again later, so
   nothing is lost.
 - After 10 failed sign-ins from one address, TimeCodin refuses more for 15 minutes.
 
@@ -140,4 +162,13 @@ reach machines behind it.
 cd web && pnpm dev          # the interface, with hot reload
 go run ./cmd/timecodin serve   # the API, in another terminal
 go test ./internal/...
+```
+
+The VS Code extension is in `editors/vscode`:
+
+```bash
+cd editors/vscode && pnpm install
+pnpm test        # unit tests
+pnpm package     # builds timecodin-<version>.vsix
+code --install-extension timecodin-0.1.0.vsix
 ```

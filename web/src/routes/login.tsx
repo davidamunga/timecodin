@@ -166,8 +166,8 @@ function Login() {
                   />
                   {field.state.meta.errors[0] && <span className="field-error">{field.state.meta.errors[0]}</span>}
                   <span className="field-hint">
-                    The same key that sits in your <code>~/.wakatime.cfg</code>. Self-hosting? It was printed when the server
-                    first started.
+                    The key you gave <code>timecodin login</code>. Self-hosting? It was printed when the server first
+                    started.
                   </span>
                 </Field>
               )}
@@ -304,7 +304,7 @@ function DemoPanel({ demo }: { demo: DemoAccount }) {
 
 function KeyReveal({ apiKey, onDone }: { apiKey: string; onDone: () => void }) {
   const [copied, setCopied] = useState(false)
-  const snippet = `[settings]\napi_url = ${window.location.origin}/api\napi_key = ${apiKey}`
+  const snippet = `timecodin login -server ${window.location.origin} -key ${apiKey}`
   return (
     <main className="auth">
       <section className="auth-form" aria-labelledby="ready-title" style={{ width: 'min(100%, 28rem)' }}>
@@ -315,7 +315,7 @@ function KeyReveal({ apiKey, onDone }: { apiKey: string; onDone: () => void }) {
           <h1 id="ready-title">Connect your editor</h1>
         </div>
         <p>
-          Add this to <code>~/.wakatime.cfg</code> and your editor’s WakaTime plugin will report here.{' '}
+          Run this on your computer, then install the TimeCodin extension in your editor.{' '}
           <strong>This key is shown once.</strong>
         </p>
         <pre className="plain-input" style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>

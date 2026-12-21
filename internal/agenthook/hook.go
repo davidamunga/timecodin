@@ -19,6 +19,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/davidamunga/timecodin/internal/client"
 )
 
 // Input is the part of a hook's stdin that TimeCodin reads.
@@ -90,54 +92,6 @@ func Build(agent string, in Input, now time.Time) (Event, bool) {
 	return e, true
 }
 
-// Project names the project the way WakaTime's plugins do: a
-// .wakatime-project file in the repository root, else the root folder's
-// name. It also reads the branch from git's HEAD, without running git.
-func Project(dir string) (project, branch string) {
-	root, gitDir := "", ""
-	for d := filepath.Clean(dir); ; d = filepath.Dir(d) {
-		p := filepath.Join(d, ".git")
-		if fi, err := os.Stat(p); err == nil {
-			root, gitDir = d, p
-			if !fi.IsDir() {
-				// A worktree or submodule: ".git" names the real git dir.
-				if b, err := os.ReadFile(p); err == nil {
-					if g, ok := strings.CutPrefix(strings.TrimSpace(string(b)), "gitdir: "); ok {
-						if !filepath.IsAbs(g) {
-							g = filepath.Join(d, g)
-						}
-						gitDir = g
-						// .../repo/.git/worktrees/name: the project is "repo".
-						if i := strings.Index(g, string(filepath.Separator)+".git"+string(filepath.Separator)+"worktrees"); i > 0 {
-							root = g[:i]
-						}
-					}
-				}
-			}
-			break
-		}
-		if filepath.Dir(d) == d {
-			break
-		}
-	}
-	if root == "" {
-		return filepath.Base(filepath.Clean(dir)), ""
-	}
-	project = filepath.Base(root)
-	if b, err := os.ReadFile(filepath.Join(root, ".wakatime-project")); err == nil {
-		if line := strings.TrimSpace(strings.SplitN(string(b), "\n", 2)[0]); line != "" {
-			project = line
-		}
-	}
-	if b, err := os.ReadFile(filepath.Join(gitDir, "HEAD")); err == nil {
-		branch, _ = strings.CutPrefix(strings.TrimSpace(string(b)), "ref: refs/heads/")
-		if len(branch) == 40 && !strings.Contains(branch, "/") {
-			branch = "" // a detached HEAD: a commit, not a branch
-		}
-	}
-	return project, branch
-}
-
 // ReadTranscript totals a Claude Code transcript: tool calls, and tokens by
 // model. A message is written once per content block, each with the usage
 // so far, so the last usage seen for a message id wins.
@@ -201,66 +155,34 @@ func ReadTranscript(path string) (int64, map[string]Usage, error) {
 	return int64(len(tools)), usage, nil
 }
 
-// Config is where to send events: the server's api_url and the API key.
-type Config struct{ APIURL, APIKey string }
+// Config is where to send events: TimeCodin's own config, ~/.timecodin/config.
+type Config = client.Config
 
-// LoadConfig reads ~/.wakatime.cfg (or $WAKATIME_HOME/.wakatime.cfg), the
-// file the editor plugins already use, then TIMECODIN_API_URL and
+// LoadConfig reads ~/.timecodin/config, then TIMECODIN_API_URL and
 // TIMECODIN_API_KEY, which win.
-func LoadConfig() Config {
-	var c Config
-	home := os.Getenv("WAKATIME_HOME")
-	if home == "" {
-		home, _ = os.UserHomeDir()
-	}
-	if b, err := os.ReadFile(filepath.Join(home, ".wakatime.cfg")); err == nil {
-		section := ""
-		for _, l := range strings.Split(string(b), "\n") {
-			l = strings.TrimSpace(l)
-			if strings.HasPrefix(l, "[") {
-				section = strings.Trim(l, "[] ")
-				continue
-			}
-			k, v, ok := strings.Cut(l, "=")
-			if !ok || section != "settings" {
-				continue
-			}
-			switch strings.TrimSpace(k) {
-			case "api_url":
-				c.APIURL = strings.TrimSpace(v)
-			case "api_key":
-				c.APIKey = strings.TrimSpace(v)
-			}
-		}
-	}
-	if v := os.Getenv("TIMECODIN_API_URL"); v != "" {
-		c.APIURL = v
-	}
-	if v := os.Getenv("TIMECODIN_API_KEY"); v != "" {
-		c.APIKey = v
-	}
-	return c
-}
+func LoadConfig() Config { return client.LoadConfig() }
+
+// Project names a folder's project and reads its git branch.
+func Project(dir string) (project, branch string) { return client.Project(dir) }
 
 // endpoint is where agent events go, or an error when there is no TimeCodin
 // server to send to. WakaTime's own servers do not take agent events.
-func (c Config) endpoint() (string, error) {
-	if c.APIURL == "" || c.APIKey == "" {
-		return "", errors.New("no api_url and api_key in ~/.wakatime.cfg (or TIMECODIN_API_URL and TIMECODIN_API_KEY)")
+func endpoint(c Config) (string, error) {
+	base, err := c.Base()
+	if err != nil {
+		return "", err
 	}
-	u, err := url.Parse(c.APIURL)
-	if err != nil || u.Host == "" {
-		return "", fmt.Errorf("api_url %q is not a URL", c.APIURL)
+	if u, _ := url.Parse(base); u != nil {
+		if h := u.Hostname(); h == "wakatime.com" || strings.HasSuffix(h, ".wakatime.com") {
+			return "", errors.New("api_url points at WakaTime, not a TimeCodin server")
+		}
 	}
-	if h := u.Hostname(); h == "wakatime.com" || strings.HasSuffix(h, ".wakatime.com") {
-		return "", errors.New("api_url points at WakaTime, not a TimeCodin server")
-	}
-	return strings.TrimRight(c.APIURL, "/") + "/users/current/agent-events", nil
+	return base + "/users/current/agent-events", nil
 }
 
 // QueuePath holds events that could not be sent, to send next time.
 func QueuePath() string {
-	return filepath.Join(DataDir(), "agent-queue.jsonl")
+	return filepath.Join(client.DataDir(), "agent-queue.jsonl")
 }
 
 const maxQueued = 2000
@@ -268,7 +190,7 @@ const maxQueued = 2000
 // Send posts the event, along with any queued earlier, oldest first. When
 // the server cannot be reached they all wait in the queue for next time.
 func Send(c Config, e Event, queue string, client *http.Client) error {
-	target, err := c.endpoint()
+	target, err := endpoint(c)
 	if err != nil {
 		return err
 	}
@@ -328,10 +250,4 @@ func appendQueue(queue string, events []Event) error {
 		w.Write(append(b, '\n'))
 	}
 	return w.Flush()
-}
-
-// DataDir is where TimeCodin keeps its local files: ~/.timecodin.
-func DataDir() string {
-	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".timecodin")
 }

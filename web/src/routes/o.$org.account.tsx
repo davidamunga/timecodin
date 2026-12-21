@@ -118,14 +118,14 @@ function ApiKey({ hasPassword }: { hasPassword: boolean }) {
   const [error, setError] = useState<string | null>(null)
   const [key, setKey] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
-  const snippet = key ? `[settings]\napi_url = ${window.location.origin}/api\napi_key = ${key}` : ''
+  const snippet = key ? `timecodin login -server ${window.location.origin} -key ${key}` : ''
 
   return (
     <div className="setting">
       <div>
         <h3>API key</h3>
         <p>
-          Your editor’s WakaTime plugin sends time with this key. It is stored hashed and can’t be shown again; if you lost it, or it
+          Your editor sends time with this key. It is stored hashed and can’t be shown again; if you lost it, or it
           leaked, make a new one. The old key stops working straight away.
         </p>
       </div>
@@ -133,7 +133,7 @@ function ApiKey({ hasPassword }: { hasPassword: boolean }) {
         {key ? (
           <>
             <span className="label">
-              New key. Replace <code>~/.wakatime.cfg</code> with:
+              New key. Run this on each computer you code on:
             </span>
             <pre className="plain-input" style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
               {snippet}

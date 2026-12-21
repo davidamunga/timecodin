@@ -463,7 +463,7 @@ function Move({ m }: { m: MemberTotal }) {
 function FirstRun({ personal, slug }: { personal: boolean; slug: string }) {
   const origin = typeof window === 'undefined' ? '' : window.location.origin
   const [copied, setCopied] = useState(false)
-  const snippet = `[settings]\napi_url = ${origin}/api\napi_key = <your key>`
+  const snippet = `timecodin login -server ${origin}`
   return (
     <section className="hero" aria-label="Get started">
       <p className="score num">
@@ -471,13 +471,13 @@ function FirstRun({ personal, slug }: { personal: boolean; slug: string }) {
       </p>
       <p className="lede">
         {personal
-          ? 'Nothing recorded yet. Point your editor’s WakaTime plugin at this server and start coding.'
+          ? 'Nothing recorded yet. Connect your computer, install the TimeCodin extension in your editor and start coding.'
           : 'Nobody in this organization has recorded time in this period.'}
       </p>
       {personal ? (
         <div style={{ width: 'min(100%, 26rem)', display: 'grid', gap: '0.6rem', marginTop: '1rem', textAlign: 'left' }}>
           <span className="label">
-            Add to <code>~/.wakatime.cfg</code>
+            Run on your computer, with the key from Settings
           </span>
           <pre className="plain-input" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
             {snippet}

@@ -1,5 +1,8 @@
-// Command TimeCodin is the single binary: `timecodin serve` runs the server, and
-// `timecodin user create` provisions users on a self-hosted instance.
+// Command timecodin is the single binary. On a server, `timecodin serve` runs
+// TimeCodin and `timecodin user create` adds users. On a developer's
+// computer, `timecodin login` connects it to a server, and editor plugins
+// and coding agents send their activity through `timecodin heartbeat` and
+// `timecodin hook`.
 package main
 
 import (
@@ -17,9 +20,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/davidamunga/timecodin/internal/agenthook"
 	"github.com/davidamunga/timecodin/internal/api"
 	"github.com/davidamunga/timecodin/internal/demo"
+	"github.com/davidamunga/timecodin/internal/client"
 	"github.com/davidamunga/timecodin/internal/store"
 	"github.com/davidamunga/timecodin/web"
 )
@@ -42,6 +45,14 @@ func main() {
 	case "agent":
 		err = agentCmd(os.Args[2:])
 	default:
+	case "login":
+		err = login(os.Args[2:])
+	case "heartbeat":
+		err = heartbeatCmd(os.Args[2:])
+	case "today":
+		err = today(os.Args[2:])
+	case "version", "-version", "--version":
+		fmt.Println("timecodin", version)
 		usage()
 		os.Exit(2)
 	}
@@ -57,6 +68,9 @@ func usage() {
   timecodin user create <username> [-db path]
   timecodin backup [-db path] <file>
   timecodin agent install|uninstall|status   track Claude Code sessions
+  timecodin login [-server url] [-key key]   connect this computer to a server
+  timecodin heartbeat -entity <file> [-write] called by editor plugins
+  timecodin today [-json]                    today's coding time
   timecodin hook <agent>                     called by an agent's hooks (JSON on stdin)`)
 }
 
@@ -64,7 +78,7 @@ func defaultDB() string {
 	if v := os.Getenv("TIMECODIN_DB"); v != "" {
 		return v
 	}
-	return filepath.Join(agenthook.DataDir(), "timecodin.db")
+	return filepath.Join(client.DataDir(), "timecodin.db")
 }
 
 func serve(args []string) error {
@@ -103,7 +117,7 @@ func serve(args []string) error {
 			return err
 		}
 		fmt.Printf("\nCreated user %q. API key: %s\n", u.Username, key)
-		fmt.Printf("Add to ~/.wakatime.cfg:\n\n[settings]\napi_url = http://%s/api\napi_key = %s\n\n", publicAddr(*addr), key)
+		fmt.Printf("Connect this computer with:\n\n  timecodin login -server http://%s -key %s\n\n", publicAddr(*addr), key)
 	}
 
 	// A private instance (no open signup) may forward to its own network, such

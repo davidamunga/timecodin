@@ -13,11 +13,12 @@ import (
 	"time"
 
 	"github.com/davidamunga/timecodin/internal/agenthook"
+	"github.com/davidamunga/timecodin/internal/client"
 )
 
 // hookLog keeps the last thing that went wrong, for `timecodin agent status`.
 func hookLog() string {
-	return filepath.Join(agenthook.DataDir(), "agent-hook.log")
+	return filepath.Join(client.DataDir(), "agent-hook.log")
 }
 
 // hook is what an agent runs. It never fails the agent: problems are kept
@@ -100,7 +101,7 @@ func agentCmd(args []string) error {
 func status(settings string) {
 	c := agenthook.LoadConfig()
 	if c.APIURL == "" || c.APIKey == "" {
-		fmt.Println("Server: not set. Put api_url and api_key in ~/.wakatime.cfg, or set TIMECODIN_API_URL and TIMECODIN_API_KEY.")
+		fmt.Println("Server: not set. Run `timecodin login`.")
 	} else {
 		fmt.Println("Server:", c.APIURL)
 	}

@@ -1,0 +1,79 @@
+{
+  "name": "timecodin",
+  "displayName": "TimeCodin",
+  "description": "Track your coding time with TimeCodin, the time tracker you run yourself.",
+  "version": "0.1.0",
+  "publisher": "timecodin",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/davidamunga/timecodin",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "time tracking",
+    "productivity",
+    "timecodin",
+    "coding time"
+  ],
+  "icon": "icon.png",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "timecodin.login",
+        "title": "TimeCodin: Sign In"
+      },
+      {
+        "command": "timecodin.openDashboard",
+        "title": "TimeCodin: Open Dashboard"
+      },
+      {
+        "command": "timecodin.showLog",
+        "title": "TimeCodin: Show Log"
+      },
+      {
+        "command": "timecodin.toggle",
+        "title": "TimeCodin: Pause or Resume Tracking"
+      }
+    ],
+    "configuration": {
+      "title": "TimeCodin",
+      "properties": {
+        "timecodin.binaryPath": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Path to the `timecodin` program. Leave empty to look on your PATH and in the usual install folders."
+        },
+        "timecodin.statusBar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show today's coding time in the status bar."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --target=node18 --format=cjs --external:vscode --outfile=dist/extension.js --minify",
+    "watch": "pnpm build --watch",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "node --test test/*.test.ts",
+    "package": "pnpm build && vsce package --no-dependencies --skip-license"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "~1.85.0",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0"
+  }
+}

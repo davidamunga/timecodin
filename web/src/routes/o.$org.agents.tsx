@@ -403,7 +403,7 @@ function Connect({ open }: { open: boolean }) {
     <details className="section agent-connect" open={open}>
       <summary>Connect an agent</summary>
       <p>
-        TimeCodin uses the server address and API key your editor plugin already reads from <code>~/.wakatime.cfg</code>. Only times,
+        TimeCodin uses the server address and API key you gave <code>timecodin login</code>. Only times,
         the project, the branch and token counts are sent, never your prompts or code.
       </p>
       <h3>Claude Code</h3>
