@@ -260,6 +260,10 @@ select.select.compact { width: auto; min-height: 1.95rem; padding-block: 0.2em; 
 .nav a[aria-current='page']::after { content: ''; position: absolute; left: 0.7rem; right: 0.7rem; bottom: 0; height: 1.5px; background: var(--ink); }
 .nav kbd { display: none; }
 
+.site-foot { padding: 0 var(--gutter) 2.5rem; text-align: center; color: var(--ink-3); font-size: var(--step--1); }
+.site-foot a { color: inherit; text-decoration-color: var(--rule); text-underline-offset: 0.2em; }
+.site-foot a:hover { color: var(--ink); }
+.auth .site-foot { padding: 0; align-self: end; }
 .stage { min-width: 0; overflow-x: clip; padding: clamp(2rem, 1.5rem + 3vw, 4rem) var(--gutter) 6rem; }
 .page { max-width: var(--col); margin: 0 auto; }
 .page > * { animation: rise 0.5s var(--ease) both; }

@@ -96,6 +96,7 @@ func serve(args []string) error {
 	maxRequests := fs.Int("max-requests", envInt("TIMECODIN_MAX_REQUESTS", 512), "requests handled at once before answering 503 busy (0: no limit)")
 	publicURL := fs.String("public-url", os.Getenv("TIMECODIN_PUBLIC_URL"), "address people reach this server at, e.g. https://timecodin.example.com (for sign-in callbacks)")
 	smtpURL := fs.String("smtp", os.Getenv("TIMECODIN_SMTP"), `mail server for confirmation, password reset and invite emails: smtp://user:password@host:587, smtps://user:password@host:465, or "log" to print emails to the log instead (prefer the env var)`)
+	sourceURL := fs.String("source-url", envOr("TIMECODIN_SOURCE_URL", upstreamSource), "where people get this server's source code; set it to yours if you run a changed copy")
 	mailFrom := fs.String("mail-from", os.Getenv("TIMECODIN_MAIL_FROM"), "address emails come from, e.g. timecodin@example.com")
 	ghID := fs.String("github-client-id", os.Getenv("TIMECODIN_GITHUB_CLIENT_ID"), "GitHub OAuth app client ID, to offer sign-in with GitHub")
 	ghSecret := fs.String("github-client-secret", os.Getenv("TIMECODIN_GITHUB_CLIENT_SECRET"), "GitHub OAuth app client secret (prefer the env var)")
@@ -134,7 +135,7 @@ func serve(args []string) error {
 			adminList = append(adminList, a)
 		}
 	}
-	cfg := api.Config{Metrics: *metricsOn || *metricsToken != "", MetricsToken: *metricsToken, Admins: adminList, AllowSignup: *signup, UI: web.UI(), ForwardPrivate: !*signup, PublicURL: *publicURL, MaxInFlight: *maxRequests}
+	cfg := api.Config{Metrics: *metricsOn || *metricsToken != "", MetricsToken: *metricsToken, Admins: adminList, AllowSignup: *signup, UI: web.UI(), ForwardPrivate: !*signup, PublicURL: *publicURL, SourceURL: *sourceURL, MaxInFlight: *maxRequests}
 	if cfg.ProxyHeader, err = api.ProxyHeader(*proxyHeader); err != nil {
 		return err
 	}
@@ -316,3 +317,7 @@ func loopbackAddr(addr string) bool {
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
 }
+
+// upstreamSource is where TimeCodin's own source lives. A changed copy run
+// for others should say where its source is with -source-url.
+const upstreamSource = "https://github.com/davidamunga/timecodin"

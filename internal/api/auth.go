@@ -38,6 +38,9 @@ func (s *Server) authRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/auth/config", func(w http.ResponseWriter, r *http.Request) {
 		cfg := map[string]any{"signup": s.signupOpen(r.Context()), "providers": s.providerList(), "key_sign_in": !s.cfg.NoKeySignIn, "email": s.cfg.Mail != nil}
 		_, cfg["passkeys"] = s.relyingParty(r)
+		if s.cfg.SourceURL != "" {
+			cfg["source"] = s.cfg.SourceURL
+		}
 		if s.cfg.Demo != nil {
 			cfg["demo"] = s.cfg.Demo
 		}

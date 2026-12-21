@@ -274,7 +274,7 @@ export const api = {
   // auth
   me: () => request<Me>('/api/auth/me'),
   config: () =>
-    request<{ signup: boolean; demo?: DemoAccount; providers: Provider[]; key_sign_in: boolean; email: boolean; passkeys: boolean }>('/api/auth/config'),
+    request<{ signup: boolean; demo?: DemoAccount; providers: Provider[]; key_sign_in: boolean; email: boolean; passkeys: boolean; source?: string }>('/api/auth/config'),
   confirmStatus: () =>
     request<{ fresh: boolean; password: boolean; two_factor: boolean; passkey: boolean; providers: Provider[] }>('/api/auth/confirm'),
   confirm: (proof: { password?: string; code?: string }) => send('POST', '/api/auth/confirm', proof),

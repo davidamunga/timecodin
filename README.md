@@ -94,6 +94,7 @@ Every flag has an environment variable. The flag wins when you give both.
 | `-public-url` | `TIMECODIN_PUBLIC_URL` | none | The address people reach this server at, like `https://time.example.com`. Used in sign-in callbacks and email links. |
 | `-smtp` | `TIMECODIN_SMTP` | none | Mail server for confirmation, password reset and invite emails: `smtp://user:password@host:587` (STARTTLS) or `smtps://user:password@host:465`. `log` writes the emails to the log instead, for trying it out. Prefer the variable, so the password stays out of `ps`. |
 | `-mail-from` | `TIMECODIN_MAIL_FROM` | none | The address emails come from, like `timecodin@example.com`. |
+| `-source-url` | `TIMECODIN_SOURCE_URL` | this repository | Where the "Source code" link at the foot of each page goes. Set it to your copy's source if you changed TimeCodin. |
 
 TimeCodin has no TLS. On a server, put it behind a reverse proxy (Caddy, nginx,
 Traefik) that serves HTTPS.
@@ -297,3 +298,6 @@ TimeCodin is free software under the [GNU Affero General Public License,
 version 3](LICENSE). You may use, change and share it. If you run a changed
 copy as a service that others use over a network, you must offer them its
 source under the same license. The license comes with no warranty.
+
+Each page links to the source at its foot. If you run a changed copy for
+others, set `-source-url` to where your changed source is.

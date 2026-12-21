@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from 'react'
+import { SourceNote } from './SourceNote'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSelector } from '@tanstack/react-store'
@@ -146,6 +147,7 @@ export function Shell({
       <main className="stage" id="main">
         {children}
       </main>
+      <SourceNote />
 
       <Palette org={org} orgs={orgs} sections={sections} onSignOut={signOut} />
       <HelpSheet personal={org.personal} />

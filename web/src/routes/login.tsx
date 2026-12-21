@@ -8,6 +8,7 @@ import { PasswordInput, PasswordInputControl, PasswordInputToggle } from '@ui-sd
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/react/segmented-control'
 import { passkeyError, passkeysWork, signWithPasskey } from '../lib/passkey'
 import { api, ApiError, type DemoAccount } from '../lib/api'
+import { SourceNote } from '../components/SourceNote'
 import { Wordmark } from '../components/Logo'
 import { CopyLine } from '../components/CopyLine'
 
@@ -279,6 +280,7 @@ function Login() {
 
         {demo && <DemoPanel demo={demo} />}
       </section>
+      <SourceNote />
     </main>
   )
 }

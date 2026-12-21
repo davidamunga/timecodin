@@ -48,6 +48,10 @@ type Config struct {
 	// PublicURL is the address people reach the server at, such as
 	// https://timecodin.example.com, used for sign-in callbacks.
 	PublicURL string
+	// SourceURL is where people get this server's source code, linked at the
+	// foot of every page. The AGPL asks a changed copy that others use over
+	// a network to offer its own source, so point it at yours.
+	SourceURL string
 	// Mail sends verification, password reset and invite emails. Without it
 	// those features are off.
 	Mail Mailer
