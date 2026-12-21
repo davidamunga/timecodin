@@ -63,6 +63,7 @@ func (s *Server) identify(w http.ResponseWriter, r *http.Request) (store.User, v
 	}
 	if tok := sessionToken(r); tok != "" {
 		if u, err := s.store.UserBySession(r.Context(), tok); err == nil {
+			s.touchSession(r, tok)
 			return u, viaSession, true
 		}
 	}
@@ -229,8 +230,15 @@ func (s *Server) getConfirm(w http.ResponseWriter, r *http.Request, u store.User
 			providers = append(providers, map[string]string{"id": p.ID, "name": p.Name})
 		}
 	}
+	keys, err := s.store.Passkeys(r.Context(), u.ID)
+	if err != nil {
+		s.fail(w, err, "confirm")
+		return
+	}
+	_, rp := s.relyingParty(r)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"fresh": ok, "password": hash != "", "two_factor": twoFactor, "providers": providers,
+		"passkey": rp && len(keys) > 0,
 	})
 }
 
@@ -305,4 +313,27 @@ func safeReturn(p string) string {
 		return "/"
 	}
 	return p
+}
+
+// sessionTouchEvery is how often a browser's "last seen" is written: often
+// enough for the sessions list, rarely enough to cost nothing.
+const sessionTouchEvery = 5 * time.Minute
+
+// touchSession notes that a browser sign-in is in use, at most once every
+// few minutes per sign-in.
+func (s *Server) touchSession(r *http.Request, tok string) {
+	now := time.Now()
+	s.touchMu.Lock()
+	if now.Sub(s.touched[tok]) < sessionTouchEvery {
+		s.touchMu.Unlock()
+		return
+	}
+	if len(s.touched) > 10_000 {
+		clear(s.touched)
+	}
+	s.touched[tok] = now
+	s.touchMu.Unlock()
+	if err := s.store.TouchSession(r.Context(), tok, s.clientIP(r), now); err != nil {
+		s.log.Warn("touch session", "err", err)
+	}
 }

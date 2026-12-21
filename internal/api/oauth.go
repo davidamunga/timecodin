@@ -258,6 +258,8 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 				s.log.Error("link identity", "err", err)
 			}
 			dest = "/o/" + url.PathEscape(u.Username) + "/account?link_error=" + url.QueryEscape(p.ID)
+		} else {
+			s.notify(r, u.ID, p.Name+" connected", "Signing in with "+p.Name+" was connected to your account.")
 		}
 		http.Redirect(w, r, dest, http.StatusFound)
 		return
@@ -445,6 +447,7 @@ func (s *Server) deleteIdentity(w http.ResponseWriter, r *http.Request, u store.
 		s.fail(w, err, "unlink identity")
 		return
 	}
+	s.notify(r, u.ID, "sign-in method removed", "Signing in with "+r.PathValue("provider")+" was removed from your account.")
 	w.WriteHeader(http.StatusNoContent)
 }
 

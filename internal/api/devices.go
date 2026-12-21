@@ -184,6 +184,9 @@ func (s *Server) decideDevice(w http.ResponseWriter, r *http.Request, u store.Us
 		s.fail(w, err, "device")
 		return
 	}
+	if in.Allow {
+		s.notify(r, u.ID, "computer allowed", fmt.Sprintf("A computer named %q was allowed to send coding time to your account. Its sign-in started from %s.", d.Name, d.IP))
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"allowed": in.Allow, "name": d.Name})
 }
 

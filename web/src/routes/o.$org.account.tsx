@@ -12,6 +12,7 @@ import { ManualTime, ProjectRules } from '../components/Rules'
 import { ReadOnlyTokens, SignInMethods, TwoFactorSetting } from '../components/Security'
 import { api, ApiError, type AccountEmail, type Forward } from '../lib/api'
 import { meQuery } from '../lib/session'
+import { createPasskey, deviceName, passkeyError, passkeysWork } from '../lib/passkey'
 import { LinesSkeleton } from '../components/Loading'
 
 export const Route = createFileRoute('/o/$org/account')({ component: Account })
@@ -89,6 +90,7 @@ function Account() {
         )}
         <ChangePassword hasPassword={hasPassword} />
         <TwoFactorSetting hasPassword={hasPassword} />
+        <Passkeys />
         <SignInMethods />
         <Sessions />
       </section>
@@ -725,37 +727,180 @@ function ChangePassword({ hasPassword }: { hasPassword: boolean }) {
   )
 }
 
-function Sessions() {
-  const [state, setState] = useState<'idle' | 'busy' | 'done' | string>('idle')
+function Passkeys() {
+  const qc = useQueryClient()
+  const cfg = useQuery({ queryKey: ['config'], queryFn: api.config })
+  const q = useQuery({ queryKey: ['passkeys'], queryFn: api.passkeys })
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const can = cfg.data?.passkeys && passkeysWork()
+
+  const add = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const { ceremony, options } = await api.beginPasskey()
+      const credential = await createPasskey(options)
+      await api.addPasskey(ceremony, name.trim() || guessName(), credential)
+      setName('')
+      qc.invalidateQueries({ queryKey: ['passkeys'] })
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : passkeyError(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="setting">
       <div>
-        <h3>Other devices</h3>
-        <p>Sign out every browser except this one. Your API key keeps working.</p>
+        <h3>Passkeys</h3>
+        <p>
+          Sign in with your fingerprint, face or device PIN instead of a password. A passkey only works on this site,
+          so a lookalike page can’t take it, and it counts as two steps on its own.
+        </p>
       </div>
-      <div className="setting-control" style={{ display: 'flex', gap: '0.8rem', alignItems: 'center' }}>
-        <button
-          type="button"
-          className="btn btn-sm"
-          disabled={state === 'busy'}
-          onClick={async () => {
-            setState('busy')
-            try {
-              await api.revokeSessions()
-              setState('done')
-            } catch (err) {
-              setState(errorText(err))
-            }
-          }}
-        >
-          Sign out other devices
-        </button>
-        {state === 'done' && (
-          <span className="muted small" role="status">
-            Done.
-          </span>
+      <div className="setting-control" style={{ display: 'grid', gap: '0.8rem' }}>
+        {q.isPending ? (
+          <LinesSkeleton />
+        ) : (
+          (q.data?.length ?? 0) > 0 && (
+            <ul className="invite-list" aria-label="Passkeys">
+              {q.data!.map((p) => (
+                <li key={p.id}>
+                  <span>
+                    {p.name}
+                    <span className="muted small">
+                      {' '}
+                      · {p.last_used ? `used ${ago(p.last_used)}` : 'not used yet'} · added {ago(p.created)}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-quiet btn-sm"
+                    onClick={async () => {
+                      setError(null)
+                      try {
+                        await api.deletePasskey(p.id)
+                        qc.invalidateQueries({ queryKey: ['passkeys'] })
+                      } catch (err) {
+                        setError(errorText(err))
+                      }
+                    }}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )
         )}
-        {state !== 'idle' && state !== 'busy' && state !== 'done' && <span className="field-error">{state}</span>}
+        {can ? (
+          <form
+            style={{ display: 'flex', gap: '0.6rem' }}
+            onSubmit={(e) => {
+              e.preventDefault()
+              add()
+            }}
+          >
+            <Input
+              value={name}
+              onChange={(e) => setName(e.currentTarget.value)}
+              placeholder={`Name, like ${guessName()}`}
+              aria-label="Passkey name"
+              maxLength={60}
+            />
+            <button type="submit" className="btn btn-sm" disabled={busy}>
+              Add a passkey
+            </button>
+          </form>
+        ) : (
+          cfg.data && (
+            <p className="muted small" style={{ margin: 0 }}>
+              {cfg.data.passkeys
+                ? 'This browser can’t make passkeys.'
+                : 'Passkeys need this server on https with -public-url set, or opened at localhost.'}
+            </p>
+          )
+        )}
+        {error && (
+          <p role="alert" className="field-error">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** A name for a new passkey, from where it is being made. */
+function guessName() {
+  if (typeof navigator === 'undefined') return 'Passkey'
+  const ua = navigator.userAgent
+  return /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android phone' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : 'Passkey'
+}
+
+function Sessions() {
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: ['sessions'], queryFn: api.sessions })
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const others = (q.data ?? []).filter((s) => !s.current).length
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await fn()
+      qc.invalidateQueries({ queryKey: ['sessions'] })
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="setting">
+      <div>
+        <h3>Signed-in browsers</h3>
+        <p>
+          Every browser signed in to your account. Sign out one you don’t recognize, then change your password.
+          Computers in your editor have their own list above.
+        </p>
+      </div>
+      <div className="setting-control" style={{ display: 'grid', gap: '0.8rem' }}>
+        {q.isPending ? (
+          <LinesSkeleton />
+        ) : (
+          <ul className="invite-list" aria-label="Signed-in browsers">
+            {q.data!.map((s) => (
+              <li key={s.id}>
+                <span>
+                  {deviceName(s.agent ?? '')}
+                  <span className="muted small">
+                    {' '}
+                    {s.current ? '· this browser' : s.last_seen ? `· active ${ago(s.last_seen)}` : ''}
+                    {s.ip ? ` · from ${s.ip}` : ''}
+                    {s.created ? ` · signed in ${ago(s.created)}` : ''}
+                  </span>
+                </span>
+                {!s.current && (
+                  <button type="button" className="btn btn-quiet btn-sm" disabled={busy} onClick={() => run(() => api.endSession(s.id))}>
+                    Sign out
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {others > 1 && (
+          <div>
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => run(api.revokeSessions)}>
+              Sign out all other browsers
+            </button>
+          </div>
+        )}
+        {error && <span className="field-error">{error}</span>}
       </div>
     </div>
   )

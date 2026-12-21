@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from '@ui-sdk/react/dialog'
 import { Input } from '@ui-sdk/react/input'
 import { api, ApiError, setConfirmHandler } from '../lib/api'
+import { passkeyError, passkeysWork, signWithPasskey } from '../lib/passkey'
 
 type Ways = Awaited<ReturnType<typeof api.confirmStatus>>
 
@@ -54,6 +55,20 @@ export function ConfirmGate() {
     }
   }
 
+  const withPasskey = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const { ceremony, options } = await api.beginPasskeyConfirm()
+      await api.passkeyConfirm(ceremony, await signWithPasskey(options))
+      close(true)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : passkeyError(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   // Read in the browser only: the page shell is also rendered at build time.
   const here = typeof window === 'undefined' ? '/' : window.location.pathname + window.location.search
   return (
@@ -66,6 +81,11 @@ export function ConfirmGate() {
             This change could hand your account or your data to someone else, so TimeCodin checks first. You won’t be
             asked again for 10 minutes.
           </p>
+          {ways?.passkey && passkeysWork() && (
+            <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={withPasskey}>
+              Use a passkey
+            </button>
+          )}
           {ways?.password && (
             <form
               style={{ display: 'flex', gap: '0.6rem' }}
@@ -124,7 +144,7 @@ export function ConfirmGate() {
               Signing in again brings you back to this page; make the change once more.
             </p>
           )}
-          {ways && !ways.password && !ways.two_factor && ways.providers.length === 0 && (
+          {ways && !ways.password && !ways.two_factor && !ways.passkey && ways.providers.length === 0 && (
             <p className="small" style={{ margin: 0 }}>
               Sign out and in again, then make the change within 10 minutes.
             </p>

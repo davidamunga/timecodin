@@ -6,6 +6,7 @@ import { Field, FieldLabel } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
 import { PasswordInput, PasswordInputControl, PasswordInputToggle } from '@ui-sdk/react/password-input'
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/react/segmented-control'
+import { passkeyError, passkeysWork, signWithPasskey } from '../lib/passkey'
 import { api, ApiError, type DemoAccount } from '../lib/api'
 import { Wordmark } from '../components/Logo'
 import { CopyLine } from '../components/CopyLine'
@@ -49,7 +50,7 @@ const USERNAME = /^[a-z0-9][a-z0-9-]{1,37}[a-z0-9]$/
 const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function Login() {
-  const { signup, demo, providers, key_sign_in: keySignIn, email: canEmail } = Route.useLoaderData()
+  const { signup, demo, providers, key_sign_in: keySignIn, email: canEmail, passkeys } = Route.useLoaderData()
   const { next, error: outsideError, challenge: fromProvider, reset } = Route.useSearch()
   const [challenge, setChallenge] = useState<string | null>(fromProvider ?? null)
   const navigate = useNavigate()
@@ -60,6 +61,23 @@ function Login() {
   const [newKey, setNewKey] = useState<string | null>(null)
 
   const [serverError, setServerError] = useState<string | null>(null)
+  const [passkeyBusy, setPasskeyBusy] = useState(false)
+  const withPasskey = passkeys && passkeysWork()
+  const passkeySignIn = async () => {
+    setServerError(null)
+    setPasskeyBusy(true)
+    try {
+      const { ceremony, options } = await api.beginPasskeyLogin()
+      const credential = await signWithPasskey(options)
+      await api.passkeyLogin(ceremony, credential)
+      qc.clear()
+      await goIn()
+    } catch (err) {
+      setServerError(err instanceof ApiError ? err.message : passkeyError(err))
+    } finally {
+      setPasskeyBusy(false)
+    }
+  }
   const form = useForm({
     defaultValues: { username: '', password: '', api_key: '' },
     onSubmit: async ({ value }) => {
@@ -109,8 +127,13 @@ function Login() {
           <p>Time tracking for the editor you already use.</p>
         </div>
 
-        {providers.length > 0 && (
+        {(providers.length > 0 || withPasskey) && (
           <div className="sso">
+            {withPasskey && (
+              <button type="button" className="btn" onClick={passkeySignIn} disabled={passkeyBusy}>
+                Sign in with a passkey
+              </button>
+            )}
             {providers.map((p) => (
               <a key={p.id} className="btn" href={`/api/auth/oauth/${encodeURIComponent(p.id)}`}>
                 Continue with {p.name}

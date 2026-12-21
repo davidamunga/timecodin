@@ -96,6 +96,7 @@ func (s *Server) putForward(w http.ResponseWriter, r *http.Request, u store.User
 		return
 	}
 	s.kickForwarder()
+	s.notify(r, u.ID, "time copied elsewhere", "Your coding time is now copied to "+base+".")
 	writeJSON(w, http.StatusOK, map[string]any{"forward": viewForward(f)})
 }
 

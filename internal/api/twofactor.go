@@ -167,6 +167,7 @@ func (s *Server) enableTwoFactor(w http.ResponseWriter, r *http.Request, u store
 		s.fail(w, err, "2fa enable")
 		return
 	}
+	s.notify(r, u.ID, "two-step sign-in on", "Two-step sign-in was turned on. Signing in now also asks for a code from your authenticator app.")
 	writeJSON(w, http.StatusOK, map[string]any{"recovery_codes": codes})
 }
 
@@ -184,6 +185,7 @@ func (s *Server) disableTwoFactor(w http.ResponseWriter, r *http.Request, u stor
 		s.fail(w, err, "2fa disable")
 		return
 	}
+	s.notify(r, u.ID, "two-step sign-in off", "Two-step sign-in was turned off. Signing in no longer asks for a code.")
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -205,6 +207,7 @@ func (s *Server) newRecoveryCodes(w http.ResponseWriter, r *http.Request, u stor
 		s.fail(w, err, "2fa recovery")
 		return
 	}
+	s.notify(r, u.ID, "new recovery codes", "New recovery codes were made. The old ones stopped working.")
 	writeJSON(w, http.StatusOK, map[string]any{"recovery_codes": codes})
 }
 

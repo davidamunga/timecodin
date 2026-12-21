@@ -14,6 +14,8 @@ func (s *Server) accountRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/account/key", s.signedIn(s.rotateKey))
 	mux.HandleFunc("PUT /api/account/password", s.signedIn(s.changePassword))
 	mux.HandleFunc("POST /api/account/sessions/revoke", s.signedIn(s.revokeSessions))
+	mux.HandleFunc("GET /api/account/sessions", s.signedIn(s.listSessions))
+	mux.HandleFunc("DELETE /api/account/sessions/{id}", s.signedIn(s.deleteSessionByID))
 	mux.HandleFunc("DELETE /api/account", s.signedIn(s.deleteAccount))
 }
 
@@ -51,6 +53,7 @@ func (s *Server) rotateKey(w http.ResponseWriter, r *http.Request, u store.User)
 		s.fail(w, err, "account")
 		return
 	}
+	s.notify(r, u.ID, "new API key", "A new account API key was made. The old one stopped working.")
 	writeJSON(w, http.StatusOK, map[string]any{"api_key": key})
 }
 
@@ -84,6 +87,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, u store.
 	}
 	// Anyone who knew the old password is signed out; this browser stays in.
 	_ = s.store.DeleteOtherSessions(r.Context(), u.ID, currentSession(r))
+	s.notify(r, u.ID, "password changed", "Your password was changed, and every other device was signed out.")
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -161,4 +165,24 @@ func currentSession(r *http.Request) string {
 		return c.Value
 	}
 	return ""
+}
+
+func (s *Server) listSessions(w http.ResponseWriter, r *http.Request, u store.User) {
+	list, err := s.store.Sessions(r.Context(), u.ID, sessionToken(r))
+	if err != nil {
+		s.fail(w, err, "sessions")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"data": list})
+}
+
+func (s *Server) deleteSessionByID(w http.ResponseWriter, r *http.Request, u store.User) {
+	switch err := s.store.DeleteSessionByID(r.Context(), u.ID, r.PathValue("id")); {
+	case errors.Is(err, store.ErrNotFound):
+		writeErr(w, http.StatusNotFound, "That sign-in has already ended.")
+	case err != nil:
+		s.fail(w, err, "sessions")
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
 }

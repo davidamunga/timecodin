@@ -190,7 +190,7 @@ TimeCodin tells apart four ways in, and each reaches only its own part:
 
 | Way in | Who uses it | What it can do |
 | --- | --- | --- |
-| Browser sign-in | People | Everything they are allowed. Asks for the 2FA code when it is on. |
+| Browser sign-in | People | Everything they are allowed. Asks for the 2FA code when it is on. A passkey signs in on its own, with no password or code. |
 | API key | Editors, `timecodin`, agent hooks, WakaTime plugins | Send heartbeats and agent events, and read time through the WakaTime routes. Nothing else. Each computer signed in through the browser has its own; the account key is for WakaTime plugins. |
 | Read-only token | Scripts and dashboards | Read. Never changes anything. |
 | Metrics token | Prometheus and similar | Read `/metrics`. Without `-metrics-token`, only this computer can read them. |
@@ -200,10 +200,24 @@ change settings, or act as an admin.
 
 Changes that could hand your account or data to someone else ask you to
 confirm it's you, unless you did in the last 10 minutes: with your password,
-a 2FA code, or by signing in again through GitHub, Google or SSO. These are:
+a 2FA code, a passkey, or by signing in again through GitHub, Google or SSO. These are:
 forwarding, the digest webhook, read-only tokens, a new API key, your password,
-2FA, connecting or removing a sign-in method, allowing a computer, deleting your account or an
+2FA, passkeys, connecting or removing a sign-in method, allowing a computer, deleting your account or an
 organization, and every admin action. Admin pages also need a browser sign-in.
+
+**Passkeys** sign you in with your device's fingerprint, face or PIN. The
+server keeps only each passkey's public key, so a copy of the database signs
+nobody in, and a passkey works only on its own site. Browsers allow them on
+https and on `localhost`: set `-public-url https://…` on a server others
+reach. Add them on your account page.
+
+The account page also lists every signed-in browser, with where and when it
+was last used, and signs out any one of them.
+
+An organization can ask its **admins to sign in with two steps**. Until an
+admin or owner turns on 2FA or adds a passkey, their admin changes are
+refused; what members can do is not affected. Whoever turns it on must meet
+it already.
 
 ## Email
 
@@ -219,6 +233,11 @@ With email on:
   The link works once, for 30 minutes. Setting a new password signs the account
   out everywhere, and 2FA, when on, is still asked for.
 - Admins can send an invite to an email address. That link works for one person.
+- A confirmed address hears of changes that guard the account: a new or reset
+  password, 2FA on or off, new recovery codes, a passkey added or removed, a
+  sign-in method connected or removed, a new API key or read-only token, a
+  computer allowed, forwarding turned on, and the email changed (the old address
+  is told). Each says when, from which address, and what to do if it wasn't you.
 
 The address is used only for these emails. Emails wait in the database and
 are sent in the background, and tried again for about 18 hours if the mail

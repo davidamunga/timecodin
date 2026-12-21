@@ -54,6 +54,9 @@ type OrgSettings struct {
 	HideFileNames bool `json:"hide_file_names"`
 	// MemberStats says who may see other members' time: "everyone" or "admins".
 	MemberStats string `json:"member_stats"`
+	// AdminsNeed2FA keeps admins and owners out of the admin pages until
+	// they use two-step sign-in or a passkey.
+	AdminsNeed2FA bool `json:"admins_need_2fa"`
 }
 
 func DefaultOrgSettings() OrgSettings {
@@ -326,6 +329,27 @@ CREATE TABLE IF NOT EXISTS computer_keys (
 	last_used  BIGINT NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS computer_keys_user ON computer_keys(user_id);
+CREATE TABLE IF NOT EXISTS passkey_users (
+	user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+	handle  TEXT NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS passkeys (
+	id            {{ID}},
+	user_id       BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	name          TEXT NOT NULL,
+	credential_id TEXT NOT NULL UNIQUE,
+	data          TEXT NOT NULL,
+	created_at    BIGINT NOT NULL,
+	last_used     BIGINT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS passkeys_user ON passkeys(user_id);
+CREATE TABLE IF NOT EXISTS session_info (
+	token_hash TEXT PRIMARY KEY REFERENCES sessions(token_hash) ON DELETE CASCADE,
+	created_at BIGINT NOT NULL,
+	last_seen  BIGINT NOT NULL,
+	ip         TEXT NOT NULL DEFAULT '',
+	agent      TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS device_logins (
 	device_hash TEXT PRIMARY KEY,
 	user_code   TEXT NOT NULL UNIQUE,

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"runtime"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/davidamunga/timecodin/internal/heartbeat"
@@ -87,12 +88,16 @@ type Server struct {
 	deviceStarts *failureLimiter
 	// deviceGuess counts wrong sign-in codes per account.
 	deviceGuess *failureLimiter
-	digestFails failCounter
-	metrics     *metrics
+	touchMu     sync.Mutex
+	touched     map[string]time.Time
+
+	passkeyCeremonies ceremonies
+	digestFails       failCounter
+	metrics           *metrics
 }
 
 func New(s store.Store, log *slog.Logger, cfg Config) *Server {
-	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), signups: newWindowLimiter(signupMax, signupWindow), keyFails: newWindowLimiter(keyFailures, keyWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), mailKick: make(chan struct{}, 1), deviceStarts: newWindowLimiter(deviceStarts, time.Hour), deviceGuess: newWindowLimiter(deviceGuesses, 15*time.Minute), emailSends: newWindowLimiter(emailSendMax, emailSendWindow), metrics: newMetrics()}
+	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), signups: newWindowLimiter(signupMax, signupWindow), keyFails: newWindowLimiter(keyFailures, keyWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), mailKick: make(chan struct{}, 1), deviceStarts: newWindowLimiter(deviceStarts, time.Hour), deviceGuess: newWindowLimiter(deviceGuesses, 15*time.Minute), touched: map[string]time.Time{}, emailSends: newWindowLimiter(emailSendMax, emailSendWindow), metrics: newMetrics()}
 }
 
 type ctxKey struct{}
@@ -133,6 +138,7 @@ func (s *Server) Handler() http.Handler {
 	s.tokenRoutes(mux)
 	s.emailRoutes(mux)
 	s.deviceRoutes(mux)
+	s.passkeyRoutes(mux)
 	s.adminRoutes(mux)
 	s.metricsRoutes(mux)
 	s.auditRoutes(mux)

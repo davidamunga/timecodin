@@ -37,6 +37,7 @@ func (s *Server) authRoutes(mux *http.ServeMux) {
 	// Lets the login page know whether to offer "create account".
 	mux.HandleFunc("GET /api/auth/config", func(w http.ResponseWriter, r *http.Request) {
 		cfg := map[string]any{"signup": s.signupOpen(r.Context()), "providers": s.providerList(), "key_sign_in": !s.cfg.NoKeySignIn, "email": s.cfg.Mail != nil}
+		_, cfg["passkeys"] = s.relyingParty(r)
 		if s.cfg.Demo != nil {
 			cfg["demo"] = s.cfg.Demo
 		}
@@ -223,6 +224,9 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.Us
 		s.log.Error("create session", "err", err)
 		writeErr(w, http.StatusInternalServerError, "could not start session")
 		return false
+	}
+	if err := s.store.NoteSession(r.Context(), tok, s.clientIP(r), r.UserAgent(), time.Now()); err != nil {
+		s.log.Warn("note session", "err", err)
 	}
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: tok, Path: "/",
 		MaxAge: int(sessionTTL.Seconds()), HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: isSecure(r)})

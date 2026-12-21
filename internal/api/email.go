@@ -148,6 +148,7 @@ func (s *Server) deleteEmail(w http.ResponseWriter, r *http.Request, u store.Use
 	if !s.confirmed(w, r, u, "") {
 		return
 	}
+	s.notify(r, u.ID, "email removed", "This address was removed from your account. It will no longer get password resets.")
 	if err := s.store.DeleteEmail(r.Context(), u.ID); err != nil {
 		s.fail(w, err, "email")
 		return
@@ -173,6 +174,7 @@ func (s *Server) verifyEmail(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err, "email")
 		return
 	}
+	old, _ := s.store.UserEmail(r.Context(), uid)
 	switch err := s.store.ConfirmEmail(r.Context(), uid, addr, time.Now()); {
 	case errors.Is(err, store.ErrEmailTaken):
 		writeErr(w, http.StatusConflict, "Another account already uses this email.")
@@ -183,6 +185,12 @@ func (s *Server) verifyEmail(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		s.fail(w, err, "email")
 		return
+	}
+	if old.Email != "" && old.Email != addr {
+		// The old address hears of it: it no longer gets the resets.
+		if u, err := s.store.UserByID(r.Context(), uid); err == nil {
+			s.notifyAt(r, u, old.Email, "email changed", "Your account’s email was changed to "+addr+". Password resets go there now.")
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"email": addr})
 }
@@ -312,5 +320,41 @@ func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err, "reset")
 		return
 	}
+	s.notify(r, uid, "password reset", "Your password was reset with a link sent to this address, and every device was signed out.")
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// notify tells an account's confirmed address about a change that protects
+// the account, so someone who got in can't make it quietly. Without email,
+// or without a confirmed address, it does nothing.
+func (s *Server) notify(r *http.Request, uid int64, subject, what string) {
+	if s.cfg.Mail == nil {
+		return
+	}
+	ctx := r.Context()
+	u, err := s.store.UserByID(ctx, uid)
+	if err != nil {
+		return
+	}
+	e, err := s.store.UserEmail(ctx, uid)
+	if err != nil || e.Email == "" {
+		return
+	}
+	s.notifyAt(r, u, e.Email, subject, what)
+}
+
+func (s *Server) notifyAt(r *http.Request, u store.User, to, subject, what string) {
+	body := fmt.Sprintf(`Hi %s,
+
+%s
+
+When: %s
+From: %s
+
+If this was you, there’s nothing to do. If it wasn’t, reset your password
+at %s, then check the sign-ins and computers on your account page.
+`, u.Username, what, time.Now().UTC().Format("2 January 2006, 15:04 UTC"), s.clientIP(r), strings.TrimRight(s.cfg.PublicURL, "/")+"/forgot")
+	if err := s.sendMail(r.Context(), to, "TimeCodin: "+subject, body); err != nil {
+		s.log.Warn("notify", "user", u.ID, "err", err)
+	}
 }

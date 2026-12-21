@@ -76,6 +76,18 @@ func (s *Server) withOrg(min store.Role, next orgHandler) http.HandlerFunc {
 			writeErr(w, http.StatusForbidden, "you need the "+string(min)+" role for this")
 			return
 		}
+		if org.Settings.AdminsNeed2FA && min.Rank() >= store.RoleAdmin.Rank() {
+			on, err := s.hasSecondStep(r, u.ID)
+			if err != nil {
+				s.fail(w, err, "2fa")
+				return
+			}
+			if !on {
+				writeJSON(w, http.StatusForbidden, map[string]any{"need_2fa": true,
+					"error": org.Name + " asks admins to sign in with two steps. Turn on two-step sign-in or add a passkey on your account page first."})
+				return
+			}
+		}
 		next(w, r, u, org, role)
 	}
 }
@@ -198,6 +210,21 @@ func (s *Server) patchOrg(w http.ResponseWriter, r *http.Request, u store.User, 
 		if err := in.Settings.Validate(); err != nil {
 			writeErr(w, http.StatusBadRequest, err.Error())
 			return
+		}
+		if in.Settings.AdminsNeed2FA != org.Settings.AdminsNeed2FA && !s.confirmed(w, r, u, "") {
+			return
+		}
+		if in.Settings.AdminsNeed2FA && !org.Settings.AdminsNeed2FA {
+			// Whoever turns it on must meet it, or they'd lock themselves out.
+			on, err := s.hasSecondStep(r, u.ID)
+			if err != nil {
+				s.fail(w, err, "2fa")
+				return
+			}
+			if !on {
+				writeErr(w, http.StatusConflict, "Turn on two-step sign-in or add a passkey for yourself first.")
+				return
+			}
 		}
 	}
 	if err := s.store.UpdateOrg(r.Context(), org.ID, in.Name, in.Settings); err != nil {

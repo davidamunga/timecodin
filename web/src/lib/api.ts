@@ -43,6 +43,10 @@ const send = <T = void>(method: string, path: string, json?: unknown) => request
 
 // ---- types ----
 
+export type Ceremony = { ceremony: string; options: Record<string, any> }
+export type Passkey = { id: number; name: string; created: number; last_used?: number }
+export type SessionInfo = { id: string; created?: number; last_seen?: number; ip?: string; agent?: string; current: boolean }
+
 export type Item = { name: string; total_seconds: number; percent: number }
 
 export type DaySummary = {
@@ -177,7 +181,7 @@ export type PrefsChange = Partial<Omit<Prefs, 'digest_host' | 'project_goals'>> 
 
 export type Role = 'owner' | 'admin' | 'member'
 
-export type OrgSettings = { timeout_minutes: number; hide_file_names: boolean; member_stats: 'everyone' | 'admins' }
+export type OrgSettings = { timeout_minutes: number; hide_file_names: boolean; member_stats: 'everyone' | 'admins'; admins_need_2fa?: boolean }
 
 export type Org = { id: number; slug: string; name: string; personal: boolean; settings: OrgSettings; created_at: number }
 export type OrgListItem = Org & { role: Role; member_count: number }
@@ -270,9 +274,9 @@ export const api = {
   // auth
   me: () => request<Me>('/api/auth/me'),
   config: () =>
-    request<{ signup: boolean; demo?: DemoAccount; providers: Provider[]; key_sign_in: boolean; email: boolean }>('/api/auth/config'),
+    request<{ signup: boolean; demo?: DemoAccount; providers: Provider[]; key_sign_in: boolean; email: boolean; passkeys: boolean }>('/api/auth/config'),
   confirmStatus: () =>
-    request<{ fresh: boolean; password: boolean; two_factor: boolean; providers: Provider[] }>('/api/auth/confirm'),
+    request<{ fresh: boolean; password: boolean; two_factor: boolean; passkey: boolean; providers: Provider[] }>('/api/auth/confirm'),
   confirm: (proof: { password?: string; code?: string }) => send('POST', '/api/auth/confirm', proof),
   identities: () => request<{ data: Identity[]; providers: Provider[] }>('/api/account/identities'),
   unlinkIdentity: (provider: string) => send('DELETE', `/api/account/identities/${encodeURIComponent(provider)}`),
@@ -313,6 +317,17 @@ export const api = {
   rotateKey: (password: string) => send<{ api_key: string }>('POST', '/api/account/key', { password }),
   changePassword: (current: string, next: string) => send('PUT', '/api/account/password', { current, new: next }),
   revokeSessions: () => send('POST', '/api/account/sessions/revoke'),
+  sessions: () => request<{ data: SessionInfo[] }>('/api/account/sessions').then((r) => r.data),
+  endSession: (id: string) => send('DELETE', `/api/account/sessions/${encodeURIComponent(id)}`),
+  passkeys: () => request<{ data: Passkey[] }>('/api/account/passkeys').then((r) => r.data),
+  beginPasskey: () => send<Ceremony>('POST', '/api/account/passkeys/begin'),
+  addPasskey: (ceremony: string, name: string, credential: unknown) =>
+    send<{ data: Passkey }>('POST', '/api/account/passkeys', { ceremony, name, credential }),
+  deletePasskey: (id: number) => send('DELETE', `/api/account/passkeys/${id}`),
+  beginPasskeyLogin: () => send<Ceremony>('POST', '/api/auth/passkey/begin'),
+  passkeyLogin: (ceremony: string, credential: unknown) => send<{ username: string }>('POST', '/api/auth/passkey', { ceremony, credential }),
+  beginPasskeyConfirm: () => send<Ceremony>('POST', '/api/auth/confirm/passkey/begin'),
+  passkeyConfirm: (ceremony: string, credential: unknown) => send('POST', '/api/auth/confirm/passkey', { ceremony, credential }),
   deleteAccount: (password: string, confirm: string) => send('DELETE', '/api/account', { password, confirm }),
   forward: () => request<{ forward: Forward | null }>('/api/account/forward'),
   setForward: (body: { url: string; api_key: string; history: boolean }) => send<{ forward: Forward }>('PUT', '/api/account/forward', body),

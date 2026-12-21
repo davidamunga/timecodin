@@ -45,6 +45,9 @@ func settingsChanges(a, b store.OrgSettings) string {
 	if a.HideFileNames != b.HideFileNames {
 		out = append(out, map[bool]string{true: "file names hidden", false: "file names shown"}[b.HideFileNames])
 	}
+	if a.AdminsNeed2FA != b.AdminsNeed2FA {
+		out = append(out, map[bool]string{true: "admins need two-step sign-in", false: "admins don’t need two-step sign-in"}[b.AdminsNeed2FA])
+	}
 	if a.MemberStats != b.MemberStats {
 		out = append(out, "member time visible to "+b.MemberStats)
 	}

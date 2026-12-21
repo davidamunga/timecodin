@@ -142,6 +142,20 @@ type Store interface {
 	PendingDeviceLogin(ctx context.Context, userCode string) (DeviceLogin, error)
 	DecideDeviceLogin(ctx context.Context, userCode string, userID int64, approve bool) error
 	PollDeviceLogin(ctx context.Context, device string, now time.Time) (DeviceLogin, error)
+
+	// Where each browser sign-in came from, and signing out one of them.
+	NoteSession(ctx context.Context, token, ip, agent string, at time.Time) error
+	TouchSession(ctx context.Context, token, ip string, at time.Time) error
+	Sessions(ctx context.Context, userID int64, current string) ([]SessionInfo, error)
+	DeleteSessionByID(ctx context.Context, userID int64, id string) error
+
+	// Passkeys.
+	PasskeyHandle(ctx context.Context, userID int64) ([]byte, error)
+	UserByPasskeyHandle(ctx context.Context, handle []byte) (User, error)
+	Passkeys(ctx context.Context, userID int64) ([]Passkey, error)
+	AddPasskey(ctx context.Context, userID int64, name, credentialID, data string) (Passkey, error)
+	UsePasskey(ctx context.Context, userID int64, credentialID, data string, at time.Time) error
+	DeletePasskey(ctx context.Context, userID, id int64) (Passkey, error)
 	CreateLoginChallenge(ctx context.Context, userID int64, ttl time.Duration) (string, error)
 	LoginChallenge(ctx context.Context, token string, maxAttempts int) (int64, error)
 	DeleteLoginChallenge(ctx context.Context, token string) error

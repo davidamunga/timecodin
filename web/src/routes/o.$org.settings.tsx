@@ -173,6 +173,21 @@ function Counting({ org, disabled }: { org: OrgListItem; disabled: boolean }) {
 
   const badTimeout = !(s.timeout_minutes >= 1 && s.timeout_minutes <= 120)
 
+  // Saved at once, not debounced: it can be refused, and may ask to confirm.
+  const [twoStepError, setTwoStepError] = useState<string | null>(null)
+  async function setTwoStep(on: boolean) {
+    setTwoStepError(null)
+    const next = { ...s, admins_need_2fa: on }
+    setS(next)
+    try {
+      const r = await api.updateOrg(org.slug, { settings: next })
+      write({ settings: r.org.settings, slug: org.slug }, org.slug)
+    } catch (err) {
+      setS({ ...next, admins_need_2fa: !on })
+      setTwoStepError(err instanceof Error ? err.message : 'Could not save')
+    }
+  }
+
   return (
     <>
       <div className="setting">
@@ -230,6 +245,30 @@ function Counting({ org, disabled }: { org: OrgListItem; disabled: boolean }) {
               <SegmentedControlItem value="everyone">Everyone</SegmentedControlItem>
               <SegmentedControlItem value="admins">Admins only</SegmentedControlItem>
             </SegmentedControl>
+          </div>
+        </div>
+      )}
+      {!org.personal && (
+        <div className="setting">
+          <div>
+            <h3>Admins sign in with two steps</h3>
+            <p>
+              Admins and owners can’t change members, teams or settings until they turn on two-step sign-in or add a
+              passkey. Members aren’t affected.
+            </p>
+          </div>
+          <div className="setting-control" style={{ display: 'grid', gap: '0.5rem' }}>
+            <label className="switch-line">
+              <Switch checked={!!s.admins_need_2fa} disabled={disabled} onCheckedChange={setTwoStep}>
+                <SwitchThumb />
+              </Switch>
+              {s.admins_need_2fa ? 'Required' : 'Not required'}
+            </label>
+            {twoStepError && (
+              <span role="alert" className="field-error">
+                {twoStepError}
+              </span>
+            )}
           </div>
         </div>
       )}
