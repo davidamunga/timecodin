@@ -17,6 +17,7 @@ import (
 
 	"github.com/davidamunga/timecodin/internal/client"
 	"github.com/davidamunga/timecodin/internal/heartbeat"
+	"golang.org/x/term"
 )
 
 // version is the client's version, sent in the User-Agent.
@@ -38,7 +39,7 @@ func sender(plugin string) client.Sender {
 func login(args []string) error {
 	fs := flag.NewFlagSet("login", flag.ExitOnError)
 	server := fs.String("server", "", "TimeCodin server address, e.g. http://localhost:8090")
-	key := fs.String("key", "", "your API key, from Settings in the TimeCodin dashboard (asked for when left out)")
+	key := fs.String("key", "", "your API key. Better left out: login asks for it without showing it, and it stays out of your shell history")
 	fs.Parse(args)
 
 	old := client.LoadConfig()
@@ -67,7 +68,20 @@ func login(args []string) error {
 		return err
 	}
 	if *key == "" {
-		*key = ask("API key (from Settings in the dashboard)", "")
+		if term.IsTerminal(int(os.Stdin.Fd())) {
+			// Typed or pasted without showing on screen.
+			fmt.Print("API key (from Settings in the dashboard, hidden as you paste): ")
+			b, err := term.ReadPassword(int(os.Stdin.Fd()))
+			fmt.Println()
+			if err != nil {
+				return err
+			}
+			*key = string(b)
+		} else {
+			// Piped in, as in: timecodin login -server URL < keyfile.
+			line, _ := in.ReadString('\n')
+			*key = strings.TrimSpace(line)
+		}
 	}
 	c := client.Config{APIURL: apiURL, APIKey: strings.TrimSpace(*key), HideFileNames: old.HideFileNames}
 	today, err := fetchToday(c)

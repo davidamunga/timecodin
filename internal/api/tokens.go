@@ -51,7 +51,7 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request, u store.Use
 	var in struct {
 		Name string `json:"name"`
 	}
-	if !readJSON(w, r, &in) {
+	if !readJSON(w, r, &in) || !s.confirmed(w, r, u, "") {
 		return
 	}
 	in.Name = strings.TrimSpace(in.Name)

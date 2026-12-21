@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 )
 
 // finishUser creates the personal organization for a freshly inserted user.
@@ -94,6 +95,28 @@ func (o *sqlOrgs) RotateAPIKey(ctx context.Context, userID int64) (string, error
 func (o *sqlOrgs) DeleteOtherSessions(ctx context.Context, userID int64, keep string) error {
 	_, err := o.db.ExecContext(ctx, o.q(`DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?`), userID, hashKey(keep))
 	return err
+}
+
+// ConfirmSession records that the person behind a session has just proved
+// who they are, by signing in or by entering their password or a code again.
+func (o *sqlOrgs) ConfirmSession(ctx context.Context, token string, at time.Time) error {
+	_, err := o.db.ExecContext(ctx, o.q(`INSERT INTO session_confirms (token_hash, confirmed_at) VALUES (?, ?)
+		ON CONFLICT (token_hash) DO UPDATE SET confirmed_at = excluded.confirmed_at`), hashKey(token), at.Unix())
+	return err
+}
+
+// SessionConfirmedAt says when the person behind a session last proved who
+// they are. A session with no record returns the zero time.
+func (o *sqlOrgs) SessionConfirmedAt(ctx context.Context, token string) (time.Time, error) {
+	var at int64
+	err := o.db.QueryRowContext(ctx, o.q(`SELECT confirmed_at FROM session_confirms WHERE token_hash = ?`), hashKey(token)).Scan(&at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	return time.Unix(at, 0), nil
 }
 
 // HeartbeatStats summarizes a user's stored heartbeats: the earliest and

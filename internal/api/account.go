@@ -34,36 +34,6 @@ func (s *Server) getAccount(w http.ResponseWriter, r *http.Request, u store.User
 	writeJSON(w, http.StatusOK, map[string]any{"username": u.Username, "has_password": hash != ""})
 }
 
-// confirmPassword checks the current password for sensitive changes. An
-// account without a password (a local install that signs in with its key)
-// has nothing to confirm. It writes the error itself.
-func (s *Server) confirmPassword(w http.ResponseWriter, r *http.Request, u store.User, password string) bool {
-	_, hash, err := s.store.UserForLogin(r.Context(), u.Username)
-	if err != nil {
-		s.fail(w, err, "account")
-		return false
-	}
-	if hash == "" {
-		return true
-	}
-	ip := s.clientIP(r)
-	if s.limiter.blocked(ip) {
-		writeErr(w, http.StatusTooManyRequests, "too many failed attempts, try again later")
-		return false
-	}
-	ok, err := s.checkPassword(r.Context(), hash, password)
-	if err != nil {
-		writeBusy(w)
-		return false
-	}
-	if !ok {
-		s.limiter.fail(ip)
-		writeErr(w, http.StatusForbidden, "current password is incorrect")
-		return false
-	}
-	return true
-}
-
 func (s *Server) rotateKey(w http.ResponseWriter, r *http.Request, u store.User) {
 	var body struct {
 		Password string `json:"password"`

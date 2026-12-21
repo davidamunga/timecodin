@@ -36,7 +36,7 @@ func (s *Server) authRoutes(mux *http.ServeMux) {
 	})
 	// Lets the login page know whether to offer "create account".
 	mux.HandleFunc("GET /api/auth/config", func(w http.ResponseWriter, r *http.Request) {
-		cfg := map[string]any{"signup": s.signupOpen(r.Context()), "providers": s.providerList()}
+		cfg := map[string]any{"signup": s.signupOpen(r.Context()), "providers": s.providerList(), "key_sign_in": !s.cfg.NoKeySignIn}
 		if s.cfg.Demo != nil {
 			cfg["demo"] = s.cfg.Demo
 		}
@@ -63,33 +63,6 @@ func (s *Server) demoReadOnly(w http.ResponseWriter, r *http.Request, u store.Us
 	}
 	writeErr(w, http.StatusForbidden, "The demo account is read-only. Sign up to try changes.")
 	return false
-}
-
-// authenticate resolves the caller from an API key or a session cookie and
-// writes a 401 itself when it cannot.
-func (s *Server) authenticate(w http.ResponseWriter, r *http.Request) (store.User, bool) {
-	if key := apiKeyFrom(r); strings.HasPrefix(key, store.TokenPrefix) {
-		u, err := s.store.UserByToken(r.Context(), key)
-		if err != nil {
-			writeErr(w, http.StatusUnauthorized, "invalid token")
-			return store.User{}, false
-		}
-		return u, readOnlyToken(w, r)
-	} else if key != "" {
-		u, err := s.store.UserByAPIKey(r.Context(), key)
-		if err != nil {
-			writeErr(w, http.StatusUnauthorized, "invalid api key")
-			return store.User{}, false
-		}
-		return u, s.demoReadOnly(w, r, u)
-	}
-	if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" {
-		if u, err := s.store.UserBySession(r.Context(), c.Value); err == nil {
-			return u, s.demoReadOnly(w, r, u)
-		}
-	}
-	writeErr(w, http.StatusUnauthorized, "authentication required")
-	return store.User{}, false
 }
 
 func apiKeyFrom(r *http.Request) string {
@@ -198,6 +171,10 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	var authed bool
 	switch {
 	case c.APIKey != "": // local/self-hosted convenience: sign in with the API key
+		if s.cfg.NoKeySignIn {
+			writeErr(w, http.StatusForbidden, "This server doesn’t take API keys to sign in. Use your password or an outside account.")
+			return
+		}
 		var err error
 		u, err = s.store.UserByAPIKey(r.Context(), strings.TrimPrefix(c.APIKey, "waka_"))
 		authed = err == nil

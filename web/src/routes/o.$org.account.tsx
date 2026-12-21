@@ -6,6 +6,7 @@ import { Input } from '@ui-sdk/react/input'
 import { PasswordInput, PasswordInputControl, PasswordInputToggle } from '@ui-sdk/react/password-input'
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
 import { Masthead, SectionHead } from '../components/Masthead'
+import { CopyLine } from '../components/CopyLine'
 import { DigestSettings, GoalSettings } from '../components/Goals'
 import { ManualTime, ProjectRules } from '../components/Rules'
 import { ReadOnlyTokens, SignInMethods, TwoFactorSetting } from '../components/Security'
@@ -117,8 +118,7 @@ function ApiKey({ hasPassword }: { hasPassword: boolean }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [key, setKey] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
-  const snippet = key ? `timecodin login -server ${window.location.origin} -key ${key}` : ''
+  const snippet = `timecodin login -server ${window.location.origin}`
 
   return (
     <div className="setting">
@@ -132,24 +132,11 @@ function ApiKey({ hasPassword }: { hasPassword: boolean }) {
       <div className="setting-control" style={{ display: 'grid', gap: '0.8rem' }}>
         {key ? (
           <>
-            <span className="label">
-              New key. Run this on each computer you code on:
-            </span>
-            <pre className="plain-input" style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-              {snippet}
-            </pre>
-            <div style={{ display: 'flex', gap: '0.6rem' }}>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(snippet)
-                  setCopied(true)
-                }}
-              >
-                {copied ? 'Copied' : 'Copy'}
-              </button>
-              <button type="button" className="btn btn-quiet btn-sm" onClick={() => (setKey(null), setOpen(false), setCopied(false))}>
+            <span className="label">New key. On each computer you code on, run this and paste the key when it asks:</span>
+            <CopyLine label="Command" text={snippet} />
+            <CopyLine label="New API key" text={key} />
+            <div>
+              <button type="button" className="btn btn-quiet btn-sm" onClick={() => (setKey(null), setOpen(false))}>
                 Done
               </button>
             </div>

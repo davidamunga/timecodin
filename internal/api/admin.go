@@ -44,6 +44,14 @@ func (s *Server) admin(next func(http.ResponseWriter, *http.Request, store.User)
 			writeErr(w, http.StatusForbidden, "Only the server admin can do this")
 			return
 		}
+		if sessionToken(r) == "" {
+			writeErr(w, http.StatusForbidden, "Admin pages need a browser sign-in.")
+			return
+		}
+		// Every admin change can reach other people's accounts.
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && !s.confirmed(w, r, u, "") {
+			return
+		}
 		next(w, r, u)
 	})
 }

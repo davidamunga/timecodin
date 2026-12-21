@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Outlet, createRootRoute, HeadContent, Scripts } from '@tanstack/react-router'
+import { ConfirmGate } from '../components/ConfirmGate'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { HotkeysProvider } from '@tanstack/react-hotkeys'
 import { queryClient } from '../lib/query'
@@ -31,6 +32,7 @@ function RootComponent() {
         {/* UI SDK's command list handles its own arrow keys; let it. */}
         <HotkeysProvider defaultOptions={{ hotkey: { ignoreDefaultPrevented: true } }}>
           <Outlet />
+          <ConfirmGate />
         </HotkeysProvider>
       </QueryClientProvider>
     </RootDocument>

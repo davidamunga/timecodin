@@ -10,7 +10,18 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: { method?: string; json?: unknown }): Promise<T> {
+/** Shows the "confirm it's you" dialog and resolves true once the person has
+ * confirmed, false if they cancel. Set by <ConfirmGate/>. */
+let confirmIdentity: (() => Promise<boolean>) | null = null
+export function setConfirmHandler(fn: typeof confirmIdentity) {
+  confirmIdentity = fn
+}
+
+/** Asks for a confirmation now, before something the browser will navigate
+ * to (such as connecting GitHub). Resolves true when confirmed. */
+export const confirmFirst = () => (confirmIdentity ? confirmIdentity() : Promise.resolve(false))
+
+async function request<T>(path: string, init?: { method?: string; json?: unknown }, retried = false): Promise<T> {
   const headers: Record<string, string> = {}
   let body: string | undefined
   if (init?.json !== undefined) {
@@ -20,6 +31,10 @@ async function request<T>(path: string, init?: { method?: string; json?: unknown
   const res = await fetch(path, { method: init?.method, headers, body, credentials: 'same-origin' })
   if (res.status === 204) return undefined as T
   const data = await res.json().catch(() => ({}))
+  // Risky changes need a recent confirmation: ask, then try once more.
+  if (res.status === 403 && data.confirm === true && !retried && confirmIdentity) {
+    if (await confirmIdentity()) return request<T>(path, init, true)
+  }
   if (!res.ok) throw new ApiError(res.status, data.error ?? res.statusText)
   return data as T
 }
@@ -251,7 +266,11 @@ export type AgentReport = {
 export const api = {
   // auth
   me: () => request<Me>('/api/auth/me'),
-  config: () => request<{ signup: boolean; demo?: DemoAccount; providers: Provider[] }>('/api/auth/config'),
+  config: () =>
+    request<{ signup: boolean; demo?: DemoAccount; providers: Provider[]; key_sign_in: boolean }>('/api/auth/config'),
+  confirmStatus: () =>
+    request<{ fresh: boolean; password: boolean; two_factor: boolean; providers: Provider[] }>('/api/auth/confirm'),
+  confirm: (proof: { password?: string; code?: string }) => send('POST', '/api/auth/confirm', proof),
   identities: () => request<{ data: Identity[]; providers: Provider[] }>('/api/account/identities'),
   unlinkIdentity: (provider: string) => send('DELETE', `/api/account/identities/${encodeURIComponent(provider)}`),
   login: (body: { username?: string; password?: string; api_key?: string }) =>

@@ -230,3 +230,23 @@ func contentPolicy(shell []byte) string {
 		"frame-ancestors 'none'",
 	}, "; ")
 }
+
+// fromThisMachine says whether a request came from this machine directly, not
+// through a proxy or tunnel. Proxies on this machine connect from loopback
+// too, but they add a forwarding header.
+func fromThisMachine(r *http.Request) bool {
+	peer := r.RemoteAddr
+	if host, _, err := net.SplitHostPort(peer); err == nil {
+		peer = host
+	}
+	a, err := netip.ParseAddr(peer)
+	if err != nil || !a.IsLoopback() {
+		return false
+	}
+	for _, h := range []string{"X-Forwarded-For", "X-Real-IP", "CF-Connecting-IP", "Forwarded"} {
+		if r.Header.Get(h) != "" {
+			return false
+		}
+	}
+	return true
+}

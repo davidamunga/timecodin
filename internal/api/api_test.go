@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -29,9 +28,7 @@ func setup(t *testing.T) (*httptest.Server, string) {
 func do(t *testing.T, method, url, key, body string) (int, string) {
 	t.Helper()
 	req, _ := http.NewRequest(method, url, strings.NewReader(body))
-	if key != "" {
-		req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(key)))
-	}
+	authorize(t, req, key)
 	req.Header.Set("User-Agent", "wakatime/v1.102.1 (darwin-23.4.0-arm64) go1.22.2 vscode/1.89.0 vscode-wakatime/24.4.1")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {

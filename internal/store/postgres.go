@@ -24,6 +24,10 @@ CREATE TABLE IF NOT EXISTS sessions (
 	user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 	expires_at BIGINT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS session_confirms (
+	token_hash   TEXT PRIMARY KEY REFERENCES sessions(token_hash) ON DELETE CASCADE,
+	confirmed_at BIGINT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS heartbeats (
 	id           BIGSERIAL PRIMARY KEY,
 	user_id      BIGINT NOT NULL REFERENCES users(id),

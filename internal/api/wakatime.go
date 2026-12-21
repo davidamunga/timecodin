@@ -230,7 +230,7 @@ func (s *Server) getWakaProjects(w http.ResponseWriter, r *http.Request, u store
 // getLeaders ranks the last 7 days of everyone with a public profile; no one
 // else ever appears. ?language= limits it to one language.
 func (s *Server) getLeaders(w http.ResponseWriter, r *http.Request) {
-	me, ok := s.authenticate(w, r)
+	me, ok := s.authenticateEditor(w, r)
 	if !ok {
 		return
 	}

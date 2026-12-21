@@ -216,9 +216,12 @@ func (s *Server) patchOrg(w http.ResponseWriter, r *http.Request, u store.User, 
 	writeJSON(w, http.StatusOK, map[string]any{"org": updated, "role": role})
 }
 
-func (s *Server) deleteOrg(w http.ResponseWriter, r *http.Request, _ store.User, org store.Org, _ store.Role) {
+func (s *Server) deleteOrg(w http.ResponseWriter, r *http.Request, u store.User, org store.Org, _ store.Role) {
 	if org.Personal {
 		writeErr(w, http.StatusConflict, "a personal organization cannot be deleted")
+		return
+	}
+	if !s.confirmed(w, r, u, "") {
 		return
 	}
 	if err := s.store.DeleteOrg(r.Context(), org.ID); err != nil {

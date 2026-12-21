@@ -126,7 +126,8 @@ func randomToken(n int) string {
 }
 
 // oauthStart sends the browser to the provider. ?link=1 connects the provider
-// to the signed-in account instead of signing in.
+// to the signed-in account instead of signing in. ?confirm=1&return=/path
+// signs in again only to confirm it's you, then goes back to the path.
 func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request) {
 	p := s.provider(r.PathValue("provider"))
 	if p == nil {
@@ -138,12 +139,26 @@ func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request) {
 		loginError(w, r, "provider_unavailable")
 		return
 	}
-	link := "0"
-	if r.URL.Query().Get("link") == "1" {
-		link = "1"
+	mode, ret := "0", ""
+	switch {
+	case r.URL.Query().Get("link") == "1":
+		// Adding a way to sign in is a way back into the account: only
+		// after a recent confirmation.
+		mode = "1"
+		u, err := s.store.UserBySession(r.Context(), sessionToken(r))
+		if err != nil {
+			loginError(w, r, "expired")
+			return
+		}
+		if ok, err := s.fresh(r); err != nil || !ok {
+			http.Redirect(w, r, "/o/"+url.PathEscape(u.Username)+"/account?link_error=confirm", http.StatusFound)
+			return
+		}
+	case r.URL.Query().Get("confirm") == "1":
+		mode, ret = "2", safeReturn(r.URL.Query().Get("return"))
 	}
 	state, verifier := randomToken(24), randomToken(32)
-	http.SetCookie(w, &http.Cookie{Name: oauthCookie, Value: strings.Join([]string{p.ID, state, verifier, link}, "."),
+	http.SetCookie(w, &http.Cookie{Name: oauthCookie, Value: strings.Join([]string{p.ID, state, verifier, mode, base64.RawURLEncoding.EncodeToString([]byte(ret))}, "."),
 		Path: "/api/auth/oauth", MaxAge: 600, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: isSecure(r)})
 	sum := sha256.Sum256([]byte(verifier))
 	q := url.Values{
@@ -183,7 +198,7 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 		parts = strings.Split(c.Value, ".")
 	}
 	state := r.URL.Query().Get("state")
-	if len(parts) != 4 || parts[0] != p.ID || state == "" || subtle.ConstantTimeCompare([]byte(parts[1]), []byte(state)) != 1 {
+	if len(parts) != 5 || parts[0] != p.ID || state == "" || subtle.ConstantTimeCompare([]byte(parts[1]), []byte(state)) != 1 {
 		loginError(w, r, "expired")
 		return
 	}
@@ -198,6 +213,33 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := store.Identity{Provider: p.ID, Subject: who.Subject, Email: who.Email, Login: who.Login}
+
+	// Confirming it's you: the outside account must be one already
+	// connected to the signed-in account.
+	if parts[3] == "2" {
+		b, _ := base64.RawURLEncoding.DecodeString(parts[4])
+		dest := safeReturn(string(b))
+		tok := sessionToken(r)
+		me, err := s.store.UserBySession(r.Context(), tok)
+		if err != nil {
+			loginError(w, r, "expired")
+			return
+		}
+		owner, err := s.store.UserByIdentity(r.Context(), p.ID, who.Subject)
+		if err != nil || owner.ID != me.ID {
+			sep := "?"
+			if strings.Contains(dest, "?") {
+				sep = "&"
+			}
+			http.Redirect(w, r, dest+sep+"confirm_error="+url.QueryEscape(p.ID), http.StatusFound)
+			return
+		}
+		if err := s.store.ConfirmSession(r.Context(), tok, clock()); err != nil {
+			s.log.Error("confirm session", "err", err)
+		}
+		http.Redirect(w, r, dest, http.StatusFound)
+		return
+	}
 
 	// Connecting to the signed-in account.
 	if parts[3] == "1" {
@@ -392,6 +434,9 @@ func (s *Server) getIdentities(w http.ResponseWriter, r *http.Request, u store.U
 }
 
 func (s *Server) deleteIdentity(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.confirmed(w, r, u, "") {
+		return
+	}
 	if err := s.store.UnlinkIdentity(r.Context(), u.ID, r.PathValue("provider")); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeErr(w, http.StatusNotFound, "not connected")

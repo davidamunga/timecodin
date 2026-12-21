@@ -92,6 +92,7 @@ func serve(args []string) error {
 	signup := fs.Bool("signup", os.Getenv("TIMECODIN_SIGNUP") == "true", "allow anyone to create an account (for a public instance)")
 	demoMode := fs.Bool("demo", os.Getenv("TIMECODIN_DEMO") == "true", "seed a read-only demo account with sample data and offer it on the login page")
 	proxyHeader := fs.String("proxy-header", os.Getenv("TIMECODIN_PROXY_HEADER"), `behind a proxy or tunnel, the header with the visitor's address: "cloudflare", "x-forwarded-for" or "x-real-ip"`)
+	keySignIn := fs.String("key-sign-in", envOr("TIMECODIN_KEY_SIGN_IN", "auto"), `let people sign in to the dashboard with their API key: "on", "off", or "auto" (on only for a private server on this computer)`)
 	maxRequests := fs.Int("max-requests", envInt("TIMECODIN_MAX_REQUESTS", 512), "requests handled at once before answering 503 busy (0: no limit)")
 	publicURL := fs.String("public-url", os.Getenv("TIMECODIN_PUBLIC_URL"), "address people reach this server at, e.g. https://timecodin.example.com (for sign-in callbacks)")
 	ghID := fs.String("github-client-id", os.Getenv("TIMECODIN_GITHUB_CLIENT_ID"), "GitHub OAuth app client ID, to offer sign-in with GitHub")
@@ -120,7 +121,7 @@ func serve(args []string) error {
 			return err
 		}
 		fmt.Printf("\nCreated user %q. API key: %s\n", u.Username, key)
-		fmt.Printf("Connect this computer with:\n\n  timecodin login -server http://%s -key %s\n\n", publicAddr(*addr), key)
+		fmt.Printf("Connect this computer with the command below, and paste the key when it asks:\n\n  timecodin login -server http://%s\n\n", publicAddr(*addr))
 	}
 
 	// A private instance (no open signup) may forward to its own network, such
@@ -134,6 +135,21 @@ func serve(args []string) error {
 	cfg := api.Config{Metrics: *metricsOn || *metricsToken != "", MetricsToken: *metricsToken, Admins: adminList, AllowSignup: *signup, UI: web.UI(), ForwardPrivate: !*signup, PublicURL: *publicURL, MaxInFlight: *maxRequests}
 	if cfg.ProxyHeader, err = api.ProxyHeader(*proxyHeader); err != nil {
 		return err
+	}
+	switch *keySignIn {
+	case "on":
+	case "off":
+		cfg.NoKeySignIn = true
+	case "auto", "":
+		// A server others can reach (open sign-up, behind a proxy, or
+		// listening beyond this computer) takes passwords and outside
+		// accounts only.
+		cfg.NoKeySignIn = *signup || cfg.ProxyHeader != "" || !loopbackAddr(*addr)
+	default:
+		return fmt.Errorf(`-key-sign-in must be "on", "off" or "auto"`)
+	}
+	if cfg.Metrics && cfg.MetricsToken == "" {
+		log.Info("metrics are readable only from this computer; set -metrics-token to scrape them from elsewhere")
 	}
 	if *ghID != "" && *ghSecret != "" {
 		cfg.OAuth = append(cfg.OAuth, api.GitHubProvider(*ghID, *ghSecret))
@@ -267,4 +283,19 @@ func envInt(k string, def int) int {
 		return n
 	}
 	return def
+}
+
+// loopbackAddr says whether a listen address like 127.0.0.1:8080 or
+// localhost:8080 is reachable only from this computer. ":8080" listens
+// everywhere.
+func loopbackAddr(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

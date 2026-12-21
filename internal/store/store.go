@@ -34,6 +34,10 @@ type Store interface {
 	// UserBySession resolves an unexpired session token. Returns ErrNotFound.
 	UserBySession(ctx context.Context, token string) (User, error)
 	DeleteSession(ctx context.Context, token string) error
+	// ConfirmSession records that the session's owner just proved who they
+	// are; SessionConfirmedAt reads it back (zero when never).
+	ConfirmSession(ctx context.Context, token string, at time.Time) error
+	SessionConfirmedAt(ctx context.Context, token string) (time.Time, error)
 
 	// InsertHeartbeats stores heartbeats, ignoring exact duplicates. It returns
 	// per-heartbeat IDs (existing ID for duplicates) in input order, and how

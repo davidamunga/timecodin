@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Input } from '@ui-sdk/react/input'
-import { api, ApiError } from '../lib/api'
+import { api, ApiError, confirmFirst } from '../lib/api'
 
 const message = (err: unknown) => (err instanceof ApiError ? err.message : 'Something went wrong')
 const since = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -26,7 +26,9 @@ export function SignInMethods() {
         {linked && <p className="small" role="status">{name(linked)} is connected.</p>}
         {failed && (
           <p className="field-error" role="alert">
-            That {name(failed)} account is already connected to someone, or you already have one.
+            {failed === 'confirm'
+              ? 'Confirm it’s you first, then connect again.'
+              : `That ${name(failed)} account is already connected to someone, or you already have one.`}
           </p>
         )}
       </div>
@@ -57,9 +59,19 @@ export function SignInMethods() {
                   Disconnect
                 </button>
               ) : (
-                <a className="linklike small" href={`/api/auth/oauth/${encodeURIComponent(p.id)}?link=1`}>
+                <button
+                  type="button"
+                  className="linklike small"
+                  onClick={async () => {
+                    // A new way to sign in is a way back into the account:
+                    // the server wants a recent confirmation first.
+                    const s = await api.confirmStatus().catch(() => null)
+                    if (s && !s.fresh && !(await confirmFirst())) return
+                    window.location.href = `/api/auth/oauth/${encodeURIComponent(p.id)}?link=1`
+                  }}
+                >
                   Connect
-                </a>
+                </button>
               )}
             </li>
           )

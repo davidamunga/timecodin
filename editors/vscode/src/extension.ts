@@ -147,7 +147,9 @@ async function login(): Promise<void> {
   })
   if (!key) return
   try {
-    const out = await run(['login', '-server', server, '-key', key])
+    // The key goes in on standard input, not as an argument, so other
+    // programs listing processes never see it.
+    const out = await run(['login', '-server', server], key + '\n')
     log.appendLine(out.trim())
     status.command = 'timecodin.openDashboard'
     vscode.window.showInformationMessage('TimeCodin is connected. Your coding time will show in the status bar.')
@@ -164,8 +166,8 @@ async function openDashboard(): Promise<void> {
 }
 
 // run calls the timecodin program and returns what it printed. Its error
-// output becomes the error message.
-function run(args: string[]): Promise<string> {
+// output becomes the error message. input, if given, is its standard input.
+function run(args: string[], input?: string): Promise<string> {
   const exe = findBinary()
   if (!exe) {
     if (!warnedMissing) {
@@ -180,10 +182,11 @@ function run(args: string[]): Promise<string> {
     return Promise.reject(new Error('the timecodin program was not found'))
   }
   return new Promise((resolve, reject) => {
-    execFile(exe, args, { timeout: 15_000, windowsHide: true }, (err, stdout, stderr) => {
+    const child = execFile(exe, args, { timeout: 15_000, windowsHide: true }, (err, stdout, stderr) => {
       if (err) reject(new Error(stderr.replace(/^error:\s*/, '').trim() || err.message))
       else resolve(stdout)
     })
+    child.stdin?.end(input ?? '')
   })
 }
 

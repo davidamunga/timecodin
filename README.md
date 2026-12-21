@@ -32,7 +32,7 @@ Each computer you code on needs the `timecodin` program and one sign-in:
 
 ```bash
 go install github.com/davidamunga/timecodin/cmd/timecodin@latest
-timecodin login -server http://127.0.0.1:8080 -key <your key>
+timecodin login -server http://127.0.0.1:8080   # then paste your key when it asks
 ```
 
 The address and key are saved in `~/.timecodin/config`, which is separate from
@@ -81,6 +81,7 @@ Every flag has an environment variable. The flag wins when you give both.
 | `-demo` | `TIMECODIN_DEMO=true` | off | Adds the read-only demo account and offers it on the login page. |
 | `-proxy-header` | `TIMECODIN_PROXY_HEADER` | none | Behind a proxy or tunnel, where to find the visitor's address: `cloudflare`, `x-forwarded-for` or `x-real-ip`. |
 | `-max-requests` | `TIMECODIN_MAX_REQUESTS` | `512` | Requests handled at once. Past this, TimeCodin answers 503 at once. `0` turns the limit off. |
+| `-key-sign-in` | `TIMECODIN_KEY_SIGN_IN` | `auto` | Lets people sign in to the dashboard with their API key: `on`, `off`, or `auto`, which is on only for a private server that listens on this computer alone (no `-signup`, no `-proxy-header`). |
 
 TimeCodin has no TLS. On a server, put it behind a reverse proxy (Caddy, nginx,
 Traefik) that serves HTTPS.
@@ -171,12 +172,36 @@ A private instance (no `-signup`) can forward to addresses on your own network.
 A public instance can forward only to public addresses, so its users cannot
 reach machines behind it.
 
+## Sign-in and keys
+
+TimeCodin tells apart four ways in, and each reaches only its own part:
+
+| Way in | Who uses it | What it can do |
+| --- | --- | --- |
+| Browser sign-in | People | Everything they are allowed. Asks for the 2FA code when it is on. |
+| API key | Editors, `timecodin`, agent hooks, WakaTime plugins | Send heartbeats and agent events, and read time through the WakaTime routes. Nothing else. |
+| Read-only token | Scripts and dashboards | Read. Never changes anything. |
+| Metrics token | Prometheus and similar | Read `/metrics`. Without `-metrics-token`, only this computer can read them. |
+
+A copied API key can send heartbeats as you, but cannot read your dashboard,
+change settings, or act as an admin.
+
+Changes that could hand your account or data to someone else ask you to
+confirm it's you, unless you did in the last 10 minutes: with your password,
+a 2FA code, or by signing in again through GitHub, Google or SSO. These are:
+forwarding, the digest webhook, read-only tokens, a new API key, your password,
+2FA, connecting or removing a sign-in method, deleting your account or an
+organization, and every admin action. Admin pages also need a browser sign-in.
+
 ## Limits
 
 - A user can send 120 heartbeat requests at once, then one every 2 seconds.
   The editor extensions keep heartbeats they cannot send and try again later, so
   nothing is lost.
 - After 10 failed sign-ins from one address, TimeCodin refuses more for 15 minutes.
+- After 100 wrong API keys or tokens from one address, it refuses keys from
+  there for 15 minutes. This is counted apart from sign-ins, so an editor with
+  an old key does not lock its owner out.
 - One address can create 5 accounts an hour.
 - A browser can change something (save, delete, sign in) only from a TimeCodin
   page. Requests that other websites send are refused. Editors, agents and

@@ -73,6 +73,11 @@ func (s *Server) serveMetrics(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusUnauthorized, "metrics token required")
 			return
 		}
+	} else if !fromThisMachine(r) {
+		// Without a token, only something on this machine may read them:
+		// a scraper next to the server, not a visitor through the proxy.
+		writeErr(w, http.StatusUnauthorized, "metrics token required (set -metrics-token to read metrics from elsewhere)")
+		return
 	}
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	m := s.metrics

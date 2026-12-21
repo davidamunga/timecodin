@@ -54,6 +54,10 @@ type Config struct {
 	// MaxInFlight is how many requests may be handled at once; more get a
 	// quick 503. Zero means no limit.
 	MaxInFlight int
+	// NoKeySignIn stops people signing in to the dashboard with their API key.
+	// The key is handy on your own computer; on a public server it is one more
+	// way in for whoever copies it. Editors keep sending with it either way.
+	NoKeySignIn bool
 }
 
 type Server struct {
@@ -63,7 +67,9 @@ type Server struct {
 	timeout float64
 	limiter *failureLimiter
 	signups *failureLimiter
-	ingest  *ingestLimiter
+	// keyFails counts wrong API keys and tokens, apart from wrong passwords.
+	keyFails *failureLimiter
+	ingest   *ingestLimiter
 	// hashSlots limits how many password hashes run at once.
 	hashSlots chan struct{}
 
@@ -75,7 +81,7 @@ type Server struct {
 }
 
 func New(s store.Store, log *slog.Logger, cfg Config) *Server {
-	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), signups: newWindowLimiter(signupMax, signupWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), metrics: newMetrics()}
+	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), signups: newWindowLimiter(signupMax, signupWindow), keyFails: newWindowLimiter(keyFailures, keyWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), metrics: newMetrics()}
 }
 
 type ctxKey struct{}
@@ -103,6 +109,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET "+p+"/users/{user}/status_bar/today", s.auth(s.getStatusBar))
 	}
 	s.authRoutes(mux)
+	s.confirmRoutes(mux)
 	s.accountRoutes(mux)
 	s.portabilityRoutes(mux)
 	s.forwardRoutes(mux)
@@ -123,12 +130,13 @@ func (s *Server) Handler() http.Handler {
 	return s.logging(s.limitInFlight(securityHeaders(s.crossOrigin(mux))))
 }
 
-// auth authenticates via an API key ("Authorization: Basic base64(key)", a
-// Bearer token, or ?api_key=) or, for the web UI, a session cookie. It checks
-// that the {user} path segment is "current" or the caller's own username.
+// auth guards the WakaTime routes. They take an API key ("Authorization:
+// Basic base64(key)", a Bearer token, or ?api_key=) as well as the web UI's
+// session cookie. It checks that the {user} path segment is "current" or the
+// caller's own username.
 func (s *Server) auth(next func(http.ResponseWriter, *http.Request, store.User)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		u, ok := s.authenticate(w, r)
+		u, ok := s.authenticateEditor(w, r)
 		if !ok {
 			return
 		}

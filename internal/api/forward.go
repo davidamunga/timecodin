@@ -70,7 +70,8 @@ func (s *Server) putForward(w http.ResponseWriter, r *http.Request, u store.User
 		APIKey  string `json:"api_key"`
 		History bool   `json:"history"`
 	}
-	if !readJSON(w, r, &body) {
+	// Forwarding sends every heartbeat elsewhere, so it is a risky change.
+	if !readJSON(w, r, &body) || !s.confirmed(w, r, u, "") {
 		return
 	}
 	base, err := forwardBase(body.URL)
@@ -102,7 +103,7 @@ func (s *Server) patchForward(w http.ResponseWriter, r *http.Request, u store.Us
 	var body struct {
 		Enabled bool `json:"enabled"`
 	}
-	if !readJSON(w, r, &body) {
+	if !readJSON(w, r, &body) || (body.Enabled && !s.confirmed(w, r, u, "")) {
 		return
 	}
 	if err := s.store.SetForwardEnabled(r.Context(), u.ID, body.Enabled); err != nil {

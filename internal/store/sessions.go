@@ -47,6 +47,9 @@ func (s *sqliteStore) CreateSession(ctx context.Context, userID int64, ttl time.
 	if err != nil {
 		return "", err
 	}
+	if err := s.ConfirmSession(ctx, tok, time.Now()); err != nil { // signing in proves who you are
+		return "", err
+	}
 	// Opportunistic cleanup keeps the table small without a background job.
 	_, _ = s.db.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at < ?`, time.Now().Unix())
 	return tok, nil
@@ -94,6 +97,9 @@ func (s *pgStore) CreateSession(ctx context.Context, userID int64, ttl time.Dura
 	_, err = s.pool.Exec(ctx, `INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)`,
 		hashKey(tok), userID, time.Now().Add(ttl).Unix())
 	if err != nil {
+		return "", err
+	}
+	if err := s.ConfirmSession(ctx, tok, time.Now()); err != nil { // signing in proves who you are
 		return "", err
 	}
 	_, _ = s.pool.Exec(ctx, `DELETE FROM sessions WHERE expires_at < $1`, time.Now().Unix())

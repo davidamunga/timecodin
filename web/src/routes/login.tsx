@@ -8,6 +8,7 @@ import { PasswordInput, PasswordInputControl, PasswordInputToggle } from '@ui-sd
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/react/segmented-control'
 import { api, ApiError, type DemoAccount } from '../lib/api'
 import { Wordmark } from '../components/Logo'
+import { CopyLine } from '../components/CopyLine'
 
 /** Only same-site paths, so a crafted link cannot bounce people elsewhere. */
 const safeNext = (v: unknown) => (typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') ? v : undefined)
@@ -47,7 +48,7 @@ const USERNAME = /^[a-z0-9][a-z0-9-]{1,37}[a-z0-9]$/
 const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function Login() {
-  const { signup, demo, providers } = Route.useLoaderData()
+  const { signup, demo, providers, key_sign_in: keySignIn } = Route.useLoaderData()
   const { next, error: outsideError, challenge: fromProvider } = Route.useSearch()
   const [challenge, setChallenge] = useState<string | null>(fromProvider ?? null)
   const navigate = useNavigate()
@@ -139,7 +140,7 @@ function Login() {
           <SegmentedControlIndicator />
           <SegmentedControlItem value="signin">Password</SegmentedControlItem>
           {signup && <SegmentedControlItem value="signup">Sign up</SegmentedControlItem>}
-          <SegmentedControlItem value="key">API key</SegmentedControlItem>
+          {keySignIn && <SegmentedControlItem value="key">API key</SegmentedControlItem>}
         </SegmentedControl>
 
         <form
@@ -304,8 +305,7 @@ function DemoPanel({ demo }: { demo: DemoAccount }) {
 }
 
 function KeyReveal({ apiKey, onDone }: { apiKey: string; onDone: () => void }) {
-  const [copied, setCopied] = useState(false)
-  const snippet = `timecodin login -server ${window.location.origin} -key ${apiKey}`
+  const snippet = `timecodin login -server ${window.location.origin}`
   return (
     <main className="auth">
       <section className="auth-form" aria-labelledby="ready-title" style={{ width: 'min(100%, 28rem)' }}>
@@ -316,23 +316,12 @@ function KeyReveal({ apiKey, onDone }: { apiKey: string; onDone: () => void }) {
           <h1 id="ready-title">Connect your editor</h1>
         </div>
         <p>
-          Run this on your computer, then install the TimeCodin extension in your editor.{' '}
-          <strong>This key is shown once.</strong>
+          Run this on your computer and paste your key when it asks. Then install the TimeCodin extension in your
+          editor. <strong>The key is shown once.</strong>
         </p>
-        <pre className="plain-input" style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-          {snippet}
-        </pre>
+        <CopyLine label="Command" text={snippet} />
+        <CopyLine label="Your API key" text={apiKey} />
         <div style={{ display: 'flex', gap: '0.7rem' }}>
-          <button
-            type="button"
-            className="btn"
-            onClick={async () => {
-              await navigator.clipboard.writeText(snippet)
-              setCopied(true)
-            }}
-          >
-            {copied ? 'Copied' : 'Copy'}
-          </button>
           <button type="button" className="btn btn-primary" onClick={onDone}>
             Continue
           </button>

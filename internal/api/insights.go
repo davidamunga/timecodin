@@ -189,6 +189,11 @@ func (s *Server) putPrefs(w http.ResponseWriter, r *http.Request, u store.User) 
 		s.fail(w, err, "prefs")
 		return
 	}
+	// The digest webhook receives your week's summary: changing where it
+	// goes is a risky change. Clearing it is not.
+	if v := req.DigestURL; v != nil && *v != "" && *v != p.DigestURL && !s.confirmed(w, r, u, "") {
+		return
+	}
 	if v := req.WeeklyGoalMinutes; v != nil {
 		if *v < 0 || *v > 100*60 {
 			writeErr(w, http.StatusBadRequest, "weekly goal must be between 0 and 100 hours")
