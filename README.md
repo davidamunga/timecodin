@@ -32,8 +32,17 @@ Each computer you code on needs the `timecodin` program and one sign-in:
 
 ```bash
 go install github.com/davidamunga/timecodin/cmd/timecodin@latest
-timecodin login -server http://127.0.0.1:8080   # then paste your key when it asks
+timecodin login -server http://127.0.0.1:8080
 ```
+
+`timecodin login` opens the TimeCodin site in your browser and shows a code.
+Check that the page shows the same code and allow the computer. It then gets
+an API key of its own, which you can revoke on your account page without
+touching your other computers. You never copy a key.
+
+On a fresh private server, nobody has a password yet: use
+`timecodin login -paste` with the key the server printed when it first started,
+or set a password on your account page first.
 
 The address and key are saved in `~/.timecodin/config`, which is separate from
 any WakaTime setup. Then install the editor extension:
@@ -64,7 +73,7 @@ their `api_url` at `http://<server>/api/v1` to use them instead.
 | `timecodin serve` | Runs the server and the web interface. |
 | `timecodin user create <name>` | Creates a user and prints the API key. Use this on a private instance. |
 | `timecodin backup <file>` | Writes a copy of a SQLite database to a new file. You can do this while the server runs. |
-| `timecodin login` | Connects this computer to a server. |
+| `timecodin login` | Connects this computer to a server through the browser. `-paste` asks for a key instead. |
 | `timecodin heartbeat -entity <file>` | Sends one heartbeat. Editor extensions run this. |
 | `timecodin today` | Prints today's coding time. Add `-json` for status bars. |
 | `timecodin agent install` | Tracks Claude Code sessions. |
@@ -182,7 +191,7 @@ TimeCodin tells apart four ways in, and each reaches only its own part:
 | Way in | Who uses it | What it can do |
 | --- | --- | --- |
 | Browser sign-in | People | Everything they are allowed. Asks for the 2FA code when it is on. |
-| API key | Editors, `timecodin`, agent hooks, WakaTime plugins | Send heartbeats and agent events, and read time through the WakaTime routes. Nothing else. |
+| API key | Editors, `timecodin`, agent hooks, WakaTime plugins | Send heartbeats and agent events, and read time through the WakaTime routes. Nothing else. Each computer signed in through the browser has its own; the account key is for WakaTime plugins. |
 | Read-only token | Scripts and dashboards | Read. Never changes anything. |
 | Metrics token | Prometheus and similar | Read `/metrics`. Without `-metrics-token`, only this computer can read them. |
 
@@ -193,7 +202,7 @@ Changes that could hand your account or data to someone else ask you to
 confirm it's you, unless you did in the last 10 minutes: with your password,
 a 2FA code, or by signing in again through GitHub, Google or SSO. These are:
 forwarding, the digest webhook, read-only tokens, a new API key, your password,
-2FA, connecting or removing a sign-in method, deleting your account or an
+2FA, connecting or removing a sign-in method, allowing a computer, deleting your account or an
 organization, and every admin action. Admin pages also need a browser sign-in.
 
 ## Email
@@ -225,7 +234,9 @@ Links carry their code after `#`, so it never reaches a server log.
 - After 100 wrong API keys or tokens from one address, it refuses keys from
   there for 15 minutes. This is counted apart from sign-ins, so an editor with
   an old key does not lock its owner out.
-- One address can create 5 accounts an hour.
+- One address can create 5 accounts an hour, and start 20 browser sign-ins.
+- After 10 wrong codes on the allow-a-computer page, an account waits 15 minutes.
+  A code lasts 10 minutes and works once.
 - One address, account or organization can cause 5 emails an hour.
 - A browser can change something (save, delete, sign in) only from a TimeCodin
   page. Requests that other websites send are refused. Editors, agents and

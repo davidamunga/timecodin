@@ -477,7 +477,7 @@ function FirstRun({ personal, slug }: { personal: boolean; slug: string }) {
       {personal ? (
         <div style={{ width: 'min(100%, 26rem)', display: 'grid', gap: '0.6rem', marginTop: '1rem', textAlign: 'left' }}>
           <span className="label">
-            Run on your computer, with the key from Settings
+            Run on your computer. It opens your browser to allow it
           </span>
           <pre className="plain-input" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
             {snippet}

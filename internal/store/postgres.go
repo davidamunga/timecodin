@@ -138,7 +138,7 @@ func (s *pgStore) UserByAPIKey(ctx context.Context, key string) (User, error) {
 	err := s.pool.QueryRow(ctx,
 		`SELECT id, username FROM users WHERE api_key_hash = $1`, hashKey(key)).Scan(&u.ID, &u.Username)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return User{}, ErrNotFound
+		return s.userByComputerKey(ctx, key)
 	}
 	return u, err
 }

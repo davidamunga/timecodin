@@ -42,6 +42,7 @@ function Account() {
 
       <section>
         <SectionHead title="Editor connection" />
+        <Computers />
         <ApiKey hasPassword={hasPassword} />
         <ReadOnlyTokens />
       </section>
@@ -113,6 +114,72 @@ function Secret({ label, value, onChange, autoComplete = 'current-password' }: {
   )
 }
 
+/** Each computer signed in through the browser has a key of its own, so one
+ * lost laptop is revoked without touching the others. */
+function Computers() {
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: ['computers'], queryFn: api.computers })
+  const [error, setError] = useState<string | null>(null)
+  const snippet = `timecodin login -server ${window.location.origin}`
+  return (
+    <div className="setting">
+      <div>
+        <h3>Computers</h3>
+        <p>
+          Run <code>timecodin login</code> on a computer and allow it in the browser; it gets a key of its own. A
+          computer’s key can send time and read it in your editor, nothing else. Revoke one you no longer use.
+        </p>
+      </div>
+      <div className="setting-control" style={{ display: 'grid', gap: '0.8rem' }}>
+        {q.isPending ? (
+          <LinesSkeleton />
+        ) : (q.data?.length ?? 0) === 0 ? (
+          <>
+            <p className="muted small" style={{ margin: 0 }}>
+              No computers yet. Run this on the computer you code on:
+            </p>
+            <CopyLine label="Command" text={snippet} />
+          </>
+        ) : (
+          <ul className="invite-list" aria-label="Signed-in computers">
+            {q.data!.map((c) => (
+              <li key={c.id}>
+                <span>
+                  {c.name}
+                  <span className="muted small">
+                    {' '}
+                    · key …{c.hint} · {c.last_used ? `used ${ago(c.last_used)}` : 'not used yet'} · added {ago(c.created)}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-quiet btn-sm"
+                  onClick={async () => {
+                    setError(null)
+                    try {
+                      await api.deleteComputer(c.id)
+                      qc.invalidateQueries({ queryKey: ['computers'] })
+                    } catch (err) {
+                      setError(errorText(err))
+                    }
+                  }}
+                >
+                  Revoke
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {error && (
+          <p role="alert" className="field-error">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
 /** The key is stored hashed, so it cannot be shown again: replacing it is the
  * way to recover a lost key or retire a leaked one. */
 function ApiKey({ hasPassword }: { hasPassword: boolean }) {
@@ -121,21 +188,22 @@ function ApiKey({ hasPassword }: { hasPassword: boolean }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [key, setKey] = useState<string | null>(null)
-  const snippet = `timecodin login -server ${window.location.origin}`
+  const snippet = `timecodin login -server ${window.location.origin} -paste`
 
   return (
     <div className="setting">
       <div>
-        <h3>API key</h3>
+        <h3>Account API key</h3>
         <p>
-          Your editor sends time with this key. It is stored hashed and can’t be shown again; if you lost it, or it
-          leaked, make a new one. The old key stops working straight away.
+          For WakaTime plugins and anything else you set up by hand. <code>timecodin login</code> doesn’t need it: it
+          signs in through the browser and gets a key of its own. This key is stored hashed and can’t be shown again;
+          if you lost it, or it leaked, make a new one. The old key stops working straight away.
         </p>
       </div>
       <div className="setting-control" style={{ display: 'grid', gap: '0.8rem' }}>
         {key ? (
           <>
-            <span className="label">New key. On each computer you code on, run this and paste the key when it asks:</span>
+            <span className="label">New key. To use it with timecodin, run this and paste the key when it asks:</span>
             <CopyLine label="Command" text={snippet} />
             <CopyLine label="New API key" text={key} />
             <div>

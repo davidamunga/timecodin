@@ -79,3 +79,9 @@ export function candidates(home: string, platform: string, pathEnv: string): str
   if (platform !== 'win32') dirs.push('/opt/homebrew/bin', '/usr/local/bin', '/usr/bin')
   return [...new Set(dirs)].map((d) => join(d, exe))
 }
+
+/** The page and code that `timecodin login -browser` prints, once it has. */
+export function signInLink(out: string): { url: string; code: string } | undefined {
+  const m = /(https?:\/\/\S+\/device\?code=([A-Z]{4}-[A-Z]{4}))/.exec(out)
+  return m ? { url: m[1], code: m[2] } : undefined
+}

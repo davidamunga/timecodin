@@ -11,9 +11,10 @@ VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code.
    timecodin login -server http://localhost:8080
    ```
 
-   Paste your API key when it asks. It isn't shown, and stays out of your
-   shell history. The key is in Settings in the TimeCodin dashboard. You can also run
-   **TimeCodin: Sign In** from the command palette instead.
+   It opens your browser: check the code and allow this computer. You can
+   also run **TimeCodin: Sign In** from the command palette, which does the
+   same from the editor. Each computer gets a key of its own, and you never
+   copy one.
 
 2. Install this extension. Today's coding time appears in the status bar.
 

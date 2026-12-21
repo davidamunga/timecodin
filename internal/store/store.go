@@ -133,6 +133,15 @@ type Store interface {
 	MailSent(ctx context.Context, id int64, at time.Time) error
 	MailFailed(ctx context.Context, id int64, next time.Time, errMsg string) error
 	PruneMail(ctx context.Context, before time.Time) error
+
+	// Computers signed in through the browser, each with its own key.
+	Computers(ctx context.Context, userID int64) ([]Computer, error)
+	AddComputer(ctx context.Context, userID int64, name string) (string, Computer, error)
+	DeleteComputer(ctx context.Context, userID, id int64) error
+	StartDeviceLogin(ctx context.Context, name, ip string, ttl time.Duration) (device, userCode string, err error)
+	PendingDeviceLogin(ctx context.Context, userCode string) (DeviceLogin, error)
+	DecideDeviceLogin(ctx context.Context, userCode string, userID int64, approve bool) error
+	PollDeviceLogin(ctx context.Context, device string, now time.Time) (DeviceLogin, error)
 	CreateLoginChallenge(ctx context.Context, userID int64, ttl time.Duration) (string, error)
 	LoginChallenge(ctx context.Context, token string, maxAttempts int) (int64, error)
 	DeleteLoginChallenge(ctx context.Context, token string) error

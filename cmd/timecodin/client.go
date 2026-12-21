@@ -39,7 +39,10 @@ func sender(plugin string) client.Sender {
 func login(args []string) error {
 	fs := flag.NewFlagSet("login", flag.ExitOnError)
 	server := fs.String("server", "", "TimeCodin server address, e.g. http://localhost:8090")
-	key := fs.String("key", "", "your API key. Better left out: login asks for it without showing it, and it stays out of your shell history")
+	key := fs.String("key", "", "your API key. Better left out: it would stay in your shell history")
+	paste := fs.Bool("paste", false, "paste an API key from the dashboard instead of allowing this computer in the browser")
+	browser := fs.Bool("browser", false, "sign in through the browser even when not run from a terminal (for editor extensions)")
+	name := fs.String("name", computerName(), "what to call this computer on your account page")
 	fs.Parse(args)
 
 	old := client.LoadConfig()
@@ -67,8 +70,16 @@ func login(args []string) error {
 	if err != nil {
 		return err
 	}
+	stdinTerminal := term.IsTerminal(int(os.Stdin.Fd()))
+	if *key == "" && !*paste && (stdinTerminal || *browser) {
+		k, err := browserLogin(strings.TrimSuffix(apiURL, "/api/v1"), *name, os.Stdout)
+		if err != nil {
+			return err
+		}
+		*key = k
+	}
 	if *key == "" {
-		if term.IsTerminal(int(os.Stdin.Fd())) {
+		if stdinTerminal {
 			// Typed or pasted without showing on screen.
 			fmt.Print("API key (from Settings in the dashboard, hidden as you paste): ")
 			b, err := term.ReadPassword(int(os.Stdin.Fd()))

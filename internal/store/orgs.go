@@ -316,6 +316,27 @@ CREATE TABLE IF NOT EXISTS outbox (
 	last_error TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS outbox_due ON outbox(sent_at, next_try);
+CREATE TABLE IF NOT EXISTS computer_keys (
+	id         {{ID}},
+	user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	name       TEXT NOT NULL,
+	key_hash   TEXT NOT NULL UNIQUE,
+	hint       TEXT NOT NULL,
+	created_at BIGINT NOT NULL,
+	last_used  BIGINT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS computer_keys_user ON computer_keys(user_id);
+CREATE TABLE IF NOT EXISTS device_logins (
+	device_hash TEXT PRIMARY KEY,
+	user_code   TEXT NOT NULL UNIQUE,
+	name        TEXT NOT NULL,
+	ip          TEXT NOT NULL,
+	created_at  BIGINT NOT NULL,
+	expires_at  BIGINT NOT NULL,
+	status      TEXT NOT NULL DEFAULT 'pending',
+	user_id     BIGINT NOT NULL DEFAULT 0,
+	last_poll   BIGINT NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS two_factor (
 	user_id    BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
 	secret     TEXT NOT NULL,

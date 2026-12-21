@@ -144,7 +144,7 @@ func (s *sqliteStore) UserByAPIKey(ctx context.Context, key string) (User, error
 	err := s.db.QueryRowContext(ctx,
 		`SELECT id, username FROM users WHERE api_key_hash = ?`, hashKey(key)).Scan(&u.ID, &u.Username)
 	if err == sql.ErrNoRows {
-		return User{}, ErrNotFound
+		return s.userByComputerKey(ctx, key)
 	}
 	return u, err
 }

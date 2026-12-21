@@ -327,11 +327,14 @@ function KeyReveal({ apiKey, onDone }: { apiKey: string; onDone: () => void }) {
           <h1 id="ready-title">Connect your editor</h1>
         </div>
         <p>
-          Run this on your computer and paste your key when it asks. Then install the TimeCodin extension in your
-          editor. <strong>The key is shown once.</strong>
+          Run this on your computer. It opens this site so you can allow the computer; there’s no key to copy. Then
+          install the TimeCodin extension in your editor.
         </p>
         <CopyLine label="Command" text={snippet} />
-        <CopyLine label="Your API key" text={apiKey} />
+        <p className="muted small" style={{ margin: 0 }}>
+          Using a WakaTime plugin instead? It needs your account key. <strong>It is shown only now.</strong>
+        </p>
+        <CopyLine label="Account API key" text={apiKey} />
         <div style={{ display: 'flex', gap: '0.7rem' }}>
           <button type="button" className="btn btn-primary" onClick={onDone}>
             Continue

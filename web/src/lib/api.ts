@@ -102,6 +102,8 @@ export type ProjectSummary = Omit<Summaries, 'members' | 'scope' | 'lines'> & {
   scope: 'all' | 'self'
 }
 
+export type Computer = { id: number; name: string; hint: string; created: number; last_used?: number }
+export type DeviceLogin = { user_code: string; name: string; ip: string; created_at: number; expires_at: number }
 export type AccountEmail = { email: string; verified_at?: number; pending?: string; pending_at?: number }
 export type Invite = { id: number; role: Role; created_by: string; created_at: number; expires_at: number; max_uses: number; uses: number }
 
@@ -287,6 +289,10 @@ export const api = {
   tokens: () => request<{ data: ApiToken[] }>('/api/account/tokens').then((r) => r.data),
   createToken: (name: string) => send<{ token: string; data: ApiToken }>('POST', '/api/account/tokens', { name }),
   deleteToken: (id: number) => send('DELETE', `/api/account/tokens/${id}`),
+  computers: () => request<{ data: Computer[] }>('/api/account/computers').then((r) => r.data),
+  deleteComputer: (id: number) => send('DELETE', `/api/account/computers/${id}`),
+  device: (code: string) => request<DeviceLogin>(`/api/device?code=${encodeURIComponent(code)}`),
+  decideDevice: (code: string, allow: boolean) => send<{ allowed: boolean; name: string }>('POST', '/api/device/approve', { code, allow }),
   twoFactor: () => request<{ enabled: boolean; recovery_left: number }>('/api/account/2fa'),
   setupTwoFactor: (password: string) => send<{ secret: string; url: string; qr_svg: string }>('POST', '/api/account/2fa/setup', { password }),
   enableTwoFactor: (code: string) => send<{ recovery_codes: string[] }>('POST', '/api/account/2fa/enable', { code }),

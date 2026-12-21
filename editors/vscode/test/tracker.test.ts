@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { RESEND_MS, Tracker, candidates, editorSlug, statusText, trackable } from '../src/tracker.ts'
+import { RESEND_MS, Tracker, candidates, editorSlug, signInLink, statusText, trackable } from '../src/tracker.ts'
 
 test('a save, a new file, or two minutes in one file send a heartbeat', () => {
   const t = new Tracker()
@@ -43,4 +43,10 @@ test('the program is looked for on PATH, then in install folders', () => {
   assert.ok(c.includes('/opt/homebrew/bin/timecodin'))
   assert.equal(c.filter((p) => p === '/usr/bin/timecodin').length, 1, 'no duplicates')
   assert.ok(candidates('C:\\Users\\me', 'win32', 'C:\\bin')[0].endsWith('timecodin.exe'))
+})
+
+test('the sign-in page is found in what timecodin login prints', () => {
+  const out = 'Open this page, check that it shows BCDF-GHJK, and allow this computer:\n\n  https://time.example.com/device?code=BCDF-GHJK\n\n'
+  assert.deepEqual(signInLink(out), { url: 'https://time.example.com/device?code=BCDF-GHJK', code: 'BCDF-GHJK' })
+  assert.equal(signInLink('Open this page, check that it shows BC'), undefined, 'not printed in full yet')
 })

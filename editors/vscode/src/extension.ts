@@ -1,8 +1,8 @@
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { accessSync, constants } from 'node:fs'
 import { homedir } from 'node:os'
 import * as vscode from 'vscode'
-import { Tracker, candidates, editorSlug, statusText, trackable, type Today } from './tracker.ts'
+import { Tracker, candidates, editorSlug, signInLink, statusText, trackable, type Today } from './tracker.ts'
 
 const STATUS_EVERY_MS = 2 * 60 * 1000
 const INSTALL_URL = 'https://github.com/davidamunga/timecodin#connect-your-editor'
@@ -139,24 +139,76 @@ async function login(): Promise<void> {
     ignoreFocusOut: true,
   })
   if (!server) return
-  const key = await vscode.window.showInputBox({
-    title: 'TimeCodin: API key',
-    prompt: 'From Settings in the TimeCodin dashboard',
-    password: true,
-    ignoreFocusOut: true,
-  })
-  if (!key) return
+  const how = await vscode.window.showQuickPick(
+    [
+      { label: 'Sign in with the browser', description: 'recommended', detail: 'Allow this computer on the TimeCodin site. It gets a key of its own.', browser: true },
+      { label: 'Paste an API key', detail: 'For servers that don’t offer browser sign-in.', browser: false },
+    ],
+    { title: 'TimeCodin: sign in', ignoreFocusOut: true },
+  )
+  if (!how) return
   try {
-    // The key goes in on standard input, not as an argument, so other
-    // programs listing processes never see it.
-    const out = await run(['login', '-server', server], key + '\n')
+    let out: string
+    if (how.browser) {
+      out = await browserLogin(server)
+    } else {
+      const key = await vscode.window.showInputBox({
+        title: 'TimeCodin: API key',
+        prompt: 'From your account page in the TimeCodin dashboard',
+        password: true,
+        ignoreFocusOut: true,
+      })
+      if (!key) return
+      // The key goes in on standard input, not as an argument, so other
+      // programs listing processes never see it.
+      out = await run(['login', '-server', server, '-paste'], key + '\n')
+    }
     log.appendLine(out.trim())
     status.command = 'timecodin.openDashboard'
     vscode.window.showInformationMessage('TimeCodin is connected. Your coding time will show in the status bar.')
     refreshStatus()
   } catch (err) {
-    vscode.window.showErrorMessage(`TimeCodin: ${(err as Error).message}`)
+    if ((err as Error).message !== 'cancelled') vscode.window.showErrorMessage(`TimeCodin: ${(err as Error).message}`)
   }
+}
+
+// browserLogin runs `timecodin login -browser`, opens the page it names, and
+// waits while the person allows this computer there.
+function browserLogin(server: string): Promise<string> {
+  const exe = findBinary()
+  if (!exe) return run([]) // shows the "not found" warning
+  return Promise.resolve(
+    vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: 'TimeCodin', cancellable: true },
+      (progress, cancel) =>
+        new Promise<string>((resolve, reject) => {
+          progress.report({ message: 'Starting sign-in…' })
+          const child = spawn(exe, ['login', '-server', server, '-browser'], { windowsHide: true })
+          let out = ''
+          let errOut = ''
+          let opened = false
+          child.stdout.on('data', (b: Buffer) => {
+            out += b.toString()
+            const link = signInLink(out)
+            if (link && !opened) {
+              opened = true
+              progress.report({ message: `Allow this computer in your browser. It shows the code ${link.code}.` })
+              vscode.env.openExternal(vscode.Uri.parse(link.url))
+            }
+          })
+          child.stderr.on('data', (b: Buffer) => (errOut += b.toString()))
+          cancel.onCancellationRequested(() => {
+            child.kill()
+            reject(new Error('cancelled'))
+          })
+          child.on('error', reject)
+          child.on('close', (code) => {
+            if (code === 0) resolve(out)
+            else reject(new Error(errOut.replace(/^error:\s*/, '').trim() || `timecodin login stopped (${code})`))
+          })
+        }),
+    ),
+  )
 }
 
 async function openDashboard(): Promise<void> {

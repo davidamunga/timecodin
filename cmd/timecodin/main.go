@@ -68,7 +68,7 @@ func usage() {
   timecodin serve [-addr :8080] [-db path|postgres://...] [-signup] [-demo]
   timecodin user create <username> [-db path]
   timecodin backup [-db path] <file>
-  timecodin login [-server url] [-key key]   connect this computer to a server
+  timecodin login [-server url] [-paste]     connect this computer to a server
   timecodin heartbeat -entity <file> [-write] called by editor plugins
   timecodin today [-json]                    today's coding time
   timecodin agent install|uninstall|status   track Claude Code sessions
@@ -123,7 +123,7 @@ func serve(args []string) error {
 			return err
 		}
 		fmt.Printf("\nCreated user %q. API key: %s\n", u.Username, key)
-		fmt.Printf("Connect this computer with the command below, and paste the key when it asks:\n\n  timecodin login -server http://%s\n\n", publicAddr(*addr))
+		fmt.Printf("Connect this computer with the command below, and paste the key when it asks:\n\n  timecodin login -server http://%s -paste\n\n", publicAddr(*addr))
 	}
 
 	// A private instance (no open signup) may forward to its own network, such
