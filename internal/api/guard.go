@@ -1,11 +1,16 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
 	"errors"
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -146,4 +151,82 @@ func (s *Server) hashPassword(ctx context.Context, password string) (string, err
 func writeBusy(w http.ResponseWriter) {
 	w.Header().Set("Retry-After", "2")
 	writeErr(w, http.StatusServiceUnavailable, "the server is busy, try again shortly")
+}
+
+// fromProxy says whether a request came from this machine or a private
+// network, where a reverse proxy or tunnel would be. Only such a request's
+// forwarding headers are believed.
+func fromProxy(r *http.Request) bool {
+	peer := r.RemoteAddr
+	if host, _, err := net.SplitHostPort(peer); err == nil {
+		peer = host
+	}
+	a, err := netip.ParseAddr(peer)
+	return err == nil && (a.IsLoopback() || a.IsPrivate())
+}
+
+// isSecure says whether the visitor reached us over HTTPS, so cookies can be
+// marked HTTPS-only. Behind a proxy that ends HTTPS itself, the proxy says so
+// in X-Forwarded-Proto; the header is believed only from a proxy.
+func isSecure(r *http.Request) bool {
+	return r.TLS != nil || (r.Header.Get("X-Forwarded-Proto") == "https" && fromProxy(r))
+}
+
+// crossOrigin refuses requests that change something when a browser sends
+// them from another website, such as a page that quietly posts to
+// /api/account/delete while you are signed in. Editors, agents and scripts
+// send no browser origin headers and are not affected.
+func (s *Server) crossOrigin(next http.Handler) http.Handler {
+	c := http.NewCrossOriginProtection()
+	if s.cfg.PublicURL != "" {
+		if u, err := url.Parse(s.cfg.PublicURL); err == nil && u.Host != "" {
+			c.AddTrustedOrigin(u.Scheme + "://" + u.Host)
+		}
+	}
+	c.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeErr(w, http.StatusForbidden, "requests from other websites are not allowed")
+	}))
+	return c.Handler(next)
+}
+
+// securityHeaders asks browsers not to guess content types, not to show
+// TimeCodin inside another site's frame (where clicks could be tricked out
+// of you), and not to send full addresses to other sites.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+		next.ServeHTTP(w, r)
+	})
+}
+
+var inlineScript = regexp.MustCompile(`(?s)<script([^>]*)>(.*?)</script>`)
+
+// contentPolicy is the Content-Security-Policy for the dashboard page. Only
+// TimeCodin's own files may run, plus the few small scripts written into the
+// page itself, which are allowed by their exact contents. Anything an
+// attacker managed to inject into the page would not run.
+func contentPolicy(shell []byte) string {
+	scripts := []string{"'self'"}
+	for _, m := range inlineScript.FindAllSubmatch(shell, -1) {
+		if bytes.Contains(m[1], []byte("src=")) {
+			continue
+		}
+		sum := sha256.Sum256(m[2])
+		scripts = append(scripts, "'sha256-"+base64.StdEncoding.EncodeToString(sum[:])+"'")
+	}
+	return strings.Join([]string{
+		"default-src 'self'",
+		"script-src " + strings.Join(scripts, " "),
+		"style-src 'self' 'unsafe-inline'", // React style attributes
+		"img-src 'self' data:",
+		"font-src 'self' data:", // small fonts are inlined into the stylesheet
+		"connect-src 'self'",
+		"object-src 'none'",
+		"base-uri 'self'",
+		"frame-ancestors 'none'",
+	}, "; ")
 }

@@ -49,6 +49,11 @@ heartbeats wait in `~/.timecodin/heartbeats.jsonl` and are sent later.
 To give a folder a project name other than its own, put the name on the first
 line of a `.timecodin-project` file in it.
 
+To keep file names on your computer, add `hide_file_names = true` under
+`[settings]` in `~/.timecodin/config`, or turn on `timecodin.hideFileNames` in
+the editor. The server then gets `HIDDEN.go` in place of the path. The
+project, language and branch are still sent.
+
 The server also accepts the WakaTime editor plugins and `wakatime-cli`. Point
 their `api_url` at `http://<server>/api/v1` to use them instead.
 
@@ -173,6 +178,11 @@ reach machines behind it.
   nothing is lost.
 - After 10 failed sign-ins from one address, TimeCodin refuses more for 15 minutes.
 - One address can create 5 accounts an hour.
+- A browser can change something (save, delete, sign in) only from a TimeCodin
+  page. Requests that other websites send are refused. Editors, agents and
+  scripts are not browsers and are not affected.
+- The dashboard cannot be shown inside another site's frame, and runs only
+  its own scripts.
 - A request has a minute to arrive and a minute to be answered. Imports and
   exports have 30 minutes.
 - Passwords are checked a few at a time, so a flood of sign-in attempts waits

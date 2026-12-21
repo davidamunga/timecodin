@@ -18,7 +18,7 @@ VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code.
 
 ## What it sends
 
-The file path, project, git branch, language, cursor line and whether you saved,
+The file path (unless you hide file names), project, git branch, language, cursor line and whether you saved,
 about once every two minutes while you work, and on every save. Never the
 contents of your files.
 
@@ -38,3 +38,7 @@ When your server cannot be reached, heartbeats wait on disk in
   your PATH or in `~/.timecodin/bin`, `~/go/bin`, `/opt/homebrew/bin` or
   `/usr/local/bin`.
 - `timecodin.statusBar`: show today's time in the status bar (on by default).
+- `timecodin.hideFileNames`: send `HIDDEN.<extension>` instead of each file's
+  path, for work you'd rather not name. The project, language and branch are
+  still sent. To hide them from every editor, add `hide_file_names = true` to
+  `~/.timecodin/config`.

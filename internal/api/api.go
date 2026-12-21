@@ -120,7 +120,7 @@ func (s *Server) Handler() http.Handler {
 	if s.cfg.UI != nil {
 		mux.Handle("/", s.spa())
 	}
-	return s.logging(s.limitInFlight(mux))
+	return s.logging(s.limitInFlight(securityHeaders(s.crossOrigin(mux))))
 }
 
 // auth authenticates via an API key ("Authorization: Basic base64(key)", a

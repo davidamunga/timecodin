@@ -69,7 +69,7 @@ func login(args []string) error {
 	if *key == "" {
 		*key = ask("API key (from Settings in the dashboard)", "")
 	}
-	c := client.Config{APIURL: apiURL, APIKey: strings.TrimSpace(*key)}
+	c := client.Config{APIURL: apiURL, APIKey: strings.TrimSpace(*key), HideFileNames: old.HideFileNames}
 	today, err := fetchToday(c)
 	if err != nil {
 		return err
@@ -100,6 +100,7 @@ func heartbeatCmd(args []string) error {
 	cursorpos := fs.Int("cursorpos", 0, "cursor column, from 1")
 	lines := fs.Int("lines", 0, "lines in the file")
 	sync := fs.Bool("sync", false, "only send heartbeats waiting in the queue")
+	hide := fs.Bool("hide-file-names", false, "send HIDDEN.<ext> instead of the file's path (also: hide_file_names = true in ~/.timecodin/config)")
 	fs.Parse(args)
 
 	s := sender(*plugin)
@@ -133,6 +134,9 @@ func heartbeatCmd(args []string) error {
 	}
 	if h.Language == "" {
 		h.Language = client.Language(path)
+	}
+	if *hide || s.Config.HideFileNames {
+		h.Entity = client.HiddenName(path) // after the project and language are worked out from the real path
 	}
 	for _, f := range []struct {
 		v   int

@@ -20,7 +20,7 @@ func TestConfigRoundTrip(t *testing.T) {
 	if c := LoadConfig(); c != (Config{}) {
 		t.Fatalf("no file should load empty, got %+v", c)
 	}
-	want := Config{APIURL: "http://localhost:8090/api/v1", APIKey: "k1"}
+	want := Config{APIURL: "http://localhost:8090/api/v1", APIKey: "k1", HideFileNames: true}
 	if err := want.Save(); err != nil {
 		t.Fatal(err)
 	}
@@ -153,5 +153,13 @@ func TestProjectFileOutsideGit(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, ".timecodin-project"), []byte("Billing\n"), 0o644)
 	if p, b := Project(sub); p != "Billing" || b != "" {
 		t.Fatalf("got %q %q, want Billing from the file above", p, b)
+	}
+}
+
+func TestHiddenName(t *testing.T) {
+	for in, want := range map[string]string{"/src/clients/acme/billing.go": "HIDDEN.go", "/x/Makefile": "HIDDEN", "/a/b.test.ts": "HIDDEN.ts"} {
+		if got := HiddenName(in); got != want {
+			t.Errorf("HiddenName(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

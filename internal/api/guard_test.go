@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
 	"fmt"
 	"io"
 	"net/http"
@@ -9,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
 )
 
@@ -145,5 +148,76 @@ func TestPasswordChecksWaitTheirTurn(t *testing.T) {
 	}
 	if len(s.hashSlots) != 0 {
 		t.Fatal("the slot was not given back")
+	}
+}
+
+func TestCrossSiteRequestsAreRefused(t *testing.T) {
+	srv, _ := newServer(t, Config{AllowSignup: true})
+	post := func(hdr map[string]string) int {
+		req, _ := http.NewRequest("POST", srv.URL+"/api/auth/register", strings.NewReader(`{"username":"carol","password":"password123"}`))
+		req.Header.Set("Content-Type", "application/json")
+		for k, v := range hdr {
+			req.Header.Set(k, v)
+		}
+		resp, err := srv.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if code := post(map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example"}); code != 403 {
+		t.Fatalf("a post from another site: %d, want 403", code)
+	}
+	if code := post(map[string]string{"Origin": "https://evil.example"}); code != 403 {
+		t.Fatalf("an older browser's post from another site: %d, want 403", code)
+	}
+	if code := post(map[string]string{"Sec-Fetch-Site": "same-origin"}); code != 201 {
+		t.Fatalf("a post from the dashboard itself: %d, want 201", code)
+	}
+	// Editors, agents and scripts send no browser headers.
+	resp, _ := postJSON(t, srv.Client(), srv.URL+"/api/auth/login", `{"username":"carol","password":"password123"}`)
+	if resp.StatusCode != 200 {
+		t.Fatalf("a post with no browser headers: %d, want 200", resp.StatusCode)
+	}
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	ui := fstest.MapFS{"_shell.html": {Data: []byte(`<html><script>boot()</script><script type="module" src="/assets/a.js"></script></html>`)}}
+	srv, _ := newServer(t, Config{UI: ui})
+	get := func(path string) http.Header {
+		resp, err := srv.Client().Get(srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.Header
+	}
+	for _, path := range []string{"/", "/api/auth/config"} {
+		h := get(path)
+		if h.Get("X-Frame-Options") != "DENY" || h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Referrer-Policy") == "" {
+			t.Errorf("%s is missing security headers: %v", path, h)
+		}
+	}
+	csp := get("/login").Get("Content-Security-Policy")
+	sum := sha256.Sum256([]byte("boot()"))
+	if want := "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"; !strings.Contains(csp, want) {
+		t.Errorf("the page's own script should be allowed by its hash: %s", csp)
+	}
+	if strings.Count(csp, "sha256-") != 1 || !strings.Contains(csp, "frame-ancestors 'none'") || strings.Contains(csp, "script-src 'self' 'unsafe-inline'") {
+		t.Errorf("unexpected policy: %s", csp)
+	}
+}
+
+func TestHTTPSHeaderTrustedOnlyFromAProxy(t *testing.T) {
+	r := httptest.NewRequest("GET", "/", nil)
+	r.Header.Set("X-Forwarded-Proto", "https")
+	r.RemoteAddr = "198.51.100.7:4000"
+	if isSecure(r) {
+		t.Error("a stranger's X-Forwarded-Proto should not count")
+	}
+	r.RemoteAddr = "127.0.0.1:4000"
+	if !isSecure(r) {
+		t.Error("the proxy's X-Forwarded-Proto should count")
 	}
 }

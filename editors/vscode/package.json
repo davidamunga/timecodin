@@ -54,6 +54,11 @@
           "default": "",
           "markdownDescription": "Path to the `timecodin` program. Leave empty to look on your PATH and in the usual install folders."
         },
+        "timecodin.hideFileNames": {
+          "type": "boolean",
+          "default": false,
+          "description": "Send HIDDEN.<extension> instead of each file's path. The project, language and branch are still sent."
+        },
         "timecodin.statusBar": {
           "type": "boolean",
           "default": true,

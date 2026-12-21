@@ -72,6 +72,7 @@ function activity(doc: vscode.TextDocument, write: boolean): void {
 
   const args = ['heartbeat', '-entity', doc.fileName, '-plugin', plugin]
   if (write) args.push('-write')
+  if (vscode.workspace.getConfiguration('timecodin').get<boolean>('hideFileNames', false)) args.push('-hide-file-names')
   const editor = vscode.window.activeTextEditor
   if (editor?.document === doc) {
     const pos = editor.selection.active

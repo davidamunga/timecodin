@@ -252,10 +252,6 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.Us
 	return true
 }
 
-func isSecure(r *http.Request) bool {
-	return r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
-}
-
 // failureLimiter blocks an IP after too many failed logins in a window. It is
 // in-memory, so it resets on restart and is per-instance; adequate for brute
 // force protection on a single node.

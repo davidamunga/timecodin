@@ -27,8 +27,14 @@ func ConfigPath() string {
 	return filepath.Join(DataDir(), "config")
 }
 
-// Config is where to send data: the server's API address and an API key.
-type Config struct{ APIURL, APIKey string }
+// Config is where to send data, the server's API address and an API key,
+// and whether to keep file names to this computer.
+type Config struct {
+	APIURL, APIKey string
+	// HideFileNames sends "HIDDEN.go" in place of each file's path. The
+	// project, language and branch are still sent.
+	HideFileNames bool
+}
 
 // LoadConfig reads ConfigPath, then TIMECODIN_API_URL and TIMECODIN_API_KEY,
 // which win. A missing file is not an error: the result is just empty.
@@ -51,6 +57,8 @@ func LoadConfig() Config {
 				c.APIURL = strings.TrimSpace(v)
 			case "api_key":
 				c.APIKey = strings.TrimSpace(v)
+			case "hide_file_names":
+				c.HideFileNames = strings.TrimSpace(v) == "true"
 			}
 		}
 	}
@@ -70,6 +78,9 @@ func (c Config) Save() error {
 		return err
 	}
 	body := fmt.Sprintf("[settings]\napi_url = %s\napi_key = %s\n", c.APIURL, c.APIKey)
+	if c.HideFileNames {
+		body += "hide_file_names = true\n"
+	}
 	tmp := p + ".tmp"
 	if err := os.WriteFile(tmp, []byte(body), 0o600); err != nil {
 		return err
@@ -113,4 +124,10 @@ func NormalizeURL(s string) (string, error) {
 	}
 	u.RawQuery, u.Fragment = "", ""
 	return u.String(), nil
+}
+
+// HiddenName is what is sent in place of a file's path when file names are
+// hidden: the word HIDDEN with the file's extension, so languages still show.
+func HiddenName(path string) string {
+	return "HIDDEN" + filepath.Ext(path)
 }
