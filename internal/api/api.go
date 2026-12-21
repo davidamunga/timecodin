@@ -47,6 +47,9 @@ type Config struct {
 	// PublicURL is the address people reach the server at, such as
 	// https://timecodin.example.com, used for sign-in callbacks.
 	PublicURL string
+	// Mail sends verification, password reset and invite emails. Without it
+	// those features are off.
+	Mail Mailer
 	// ProxyHeader is the header a reverse proxy or tunnel in front of the
 	// server puts the visitor's address in, such as CF-Connecting-IP.
 	// Empty means requests come straight from visitors.
@@ -76,12 +79,16 @@ type Server struct {
 	insightCache insightsCache
 
 	forwardKick chan struct{}
+	mailKick    chan struct{}
+	mailPruned  time.Time
+	// emailSends limits how many emails one address or account can cause.
+	emailSends  *failureLimiter
 	digestFails failCounter
 	metrics     *metrics
 }
 
 func New(s store.Store, log *slog.Logger, cfg Config) *Server {
-	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), signups: newWindowLimiter(signupMax, signupWindow), keyFails: newWindowLimiter(keyFailures, keyWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), metrics: newMetrics()}
+	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), signups: newWindowLimiter(signupMax, signupWindow), keyFails: newWindowLimiter(keyFailures, keyWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), mailKick: make(chan struct{}, 1), emailSends: newWindowLimiter(emailSendMax, emailSendWindow), metrics: newMetrics()}
 }
 
 type ctxKey struct{}
@@ -120,6 +127,7 @@ func (s *Server) Handler() http.Handler {
 	s.oauthRoutes(mux)
 	s.twoFactorRoutes(mux)
 	s.tokenRoutes(mux)
+	s.emailRoutes(mux)
 	s.adminRoutes(mux)
 	s.metricsRoutes(mux)
 	s.auditRoutes(mux)

@@ -10,8 +10,11 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ForgotRouteImport } from './routes/forgot'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NewRouteImport } from './routes/new'
+import { Route as ResetRouteImport } from './routes/reset'
+import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as OOrgRouteImport } from './routes/o.$org'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
@@ -31,6 +34,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ForgotRoute = ForgotRouteImport.update({
+  id: '/forgot',
+  path: '/forgot',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -39,6 +47,16 @@ const LoginRoute = LoginRouteImport.update({
 const NewRoute = NewRouteImport.update({
   id: '/new',
   path: '/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetRoute = ResetRouteImport.update({
+  id: '/reset',
+  path: '/reset',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyRoute = VerifyRouteImport.update({
+  id: '/verify',
+  path: '/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
 const JoinTokenRoute = JoinTokenRouteImport.update({
@@ -109,8 +127,11 @@ const OOrgTeamsTeamRoute = OOrgTeamsTeamRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/forgot': typeof ForgotRoute
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
+  '/reset': typeof ResetRoute
+  '/verify': typeof VerifyRoute
   '/join/$token': typeof JoinTokenRoute
   '/o/$org': typeof OOrgRouteWithChildren
   '/u/$username': typeof UUsernameRoute
@@ -127,8 +148,11 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/forgot': typeof ForgotRoute
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
+  '/reset': typeof ResetRoute
+  '/verify': typeof VerifyRoute
   '/join/$token': typeof JoinTokenRoute
   '/u/$username': typeof UUsernameRoute
   '/o/$org/account': typeof OOrgAccountRoute
@@ -145,8 +169,11 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/forgot': typeof ForgotRoute
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
+  '/reset': typeof ResetRoute
+  '/verify': typeof VerifyRoute
   '/join/$token': typeof JoinTokenRoute
   '/o/$org': typeof OOrgRouteWithChildren
   '/u/$username': typeof UUsernameRoute
@@ -165,8 +192,11 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/forgot'
     | '/login'
     | '/new'
+    | '/reset'
+    | '/verify'
     | '/join/$token'
     | '/o/$org'
     | '/u/$username'
@@ -183,8 +213,11 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/forgot'
     | '/login'
     | '/new'
+    | '/reset'
+    | '/verify'
     | '/join/$token'
     | '/u/$username'
     | '/o/$org/account'
@@ -200,8 +233,11 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/forgot'
     | '/login'
     | '/new'
+    | '/reset'
+    | '/verify'
     | '/join/$token'
     | '/o/$org'
     | '/u/$username'
@@ -219,8 +255,11 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ForgotRoute: typeof ForgotRoute
   LoginRoute: typeof LoginRoute
   NewRoute: typeof NewRoute
+  ResetRoute: typeof ResetRoute
+  VerifyRoute: typeof VerifyRoute
   JoinTokenRoute: typeof JoinTokenRoute
   OOrgRoute: typeof OOrgRouteWithChildren
   UUsernameRoute: typeof UUsernameRoute
@@ -235,6 +274,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/forgot': {
+      id: '/forgot'
+      path: '/forgot'
+      fullPath: '/forgot'
+      preLoaderRoute: typeof ForgotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -247,6 +293,20 @@ declare module '@tanstack/react-router' {
       path: '/new'
       fullPath: '/new'
       preLoaderRoute: typeof NewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset': {
+      id: '/reset'
+      path: '/reset'
+      fullPath: '/reset'
+      preLoaderRoute: typeof ResetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify': {
+      id: '/verify'
+      path: '/verify'
+      fullPath: '/verify'
+      preLoaderRoute: typeof VerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/join/$token': {
@@ -373,8 +433,11 @@ const OOrgRouteWithChildren = OOrgRoute._addFileChildren(OOrgRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ForgotRoute: ForgotRoute,
   LoginRoute: LoginRoute,
   NewRoute: NewRoute,
+  ResetRoute: ResetRoute,
+  VerifyRoute: VerifyRoute,
   JoinTokenRoute: JoinTokenRoute,
   OOrgRoute: OOrgRouteWithChildren,
   UUsernameRoute: UUsernameRoute,

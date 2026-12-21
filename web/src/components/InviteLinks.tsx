@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/react/segmented-control'
+import { Input } from '@ui-sdk/react/input'
 import { api, ApiError, type Role } from '../lib/api'
 import { SectionHead } from './Masthead'
 
@@ -16,10 +17,25 @@ export function InviteLinks({ slug, viewerRole }: { slug: string; viewerRole: Ro
   const [link, setLink] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const config = useQuery({ queryKey: ['config'], queryFn: api.config })
+  const [to, setTo] = useState('')
+  const [sentTo, setSentTo] = useState<string | null>(null)
 
+  const send = useMutation({
+    mutationFn: () => api.createInvite(slug, { role, days: 7, max_uses: 1, email: to.trim() }),
+    onSuccess: () => {
+      setSentTo(to.trim())
+      setTo('')
+      setLink(null)
+      setError(null)
+      qc.invalidateQueries({ queryKey: key })
+    },
+    onError: (err) => setError(err instanceof ApiError ? err.message : 'Something went wrong'),
+  })
   const create = useMutation({
     mutationFn: () => api.createInvite(slug, { role, days: 7, max_uses: single ? 1 : 0 }),
     onSuccess: (r) => {
+      setSentTo(null)
       setLink(`${window.location.origin}/join/${r.token}`)
       setCopied(false)
       setError(null)
@@ -51,6 +67,32 @@ export function InviteLinks({ slug, viewerRole }: { slug: string; viewerRole: Ro
           Make link
         </button>
       </div>
+      {config.data?.email && (
+        <form
+          className="invite-make"
+          onSubmit={(e) => {
+            e.preventDefault()
+            send.mutate()
+          }}
+        >
+          <Input
+            type="email"
+            aria-label="Email to send an invite to"
+            placeholder="Or email it: name@example.com"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            style={{ flex: '1 1 14rem' }}
+          />
+          <button type="submit" className="btn btn-sm" disabled={send.isPending || !to.includes('@')}>
+            {send.isPending ? 'Sending…' : 'Send invite'}
+          </button>
+        </form>
+      )}
+      {sentTo && (
+        <p className="role-note" role="status">
+          Sent to <b>{sentTo}</b>. The link in it works once, for 7 days.
+        </p>
+      )}
       {link && (
         <div className="invite-link">
           <code>{link}</code>

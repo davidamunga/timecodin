@@ -31,7 +31,12 @@ func (s *Server) getAccount(w http.ResponseWriter, r *http.Request, u store.User
 		s.fail(w, err, "account")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"username": u.Username, "has_password": hash != ""})
+	email, err := s.store.UserEmail(r.Context(), u.ID)
+	if err != nil {
+		s.fail(w, err, "account")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"username": u.Username, "has_password": hash != "", "email": email, "can_email": s.cfg.Mail != nil})
 }
 
 func (s *Server) rotateKey(w http.ResponseWriter, r *http.Request, u store.User) {

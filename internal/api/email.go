@@ -1,0 +1,316 @@
+package api
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"net/mail"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/davidamunga/timecodin/internal/store"
+)
+
+// How long email links work, and how many emails one person can cause.
+const (
+	verifyTTL       = 24 * time.Hour
+	resetTTL        = 30 * time.Minute
+	emailSendMax    = 5 // per address, account or visitor
+	emailSendWindow = time.Hour
+)
+
+var errNoMail = "This server can’t send email. Ask whoever runs it to set -smtp."
+
+func (s *Server) emailRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("PUT /api/account/email", s.signedIn(s.putEmail))
+	mux.HandleFunc("POST /api/account/email/resend", s.signedIn(s.resendEmail))
+	mux.HandleFunc("DELETE /api/account/email", s.signedIn(s.deleteEmail))
+	mux.HandleFunc("POST /api/auth/verify", s.verifyEmail)
+	mux.HandleFunc("POST /api/auth/forgot", s.forgotPassword)
+	mux.HandleFunc("POST /api/auth/reset/peek", s.peekReset)
+	mux.HandleFunc("POST /api/auth/reset", s.resetPassword)
+}
+
+// parseEmail accepts a bare address, like ada@example.com.
+func parseEmail(raw string) (string, bool) {
+	raw = strings.TrimSpace(raw)
+	a, err := mail.ParseAddress(raw)
+	if err != nil || a.Address != raw || len(raw) > 254 || !strings.Contains(raw[strings.LastIndexByte(raw, '@'):], ".") {
+		return "", false
+	}
+	return store.NormalEmail(raw), true
+}
+
+// mayEmail counts an email against every key; it says no once any of them
+// has reached the limit, so one person cannot flood an inbox.
+func (s *Server) mayEmail(keys ...string) bool {
+	for _, k := range keys {
+		if s.emailSends.blocked(k) {
+			return false
+		}
+	}
+	for _, k := range keys {
+		s.emailSends.fail(k)
+	}
+	return true
+}
+
+func (s *Server) host() string {
+	if u, err := url.Parse(s.cfg.PublicURL); err == nil && u.Host != "" {
+		return u.Host
+	}
+	return "this server"
+}
+
+func (s *Server) putEmail(w http.ResponseWriter, r *http.Request, u store.User) {
+	if s.cfg.Mail == nil {
+		writeErr(w, http.StatusConflict, errNoMail)
+		return
+	}
+	var in struct {
+		Email string `json:"email"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	addr, ok := parseEmail(in.Email)
+	if !ok {
+		writeErr(w, http.StatusBadRequest, "That doesn’t look like an email address.")
+		return
+	}
+	cur, err := s.store.UserEmail(r.Context(), u.ID)
+	if err != nil {
+		s.fail(w, err, "email")
+		return
+	}
+	if cur.Email == addr {
+		writeErr(w, http.StatusBadRequest, "That’s already your email.")
+		return
+	}
+	// Changing where resets go could hand the account to someone else.
+	if !s.confirmed(w, r, u, "") {
+		return
+	}
+	s.sendVerify(w, r, u, addr)
+}
+
+func (s *Server) resendEmail(w http.ResponseWriter, r *http.Request, u store.User) {
+	if s.cfg.Mail == nil {
+		writeErr(w, http.StatusConflict, errNoMail)
+		return
+	}
+	cur, err := s.store.UserEmail(r.Context(), u.ID)
+	if err != nil {
+		s.fail(w, err, "email")
+		return
+	}
+	if cur.Pending == "" {
+		writeErr(w, http.StatusBadRequest, "There’s no email waiting to be confirmed.")
+		return
+	}
+	s.sendVerify(w, r, u, cur.Pending)
+}
+
+func (s *Server) sendVerify(w http.ResponseWriter, r *http.Request, u store.User, addr string) {
+	if !s.mayEmail("to:"+addr, fmt.Sprint("user:", u.ID)) {
+		writeErr(w, http.StatusTooManyRequests, "That’s a lot of emails. Try again in an hour.")
+		return
+	}
+	ctx := r.Context()
+	if err := s.store.SetPendingEmail(ctx, u.ID, addr, time.Now()); err != nil {
+		s.fail(w, err, "email")
+		return
+	}
+	tok, err := s.store.CreateEmailToken(ctx, u.ID, store.PurposeVerify, addr, verifyTTL)
+	if err != nil {
+		s.fail(w, err, "email")
+		return
+	}
+	body := fmt.Sprintf(`Hi %s,
+
+Open this link to use %s for your TimeCodin account on %s:
+
+%s
+
+The link works once and stops working in 24 hours. If you didn’t ask for
+this, you can ignore this email.
+`, u.Username, addr, s.host(), s.emailLink("/verify", tok))
+	if err := s.sendMail(ctx, addr, "Confirm your email for TimeCodin", body); err != nil {
+		s.fail(w, err, "email")
+		return
+	}
+	cur, _ := s.store.UserEmail(ctx, u.ID)
+	writeJSON(w, http.StatusAccepted, cur)
+}
+
+func (s *Server) deleteEmail(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.confirmed(w, r, u, "") {
+		return
+	}
+	if err := s.store.DeleteEmail(r.Context(), u.ID); err != nil {
+		s.fail(w, err, "email")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// verifyEmail opens a confirmation link. It needs no sign-in, since the
+// link may open in a different browser; the token is the proof.
+func (s *Server) verifyEmail(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Token string `json:"token"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	uid, addr, err := s.store.UseEmailToken(r.Context(), in.Token, store.PurposeVerify)
+	if errors.Is(err, store.ErrNotFound) {
+		writeErr(w, http.StatusNotFound, "This link has expired or was already used. Ask for a new one on your account page.")
+		return
+	}
+	if err != nil {
+		s.fail(w, err, "email")
+		return
+	}
+	switch err := s.store.ConfirmEmail(r.Context(), uid, addr, time.Now()); {
+	case errors.Is(err, store.ErrEmailTaken):
+		writeErr(w, http.StatusConflict, "Another account already uses this email.")
+		return
+	case errors.Is(err, store.ErrNotFound):
+		writeErr(w, http.StatusNotFound, "This email was changed since the link was sent. Use the newest link.")
+		return
+	case err != nil:
+		s.fail(w, err, "email")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"email": addr})
+}
+
+// forgotPassword emails a reset link to the account's confirmed address.
+// It answers the same whether or not the account exists, so it cannot be
+// used to find out who has one.
+func (s *Server) forgotPassword(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Mail == nil {
+		writeErr(w, http.StatusConflict, errNoMail)
+		return
+	}
+	var in struct {
+		Login string `json:"login"` // a username or an email
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	login := strings.TrimSpace(in.Login)
+	ip := s.clientIP(r)
+	if s.emailSends.blocked("ip:" + ip) {
+		writeErr(w, http.StatusTooManyRequests, "That’s a lot of resets. Try again in an hour.")
+		return
+	}
+	s.emailSends.fail("ip:" + ip)
+	done := func() {
+		writeJSON(w, http.StatusAccepted, map[string]any{"ok": true})
+	}
+	ctx := r.Context()
+	var u store.User
+	var err error
+	if strings.Contains(login, "@") {
+		u, err = s.store.UserByEmail(ctx, login)
+	} else {
+		u, _, err = s.store.UserForLogin(ctx, strings.ToLower(login))
+	}
+	if err != nil || s.isDemo(u) {
+		done()
+		return
+	}
+	e, err := s.store.UserEmail(ctx, u.ID)
+	if err != nil || e.Email == "" || !s.mayEmail("to:"+e.Email, fmt.Sprint("user:", u.ID)) {
+		done()
+		return
+	}
+	tok, err := s.store.CreateEmailToken(ctx, u.ID, store.PurposeReset, e.Email, resetTTL)
+	if err != nil {
+		s.fail(w, err, "reset")
+		return
+	}
+	body := fmt.Sprintf(`Hi %s,
+
+Someone asked to reset the password for your TimeCodin account on %s.
+To choose a new one, open this link:
+
+%s
+
+The link works once and stops working in 30 minutes. If you didn’t ask,
+ignore this email: your password stays the same.
+`, u.Username, s.host(), s.emailLink("/reset", tok))
+	if err := s.sendMail(ctx, e.Email, "Reset your TimeCodin password", body); err != nil {
+		s.fail(w, err, "reset")
+		return
+	}
+	done()
+}
+
+// peekReset tells the reset page whose password the link is for.
+func (s *Server) peekReset(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Token string `json:"token"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	u, err := s.store.EmailTokenUser(r.Context(), in.Token, store.PurposeReset)
+	if errors.Is(err, store.ErrNotFound) {
+		writeErr(w, http.StatusNotFound, "This link has expired or was already used.")
+		return
+	}
+	if err != nil {
+		s.fail(w, err, "reset")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"username": u.Username})
+}
+
+// resetPassword sets a new password from a reset link and signs the account
+// out everywhere. Two-step sign-in, if on, still applies afterwards.
+func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Token    string `json:"token"`
+		Password string `json:"password"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if n := len(in.Password); n < 8 || n > 72 {
+		writeErr(w, http.StatusBadRequest, "password must be 8-72 characters")
+		return
+	}
+	ctx := r.Context()
+	// Hash first: the link is spent only when the new password can be set.
+	hash, err := s.hashPassword(ctx, in.Password)
+	if errors.Is(err, errBusy) {
+		writeBusy(w)
+		return
+	}
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "could not set password")
+		return
+	}
+	uid, _, err := s.store.UseEmailToken(ctx, in.Token, store.PurposeReset)
+	if errors.Is(err, store.ErrNotFound) {
+		writeErr(w, http.StatusNotFound, "This link has expired or was already used. Ask for a new one.")
+		return
+	}
+	if err != nil {
+		s.fail(w, err, "reset")
+		return
+	}
+	if err := s.store.SetPassword(ctx, uid, hash); err != nil {
+		s.fail(w, err, "reset")
+		return
+	}
+	if err := s.store.DeleteOtherSessions(ctx, uid, ""); err != nil {
+		s.fail(w, err, "reset")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

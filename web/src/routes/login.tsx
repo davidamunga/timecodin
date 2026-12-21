@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { createFileRoute, redirect, useNavigate, useRouter } from '@tanstack/react-router'
+import { createFileRoute, Link, redirect, useNavigate, useRouter } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from '@tanstack/react-form'
 import { Field, FieldLabel } from '@ui-sdk/react/field'
@@ -14,7 +14,8 @@ import { CopyLine } from '../components/CopyLine'
 const safeNext = (v: unknown) => (typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') ? v : undefined)
 
 export const Route = createFileRoute('/login')({
-  validateSearch: (s: Record<string, unknown>): { next?: string; error?: string; challenge?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { next?: string; error?: string; challenge?: string; reset?: boolean } => ({
+    reset: s.reset === true || s.reset === 'true' || s.reset === 1 ? true : undefined,
     next: safeNext(s.next),
     error: typeof s.error === 'string' ? s.error : undefined,
     challenge: typeof s.challenge === 'string' ? s.challenge : undefined,
@@ -48,8 +49,8 @@ const USERNAME = /^[a-z0-9][a-z0-9-]{1,37}[a-z0-9]$/
 const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function Login() {
-  const { signup, demo, providers, key_sign_in: keySignIn } = Route.useLoaderData()
-  const { next, error: outsideError, challenge: fromProvider } = Route.useSearch()
+  const { signup, demo, providers, key_sign_in: keySignIn, email: canEmail } = Route.useLoaderData()
+  const { next, error: outsideError, challenge: fromProvider, reset } = Route.useSearch()
   const [challenge, setChallenge] = useState<string | null>(fromProvider ?? null)
   const navigate = useNavigate()
   const router = useRouter()
@@ -123,6 +124,11 @@ function Login() {
         {outsideError && (
           <p role="alert" className="field-error" style={{ textAlign: 'center' }}>
             {OUTSIDE_ERRORS[outsideError] ?? 'Sign-in didn’t work. Try again.'}
+          </p>
+        )}
+        {reset && (
+          <p role="status" className="small" style={{ textAlign: 'center' }}>
+            Your password is changed, and every device was signed out. Sign in with the new one.
           </p>
         )}
 
@@ -221,6 +227,11 @@ function Login() {
                       <PasswordInputToggle aria-label="Show password" />
                     </PasswordInput>
                     {field.state.meta.errors[0] && <span className="field-error">{field.state.meta.errors[0]}</span>}
+                    {mode === 'signin' && canEmail && (
+                      <Link to="/forgot" className="field-hint">
+                        Forgot your password?
+                      </Link>
+                    )}
                   </Field>
                 )}
               </form.Field>

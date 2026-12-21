@@ -82,6 +82,9 @@ Every flag has an environment variable. The flag wins when you give both.
 | `-proxy-header` | `TIMECODIN_PROXY_HEADER` | none | Behind a proxy or tunnel, where to find the visitor's address: `cloudflare`, `x-forwarded-for` or `x-real-ip`. |
 | `-max-requests` | `TIMECODIN_MAX_REQUESTS` | `512` | Requests handled at once. Past this, TimeCodin answers 503 at once. `0` turns the limit off. |
 | `-key-sign-in` | `TIMECODIN_KEY_SIGN_IN` | `auto` | Lets people sign in to the dashboard with their API key: `on`, `off`, or `auto`, which is on only for a private server that listens on this computer alone (no `-signup`, no `-proxy-header`). |
+| `-public-url` | `TIMECODIN_PUBLIC_URL` | none | The address people reach this server at, like `https://time.example.com`. Used in sign-in callbacks and email links. |
+| `-smtp` | `TIMECODIN_SMTP` | none | Mail server for confirmation, password reset and invite emails: `smtp://user:password@host:587` (STARTTLS) or `smtps://user:password@host:465`. `log` writes the emails to the log instead, for trying it out. Prefer the variable, so the password stays out of `ps`. |
+| `-mail-from` | `TIMECODIN_MAIL_FROM` | none | The address emails come from, like `timecodin@example.com`. |
 
 TimeCodin has no TLS. On a server, put it behind a reverse proxy (Caddy, nginx,
 Traefik) that serves HTTPS.
@@ -193,6 +196,26 @@ forwarding, the digest webhook, read-only tokens, a new API key, your password,
 2FA, connecting or removing a sign-in method, deleting your account or an
 organization, and every admin action. Admin pages also need a browser sign-in.
 
+## Email
+
+Email is off until you set `-smtp` and `-mail-from`. On a server others reach,
+set `-public-url` too, so the links in emails point to it. Any mail service
+with SMTP works (Postmark, Resend, Amazon SES, Mailgun, your own).
+
+With email on:
+
+- People can add an email on their account page. It counts once they open the
+  link sent to it, and one email belongs to one account.
+- **Forgot your password?** on the sign-in page sends a link to that email.
+  The link works once, for 30 minutes. Setting a new password signs the account
+  out everywhere, and 2FA, when on, is still asked for.
+- Admins can send an invite to an email address. That link works for one person.
+
+The address is used only for these emails. Emails wait in the database and
+are sent in the background, and tried again for about 18 hours if the mail
+server is down. Once sent, their text is deleted, since it holds the link.
+Links carry their code after `#`, so it never reaches a server log.
+
 ## Limits
 
 - A user can send 120 heartbeat requests at once, then one every 2 seconds.
@@ -203,6 +226,7 @@ organization, and every admin action. Admin pages also need a browser sign-in.
   there for 15 minutes. This is counted apart from sign-ins, so an editor with
   an old key does not lock its owner out.
 - One address can create 5 accounts an hour.
+- One address, account or organization can cause 5 emails an hour.
 - A browser can change something (save, delete, sign in) only from a TimeCodin
   page. Requests that other websites send are refused. Editors, agents and
   scripts are not browsers and are not affected.

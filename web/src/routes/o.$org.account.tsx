@@ -10,7 +10,7 @@ import { CopyLine } from '../components/CopyLine'
 import { DigestSettings, GoalSettings } from '../components/Goals'
 import { ManualTime, ProjectRules } from '../components/Rules'
 import { ReadOnlyTokens, SignInMethods, TwoFactorSetting } from '../components/Security'
-import { api, ApiError, type Forward } from '../lib/api'
+import { api, ApiError, type AccountEmail, type Forward } from '../lib/api'
 import { meQuery } from '../lib/session'
 import { LinesSkeleton } from '../components/Loading'
 
@@ -83,6 +83,9 @@ function Account() {
 
       <section className="section">
         <SectionHead title="Security" />
+        {account && (account.can_email || account.email.email || account.email.pending) && (
+          <EmailSetting email={account.email} canEmail={account.can_email} />
+        )}
         <ChangePassword hasPassword={hasPassword} />
         <TwoFactorSetting hasPassword={hasPassword} />
         <SignInMethods />
@@ -491,6 +494,103 @@ function YourData() {
         </div>
       </div>
     </>
+  )
+}
+
+function EmailSetting({ email, canEmail }: { email: AccountEmail; canEmail: boolean }) {
+  const qc = useQueryClient()
+  const [addr, setAddr] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
+  const run = async (what: () => Promise<unknown>, done: string) => {
+    setBusy(true)
+    setError(null)
+    setNote(null)
+    try {
+      await what()
+      setNote(done)
+      setEditing(false)
+      setAddr('')
+      await qc.invalidateQueries({ queryKey: ['account'] })
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const showForm = canEmail && (editing || (!email.email && !email.pending))
+
+  return (
+    <div className="setting">
+      <div>
+        <h3>Email</h3>
+        <p>Only for password reset links and invites. It isn’t shown to anyone, and nothing else is sent to it.</p>
+      </div>
+      <div className="setting-control" style={{ display: 'grid', gap: '0.8rem' }}>
+        {email.email && (
+          <p style={{ margin: 0 }}>
+            <b>{email.email}</b> <span className="muted small">confirmed</span>
+          </p>
+        )}
+        {email.pending && (
+          <p className="small" style={{ margin: 0 }}>
+            Waiting for you to open the link sent to <b>{email.pending}</b>.{' '}
+            {canEmail && (
+              <button type="button" className="btn btn-sm btn-quiet" disabled={busy} onClick={() => run(api.resendEmail, 'Sent it again.')}>
+                Send it again
+              </button>
+            )}
+          </p>
+        )}
+        {showForm ? (
+          <form
+            style={{ display: 'grid', gap: '0.8rem' }}
+            onSubmit={(e) => {
+              e.preventDefault()
+              run(() => api.setEmail(addr.trim()), 'Check your inbox for a link to confirm it.')
+            }}
+          >
+            <Field>
+              <FieldLabel>{email.email ? 'New email' : 'Email'}</FieldLabel>
+              <Input type="email" value={addr} onChange={(e) => setAddr(e.target.value)} autoComplete="email" placeholder="you@example.com" />
+            </Field>
+            <div style={{ display: 'flex', gap: '0.8rem', alignItems: 'center' }}>
+              <button type="submit" className="btn btn-sm" disabled={busy || !addr.includes('@')}>
+                {busy ? 'Sending…' : 'Send a link to confirm'}
+              </button>
+              {editing && (
+                <button type="button" className="btn btn-sm btn-quiet" onClick={() => setEditing(false)}>
+                  Cancel
+                </button>
+              )}
+            </div>
+          </form>
+        ) : (
+          <div style={{ display: 'flex', gap: '0.8rem', alignItems: 'center' }}>
+            {canEmail && (
+              <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>
+                Change
+              </button>
+            )}
+            <button type="button" className="btn btn-sm btn-quiet" disabled={busy} onClick={() => run(api.deleteEmail, 'Removed.')}>
+              Remove
+            </button>
+          </div>
+        )}
+        {note && (
+          <span className="muted small" role="status">
+            {note}
+          </span>
+        )}
+        {error && (
+          <p role="alert" className="field-error">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
   )
 }
 

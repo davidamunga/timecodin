@@ -95,6 +95,8 @@ func serve(args []string) error {
 	keySignIn := fs.String("key-sign-in", envOr("TIMECODIN_KEY_SIGN_IN", "auto"), `let people sign in to the dashboard with their API key: "on", "off", or "auto" (on only for a private server on this computer)`)
 	maxRequests := fs.Int("max-requests", envInt("TIMECODIN_MAX_REQUESTS", 512), "requests handled at once before answering 503 busy (0: no limit)")
 	publicURL := fs.String("public-url", os.Getenv("TIMECODIN_PUBLIC_URL"), "address people reach this server at, e.g. https://timecodin.example.com (for sign-in callbacks)")
+	smtpURL := fs.String("smtp", os.Getenv("TIMECODIN_SMTP"), `mail server for confirmation, password reset and invite emails: smtp://user:password@host:587, smtps://user:password@host:465, or "log" to print emails to the log instead (prefer the env var)`)
+	mailFrom := fs.String("mail-from", os.Getenv("TIMECODIN_MAIL_FROM"), "address emails come from, e.g. timecodin@example.com")
 	ghID := fs.String("github-client-id", os.Getenv("TIMECODIN_GITHUB_CLIENT_ID"), "GitHub OAuth app client ID, to offer sign-in with GitHub")
 	ghSecret := fs.String("github-client-secret", os.Getenv("TIMECODIN_GITHUB_CLIENT_SECRET"), "GitHub OAuth app client secret (prefer the env var)")
 	googleID := fs.String("google-client-id", os.Getenv("TIMECODIN_GOOGLE_CLIENT_ID"), "Google OAuth client ID, to offer sign-in with Google")
@@ -151,6 +153,20 @@ func serve(args []string) error {
 	if cfg.Metrics && cfg.MetricsToken == "" {
 		log.Info("metrics are readable only from this computer; set -metrics-token to scrape them from elsewhere")
 	}
+	if *smtpURL != "" {
+		if cfg.PublicURL == "" {
+			if !loopbackAddr(*addr) {
+				return errors.New("set -public-url too, so links in emails point to this server")
+			}
+			cfg.PublicURL = "http://" + publicAddr(*addr)
+		}
+		if cfg.Mail, err = api.NewMailer(*smtpURL, *mailFrom, log); err != nil {
+			return err
+		}
+		if *smtpURL == "log" && !loopbackAddr(*addr) {
+			log.Warn("-smtp log writes password reset links to the log; use a real mail server for a server others reach")
+		}
+	}
 	if *ghID != "" && *ghSecret != "" {
 		cfg.OAuth = append(cfg.OAuth, api.GitHubProvider(*ghID, *ghSecret))
 	}
@@ -186,6 +202,7 @@ func serve(args []string) error {
 	defer stop()
 	app.StartForwarder(ctx)
 	app.StartDigests(ctx)
+	app.StartMailer(ctx)
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)

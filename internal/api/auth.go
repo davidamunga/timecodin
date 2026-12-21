@@ -36,7 +36,7 @@ func (s *Server) authRoutes(mux *http.ServeMux) {
 	})
 	// Lets the login page know whether to offer "create account".
 	mux.HandleFunc("GET /api/auth/config", func(w http.ResponseWriter, r *http.Request) {
-		cfg := map[string]any{"signup": s.signupOpen(r.Context()), "providers": s.providerList(), "key_sign_in": !s.cfg.NoKeySignIn}
+		cfg := map[string]any{"signup": s.signupOpen(r.Context()), "providers": s.providerList(), "key_sign_in": !s.cfg.NoKeySignIn, "email": s.cfg.Mail != nil}
 		if s.cfg.Demo != nil {
 			cfg["demo"] = s.cfg.Demo
 		}

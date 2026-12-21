@@ -48,7 +48,7 @@ func routes(t *testing.T) [][2]string {
 }
 
 // Routes anyone may call: signing in, public profiles, invite previews.
-var openRoutes = regexp.MustCompile(`^/api/auth/(register|login|logout|config|2fa|oauth/.*)$|^/api/public/|^/api/invites/\{token\}$|^/healthz$|^/metrics$`)
+var openRoutes = regexp.MustCompile(`^/api/auth/(register|login|logout|config|2fa|verify|forgot|reset|reset/peek|oauth/.*)$|^/api/public/|^/api/invites/\{token\}$|^/healthz$|^/metrics$`)
 
 func fill(path string) string {
 	r := strings.NewReplacer("{user}", "current", "{org}", "keyholder", "{provider}", "github", "{id}", "1",

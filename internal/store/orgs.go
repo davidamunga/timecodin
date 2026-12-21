@@ -288,6 +288,34 @@ CREATE TABLE IF NOT EXISTS api_tokens (
 	last_used  BIGINT NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS api_tokens_user ON api_tokens(user_id);
+CREATE TABLE IF NOT EXISTS user_emails (
+	user_id     BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+	email       TEXT NOT NULL DEFAULT '',
+	verified_at BIGINT NOT NULL DEFAULT 0,
+	pending     TEXT NOT NULL DEFAULT '',
+	pending_at  BIGINT NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX IF NOT EXISTS user_emails_email ON user_emails(email) WHERE email <> '';
+CREATE TABLE IF NOT EXISTS email_tokens (
+	token_hash TEXT PRIMARY KEY,
+	user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	purpose    TEXT NOT NULL,
+	email      TEXT NOT NULL,
+	expires_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS email_tokens_user ON email_tokens(user_id, purpose);
+CREATE TABLE IF NOT EXISTS outbox (
+	id         {{ID}},
+	to_addr    TEXT NOT NULL,
+	subject    TEXT NOT NULL,
+	body       TEXT NOT NULL,
+	created_at BIGINT NOT NULL,
+	next_try   BIGINT NOT NULL,
+	attempts   INTEGER NOT NULL DEFAULT 0,
+	sent_at    BIGINT NOT NULL DEFAULT 0,
+	last_error TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS outbox_due ON outbox(sent_at, next_try);
 CREATE TABLE IF NOT EXISTS two_factor (
 	user_id    BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
 	secret     TEXT NOT NULL,

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/davidamunga/timecodin/internal/store"
@@ -40,6 +41,7 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request, u store.Us
 		Role    store.Role `json:"role"`
 		Days    int        `json:"days"`
 		MaxUses int        `json:"max_uses"`
+		Email   string     `json:"email"` // send the link to this address
 	}
 	if !readJSON(w, r, &in) {
 		return
@@ -58,6 +60,23 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request, u store.Us
 	if in.Days == 0 {
 		in.Days = 7
 	}
+	var to string
+	if in.Email != "" {
+		var ok bool
+		if to, ok = parseEmail(in.Email); !ok {
+			writeErr(w, http.StatusBadRequest, "That doesn’t look like an email address.")
+			return
+		}
+		if s.cfg.Mail == nil {
+			writeErr(w, http.StatusConflict, errNoMail)
+			return
+		}
+		in.MaxUses = 1 // a link sent to one person is for that person
+		if !s.mayEmail("to:"+to, fmt.Sprint("org:", org.ID)) {
+			writeErr(w, http.StatusTooManyRequests, "That’s a lot of invites at once. Try again in an hour.")
+			return
+		}
+	}
 	if in.Days < 1 || in.Days > 30 || in.MaxUses < 0 || in.MaxUses > 1000 {
 		writeErr(w, http.StatusBadRequest, "an invite lasts 1 to 30 days and allows up to 1000 uses (0 for no limit)")
 		return
@@ -72,8 +91,25 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request, u store.Us
 	if in.MaxUses > 0 {
 		uses = fmt.Sprintf("%d uses", in.MaxUses)
 	}
-	s.audit(r, org.ID, u, "invite.create", "", fmt.Sprintf("%s, %d days, %s", in.Role, in.Days, uses))
-	writeJSON(w, http.StatusCreated, map[string]any{"invite": inv, "token": tok})
+	detail := fmt.Sprintf("%s, %d days, %s", in.Role, in.Days, uses)
+	if to != "" {
+		body := fmt.Sprintf(`%s invited you to join %s on TimeCodin as %s.
+
+Open this link to join:
+
+%s
+
+The invite works once and stops working on %s.
+`, u.Username, org.Name, article(string(in.Role)), strings.TrimRight(s.cfg.PublicURL, "/")+"/join/"+tok, time.Unix(inv.ExpiresAt, 0).UTC().Format("2 January 2006"))
+		subject := oneLine(fmt.Sprintf("%s invited you to %s on TimeCodin", u.Username, org.Name))
+		if err := s.sendMail(r.Context(), to, subject, body); err != nil {
+			s.fail(w, err, "invite")
+			return
+		}
+		detail += ", emailed to " + to
+	}
+	s.audit(r, org.ID, u, "invite.create", "", detail)
+	writeJSON(w, http.StatusCreated, map[string]any{"invite": inv, "token": tok, "emailed": to != ""})
 }
 
 func (s *Server) deleteInvite(w http.ResponseWriter, r *http.Request, u store.User, org store.Org, _ store.Role) {
@@ -161,4 +197,17 @@ func (s *Server) putMembership(w http.ResponseWriter, r *http.Request, u store.U
 		return
 	}
 	s.getMembership(w, r, u, org, role)
+}
+
+// article puts "a" or "an" before a word.
+func article(w string) string {
+	if w != "" && strings.ContainsRune("aeiou", rune(w[0])) {
+		return "an " + w
+	}
+	return "a " + w
+}
+
+// oneLine keeps names from breaking a header onto a new line.
+func oneLine(s string) string {
+	return strings.Join(strings.Fields(s), " ")
 }

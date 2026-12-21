@@ -102,6 +102,7 @@ export type ProjectSummary = Omit<Summaries, 'members' | 'scope' | 'lines'> & {
   scope: 'all' | 'self'
 }
 
+export type AccountEmail = { email: string; verified_at?: number; pending?: string; pending_at?: number }
 export type Invite = { id: number; role: Role; created_by: string; created_at: number; expires_at: number; max_uses: number; uses: number }
 
 export type PublicProfile = {
@@ -267,7 +268,7 @@ export const api = {
   // auth
   me: () => request<Me>('/api/auth/me'),
   config: () =>
-    request<{ signup: boolean; demo?: DemoAccount; providers: Provider[]; key_sign_in: boolean }>('/api/auth/config'),
+    request<{ signup: boolean; demo?: DemoAccount; providers: Provider[]; key_sign_in: boolean; email: boolean }>('/api/auth/config'),
   confirmStatus: () =>
     request<{ fresh: boolean; password: boolean; two_factor: boolean; providers: Provider[] }>('/api/auth/confirm'),
   confirm: (proof: { password?: string; code?: string }) => send('POST', '/api/auth/confirm', proof),
@@ -295,7 +296,14 @@ export const api = {
     send<{ username: string; api_key: string }>('POST', '/api/auth/register', body),
   logout: () => send('POST', '/api/auth/logout'),
   // account
-  account: () => request<{ username: string; has_password: boolean }>('/api/account'),
+  account: () => request<{ username: string; has_password: boolean; email: AccountEmail; can_email: boolean }>('/api/account'),
+  setEmail: (email: string) => send<AccountEmail>('PUT', '/api/account/email', { email }),
+  resendEmail: () => send<AccountEmail>('POST', '/api/account/email/resend'),
+  deleteEmail: () => send('DELETE', '/api/account/email'),
+  verifyEmail: (token: string) => send<{ email: string }>('POST', '/api/auth/verify', { token }),
+  forgotPassword: (login: string) => send('POST', '/api/auth/forgot', { login }),
+  peekReset: (token: string) => send<{ username: string }>('POST', '/api/auth/reset/peek', { token }),
+  resetPassword: (token: string, password: string) => send('POST', '/api/auth/reset', { token, password }),
   rotateKey: (password: string) => send<{ api_key: string }>('POST', '/api/account/key', { password }),
   changePassword: (current: string, next: string) => send('PUT', '/api/account/password', { current, new: next }),
   revokeSessions: () => send('POST', '/api/account/sessions/revoke'),
@@ -366,8 +374,8 @@ export const api = {
 
   // invites and membership
   invites: (slug: string) => request<{ data: Invite[] }>(`${org(slug)}/invites`).then((r) => r.data),
-  createInvite: (slug: string, body: { role: Role; days: number; max_uses: number }) =>
-    send<{ invite: Invite; token: string }>('POST', `${org(slug)}/invites`, body),
+  createInvite: (slug: string, body: { role: Role; days: number; max_uses: number; email?: string }) =>
+    send<{ invite: Invite; token: string; emailed: boolean }>('POST', `${org(slug)}/invites`, body),
   deleteInvite: (slug: string, id: number) => send('DELETE', `${org(slug)}/invites/${id}`),
   peekInvite: (token: string) =>
     request<{ org?: { name: string; slug: string }; role: Role; usable: boolean; reason?: string; invited_by: string; expires_at: number }>(

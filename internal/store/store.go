@@ -118,6 +118,21 @@ type Store interface {
 	UseTwoFactorStep(ctx context.Context, userID, step int64) (bool, error)
 	UseRecoveryCode(ctx context.Context, userID int64, code string) (bool, error)
 	DeleteTwoFactor(ctx context.Context, userID int64) error
+
+	// Email addresses, one-use email links, and the outbox.
+	UserEmail(ctx context.Context, userID int64) (Email, error)
+	SetPendingEmail(ctx context.Context, userID int64, addr string, at time.Time) error
+	ConfirmEmail(ctx context.Context, userID int64, addr string, at time.Time) error
+	DeleteEmail(ctx context.Context, userID int64) error
+	UserByEmail(ctx context.Context, addr string) (User, error)
+	CreateEmailToken(ctx context.Context, userID int64, purpose, addr string, ttl time.Duration) (string, error)
+	UseEmailToken(ctx context.Context, tok, purpose string) (int64, string, error)
+	EmailTokenUser(ctx context.Context, tok, purpose string) (User, error)
+	QueueMail(ctx context.Context, to, subject, body string) error
+	DueMail(ctx context.Context, now time.Time, limit int) ([]Mail, error)
+	MailSent(ctx context.Context, id int64, at time.Time) error
+	MailFailed(ctx context.Context, id int64, next time.Time, errMsg string) error
+	PruneMail(ctx context.Context, before time.Time) error
 	CreateLoginChallenge(ctx context.Context, userID int64, ttl time.Duration) (string, error)
 	LoginChallenge(ctx context.Context, token string, maxAttempts int) (int64, error)
 	DeleteLoginChallenge(ctx context.Context, token string) error
