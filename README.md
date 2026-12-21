@@ -267,6 +267,11 @@ Links carry their code after `#`, so it never reaches a server log.
 - Passwords are checked a few at a time, so a flood of sign-in attempts waits
   its turn and heartbeats keep flowing.
 
+## Reporting security problems
+
+Please report them privately, not in an issue. [SECURITY.md](SECURITY.md) says
+how, and what happens next.
+
 ## Development
 
 ```bash
@@ -283,3 +288,12 @@ pnpm test        # unit tests
 pnpm package     # builds timecodin-<version>.vsix
 code --install-extension timecodin-0.1.0.vsix
 ```
+
+## License
+
+Copyright (C) 2026 David Amunga.
+
+TimeCodin is free software under the [GNU Affero General Public License,
+version 3](LICENSE). You may use, change and share it. If you run a changed
+copy as a service that others use over a network, you must offer them its
+source under the same license. The license comes with no warranty.

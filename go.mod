@@ -2,6 +2,8 @@ module github.com/davidamunga/timecodin
 
 go 1.26.0
 
+toolchain go1.26.12
+
 require (
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/jackc/pgx/v5 v5.13.0

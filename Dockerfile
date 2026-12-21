@@ -11,7 +11,7 @@ RUN --mount=type=secret,id=npmrc,target=/root/.npmrc pnpm install --frozen-lockf
 COPY web/ ./
 RUN pnpm build
 
-FROM golang:1.26-alpine AS server
+FROM golang:1.26.12-alpine AS server
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
