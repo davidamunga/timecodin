@@ -26,7 +26,7 @@ func TestReadOnlyTokens(t *testing.T) {
 		}
 	}
 	json.Unmarshal([]byte(a.must(201, "POST", "/api/account/tokens", `{"name":"Grafana"}`)), &made)
-	if !strings.HasPrefix(made.Token, "dlr_") || !strings.HasSuffix(made.Token, made.Data.Hint) {
+	if !strings.HasPrefix(made.Token, "tcr_") || !strings.HasSuffix(made.Token, made.Data.Hint) {
 		t.Fatalf("token: %+v", made)
 	}
 	list := a.must(200, "GET", "/api/account/tokens", "")

@@ -9,7 +9,7 @@ import (
 
 // TokenPrefix marks read-only tokens, so they are never mistaken for the
 // account's API key.
-const TokenPrefix = "dlr_"
+const TokenPrefix = "tcr_"
 
 // Token is a named, read-only API token for scripts and dashboards. Only a
 // hash is stored; the token itself is shown once.

@@ -299,7 +299,7 @@ export function ReadOnlyTokens() {
         <h3>Read-only tokens</h3>
         <p>
           For dashboards and scripts. A token can read your stats and export your data, but can’t send time, change settings or sign in. Use it like the API key:{' '}
-          <code>Authorization: Bearer dlr_…</code>
+          <code>Authorization: Bearer tcr_…</code>
         </p>
       </div>
       <div className="setting-control">
