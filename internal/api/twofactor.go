@@ -66,7 +66,7 @@ func (s *Server) completeTwoFactor(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	ip := clientIP(r)
+	ip := s.clientIP(r)
 	if s.limiter.blocked(ip) {
 		writeErr(w, http.StatusTooManyRequests, "Too many attempts. Try again later.")
 		return
@@ -217,7 +217,7 @@ func (s *Server) requireCode(w http.ResponseWriter, r *http.Request, u store.Use
 		writeErr(w, http.StatusConflict, "Two-factor sign-in is off")
 		return false
 	}
-	ip := clientIP(r)
+	ip := s.clientIP(r)
 	if s.limiter.blocked(ip) {
 		writeErr(w, http.StatusTooManyRequests, "Too many attempts. Try again later.")
 		return false

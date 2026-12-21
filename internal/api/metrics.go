@@ -20,6 +20,7 @@ import (
 type metrics struct {
 	start      time.Time
 	heartbeats atomic.Int64
+	busy       atomic.Int64 // requests turned away with 503
 	mu         sync.Mutex
 	requests   map[[3]string]int64 // method, route, status class
 	latency    map[string]*histogram
@@ -88,6 +89,7 @@ func (s *Server) serveMetrics(w http.ResponseWriter, r *http.Request) {
 		gauge("timecodin_database_bytes", "Size of the database.", float64(n))
 	}
 	fmt.Fprintf(w, "# HELP timecodin_heartbeats_received_total Heartbeats stored since the server started.\n# TYPE timecodin_heartbeats_received_total counter\ntimecodin_heartbeats_received_total %d\n", m.heartbeats.Load())
+	fmt.Fprintf(w, "# HELP timecodin_requests_refused_busy_total Requests turned away because the server was at its limit.\n# TYPE timecodin_requests_refused_busy_total counter\ntimecodin_requests_refused_busy_total %d\n", m.busy.Load())
 	var ms runtime.MemStats
 	runtime.ReadMemStats(&ms)
 	gauge("go_goroutines", "Goroutines running.", float64(runtime.NumGoroutine()))

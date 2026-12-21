@@ -5,7 +5,6 @@ import (
 	"net/http"
 
 	"github.com/davidamunga/timecodin/internal/store"
-	"golang.org/x/crypto/bcrypt"
 )
 
 // Account routes act on the signed-in user: their API key, password,
@@ -47,12 +46,17 @@ func (s *Server) confirmPassword(w http.ResponseWriter, r *http.Request, u store
 	if hash == "" {
 		return true
 	}
-	ip := clientIP(r)
+	ip := s.clientIP(r)
 	if s.limiter.blocked(ip) {
 		writeErr(w, http.StatusTooManyRequests, "too many failed attempts, try again later")
 		return false
 	}
-	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
+	ok, err := s.checkPassword(r.Context(), hash, password)
+	if err != nil {
+		writeBusy(w)
+		return false
+	}
+	if !ok {
 		s.limiter.fail(ip)
 		writeErr(w, http.StatusForbidden, "current password is incorrect")
 		return false
@@ -90,12 +94,16 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, u store.
 	if !s.confirmPassword(w, r, u, body.Current) {
 		return
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(body.New), bcrypt.DefaultCost)
+	hash, err := s.hashPassword(r.Context(), body.New)
+	if errors.Is(err, errBusy) {
+		writeBusy(w)
+		return
+	}
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "could not set password")
 		return
 	}
-	if err := s.store.SetPassword(r.Context(), u.ID, string(hash)); err != nil {
+	if err := s.store.SetPassword(r.Context(), u.ID, hash); err != nil {
 		s.fail(w, err, "account")
 		return
 	}

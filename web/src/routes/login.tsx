@@ -41,6 +41,7 @@ const OUTSIDE_ERRORS: Record<string, string> = {
   provider_failed: 'The sign-in provider didn’t answer as expected. Try again.',
   provider_unavailable: 'The sign-in provider can’t be reached right now.',
   signup_failed: 'Couldn’t create your account. Try again.',
+  signup_limited: 'Too many new accounts from your network. Try again in an hour.',
 }
 const USERNAME = /^[a-z0-9][a-z0-9-]{1,37}[a-z0-9]$/
 const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

@@ -74,9 +74,26 @@ Every flag has an environment variable. The flag wins when you give both.
 | `-db` | `TIMECODIN_DB` | `~/.timecodin/timecodin.db` | A SQLite file path, or a `postgres://` URL. |
 | `-signup` | `TIMECODIN_SIGNUP=true` | off | Lets anyone create an account. Use this for a public instance. |
 | `-demo` | `TIMECODIN_DEMO=true` | off | Adds the read-only demo account and offers it on the login page. |
+| `-proxy-header` | `TIMECODIN_PROXY_HEADER` | none | Behind a proxy or tunnel, where to find the visitor's address: `cloudflare`, `x-forwarded-for` or `x-real-ip`. |
+| `-max-requests` | `TIMECODIN_MAX_REQUESTS` | `512` | Requests handled at once. Past this, TimeCodin answers 503 at once. `0` turns the limit off. |
 
 TimeCodin has no TLS. On a server, put it behind a reverse proxy (Caddy, nginx,
 Traefik) that serves HTTPS.
+
+### On the internet
+
+Behind a proxy or tunnel, every request reaches TimeCodin from the proxy's
+address. Set `-proxy-header` so TimeCodin limits each visitor by their own
+address. Without it, one person guessing passwords locks everyone out.
+
+| In front of TimeCodin | Use |
+| --- | --- |
+| Cloudflare, or Cloudflare Tunnel | `-proxy-header cloudflare` |
+| Caddy, nginx or Traefik on the same machine | `-proxy-header x-forwarded-for` |
+
+TimeCodin believes the header only from this machine or a private network,
+where a proxy would be. Keep its port closed to the internet, so the proxy is
+the only way in.
 
 ## Docker
 
@@ -155,6 +172,11 @@ reach machines behind it.
   The editor extensions keep heartbeats they cannot send and try again later, so
   nothing is lost.
 - After 10 failed sign-ins from one address, TimeCodin refuses more for 15 minutes.
+- One address can create 5 accounts an hour.
+- A request has a minute to arrive and a minute to be answered. Imports and
+  exports have 30 minutes.
+- Passwords are checked a few at a time, so a flood of sign-in attempts waits
+  its turn and heartbeats keep flowing.
 
 ## Development
 

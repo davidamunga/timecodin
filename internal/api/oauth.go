@@ -224,6 +224,10 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 	u, err := s.store.UserByIdentity(r.Context(), p.ID, who.Subject)
 	switch {
 	case errors.Is(err, store.ErrNotFound) && s.signupOpen(r.Context()):
+		if !s.signupAllowed(r) {
+			loginError(w, r, "signup_limited")
+			return
+		}
 		u, err = s.createFromIdentity(r.Context(), who)
 		if err == nil {
 			err = s.store.LinkIdentity(r.Context(), u.ID, id)

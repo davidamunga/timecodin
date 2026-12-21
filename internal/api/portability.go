@@ -17,7 +17,8 @@ import (
 // from a WakaTime data export (or from a TimeCodin export).
 
 const (
-	maxImportBytes = 1 << 30 // a WakaTime export of several years can run to hundreds of MB
+	longTransfer   = 30 * time.Minute // for imports and exports, past the server's usual timeouts
+	maxImportBytes = 1 << 30          // a WakaTime export of several years can run to hundreds of MB
 	importBatch    = 1000
 	exportWindow   = 30 * 24 * 3600.0
 )
@@ -40,6 +41,8 @@ func (s *Server) dataStats(w http.ResponseWriter, r *http.Request, u store.User)
 // exportData streams every heartbeat as one JSON document, a month at a time,
 // so a large history never sits in memory.
 func (s *Server) exportData(w http.ResponseWriter, r *http.Request, u store.User) {
+	// Years of data can take longer to send than the server's usual limit.
+	http.NewResponseController(w).SetWriteDeadline(time.Now().Add(longTransfer))
 	first, last, _, err := s.store.HeartbeatStats(r.Context(), u.ID)
 	if err != nil {
 		s.fail(w, err, "data")
@@ -139,6 +142,10 @@ type exportedEntry struct {
 // a TimeCodin export ({"heartbeats":[...]}), or a bare array of heartbeats. The
 // file is read as a stream, so its size is not limited by memory.
 func (s *Server) importData(w http.ResponseWriter, r *http.Request, u store.User) {
+	// An export of several years can take a while to upload.
+	rc := http.NewResponseController(w)
+	rc.SetReadDeadline(time.Now().Add(longTransfer))
+	rc.SetWriteDeadline(time.Now().Add(longTransfer))
 	if ct := r.Header.Get("Content-Type"); len(ct) < 16 || ct[:16] != "application/json" {
 		writeErr(w, http.StatusUnsupportedMediaType, "content-type must be application/json")
 		return

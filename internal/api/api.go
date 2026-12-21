@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"runtime"
 	"strconv"
 	"time"
 
@@ -46,6 +47,13 @@ type Config struct {
 	// PublicURL is the address people reach the server at, such as
 	// https://timecodin.example.com, used for sign-in callbacks.
 	PublicURL string
+	// ProxyHeader is the header a reverse proxy or tunnel in front of the
+	// server puts the visitor's address in, such as CF-Connecting-IP.
+	// Empty means requests come straight from visitors.
+	ProxyHeader string
+	// MaxInFlight is how many requests may be handled at once; more get a
+	// quick 503. Zero means no limit.
+	MaxInFlight int
 }
 
 type Server struct {
@@ -54,7 +62,10 @@ type Server struct {
 	cfg     Config
 	timeout float64
 	limiter *failureLimiter
+	signups *failureLimiter
 	ingest  *ingestLimiter
+	// hashSlots limits how many password hashes run at once.
+	hashSlots chan struct{}
 
 	insightCache insightsCache
 
@@ -64,7 +75,7 @@ type Server struct {
 }
 
 func New(s store.Store, log *slog.Logger, cfg Config) *Server {
-	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), metrics: newMetrics()}
+	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), signups: newWindowLimiter(signupMax, signupWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), metrics: newMetrics()}
 }
 
 type ctxKey struct{}
@@ -109,7 +120,7 @@ func (s *Server) Handler() http.Handler {
 	if s.cfg.UI != nil {
 		mux.Handle("/", s.spa())
 	}
-	return s.logging(mux)
+	return s.logging(s.limitInFlight(mux))
 }
 
 // auth authenticates via an API key ("Authorization: Basic base64(key)", a

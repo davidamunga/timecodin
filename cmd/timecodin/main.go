@@ -16,13 +16,14 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/davidamunga/timecodin/internal/api"
-	"github.com/davidamunga/timecodin/internal/demo"
 	"github.com/davidamunga/timecodin/internal/client"
+	"github.com/davidamunga/timecodin/internal/demo"
 	"github.com/davidamunga/timecodin/internal/store"
 	"github.com/davidamunga/timecodin/web"
 )
@@ -44,7 +45,6 @@ func main() {
 		err = hook(os.Args[2:])
 	case "agent":
 		err = agentCmd(os.Args[2:])
-	default:
 	case "login":
 		err = login(os.Args[2:])
 	case "heartbeat":
@@ -53,6 +53,7 @@ func main() {
 		err = today(os.Args[2:])
 	case "version", "-version", "--version":
 		fmt.Println("timecodin", version)
+	default:
 		usage()
 		os.Exit(2)
 	}
@@ -67,10 +68,10 @@ func usage() {
   timecodin serve [-addr :8080] [-db path|postgres://...] [-signup] [-demo]
   timecodin user create <username> [-db path]
   timecodin backup [-db path] <file>
-  timecodin agent install|uninstall|status   track Claude Code sessions
   timecodin login [-server url] [-key key]   connect this computer to a server
   timecodin heartbeat -entity <file> [-write] called by editor plugins
   timecodin today [-json]                    today's coding time
+  timecodin agent install|uninstall|status   track Claude Code sessions
   timecodin hook <agent>                     called by an agent's hooks (JSON on stdin)`)
 }
 
@@ -90,6 +91,8 @@ func serve(args []string) error {
 	admins := fs.String("admin", os.Getenv("TIMECODIN_ADMINS"), "comma-separated usernames that may open the server admin page (default: the first account)")
 	signup := fs.Bool("signup", os.Getenv("TIMECODIN_SIGNUP") == "true", "allow anyone to create an account (for a public instance)")
 	demoMode := fs.Bool("demo", os.Getenv("TIMECODIN_DEMO") == "true", "seed a read-only demo account with sample data and offer it on the login page")
+	proxyHeader := fs.String("proxy-header", os.Getenv("TIMECODIN_PROXY_HEADER"), `behind a proxy or tunnel, the header with the visitor's address: "cloudflare", "x-forwarded-for" or "x-real-ip"`)
+	maxRequests := fs.Int("max-requests", envInt("TIMECODIN_MAX_REQUESTS", 512), "requests handled at once before answering 503 busy (0: no limit)")
 	publicURL := fs.String("public-url", os.Getenv("TIMECODIN_PUBLIC_URL"), "address people reach this server at, e.g. https://timecodin.example.com (for sign-in callbacks)")
 	ghID := fs.String("github-client-id", os.Getenv("TIMECODIN_GITHUB_CLIENT_ID"), "GitHub OAuth app client ID, to offer sign-in with GitHub")
 	ghSecret := fs.String("github-client-secret", os.Getenv("TIMECODIN_GITHUB_CLIENT_SECRET"), "GitHub OAuth app client secret (prefer the env var)")
@@ -128,7 +131,10 @@ func serve(args []string) error {
 			adminList = append(adminList, a)
 		}
 	}
-	cfg := api.Config{Metrics: *metricsOn || *metricsToken != "", MetricsToken: *metricsToken, Admins: adminList, AllowSignup: *signup, UI: web.UI(), ForwardPrivate: !*signup, PublicURL: *publicURL}
+	cfg := api.Config{Metrics: *metricsOn || *metricsToken != "", MetricsToken: *metricsToken, Admins: adminList, AllowSignup: *signup, UI: web.UI(), ForwardPrivate: !*signup, PublicURL: *publicURL, MaxInFlight: *maxRequests}
+	if cfg.ProxyHeader, err = api.ProxyHeader(*proxyHeader); err != nil {
+		return err
+	}
 	if *ghID != "" && *ghSecret != "" {
 		cfg.OAuth = append(cfg.OAuth, api.GitHubProvider(*ghID, *ghSecret))
 	}
@@ -152,6 +158,13 @@ func serve(args []string) error {
 		Addr:              *addr,
 		Handler:           app.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
+		// A request has a minute to arrive and its answer a minute to go
+		// out, so slow connections cannot tie the server up. Imports and
+		// exports allow themselves longer.
+		ReadTimeout:    time.Minute,
+		WriteTimeout:   time.Minute,
+		IdleTimeout:    2 * time.Minute,
+		MaxHeaderBytes: 64 << 10,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -246,4 +259,12 @@ func defaultUsername() string {
 		return name
 	}
 	return "timecodin-user"
+}
+
+// envInt reads a whole number from the environment, or def when unset or not a number.
+func envInt(k string, def int) int {
+	if n, err := strconv.Atoi(os.Getenv(k)); err == nil {
+		return n
+	}
+	return def
 }

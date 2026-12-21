@@ -4,7 +4,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -148,7 +147,15 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "password must be 8-72 characters")
 		return
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(c.Password), bcrypt.DefaultCost)
+	if !s.signupAllowed(r) {
+		writeErr(w, http.StatusTooManyRequests, "too many new accounts from this address, try again later")
+		return
+	}
+	hash, err := s.hashPassword(r.Context(), c.Password)
+	if errors.Is(err, errBusy) {
+		writeBusy(w)
+		return
+	}
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "could not create account")
 		return
@@ -181,7 +188,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ip := clientIP(r)
+	ip := s.clientIP(r)
 	if s.limiter.blocked(ip) {
 		writeErr(w, http.StatusTooManyRequests, "too many failed attempts, try again later")
 		return
@@ -197,14 +204,22 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	case c.Username != "":
 		user, hash, err := s.store.UserForLogin(r.Context(), c.Username)
 		switch {
-		case errors.Is(err, store.ErrNotFound) || hash == "":
-			_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(c.Password))
-		case err != nil:
+		case err != nil && !errors.Is(err, store.ErrNotFound):
 			writeErr(w, http.StatusInternalServerError, "login failed")
 			return
+		case errors.Is(err, store.ErrNotFound) || hash == "":
+			// Check against a dummy so a missing user takes as long as a wrong password.
+			if _, herr := s.checkPassword(r.Context(), string(dummyHash), c.Password); herr != nil {
+				writeBusy(w)
+				return
+			}
 		default:
-			authed = bcrypt.CompareHashAndPassword([]byte(hash), []byte(c.Password)) == nil
-			u = user
+			ok, herr := s.checkPassword(r.Context(), hash, c.Password)
+			if herr != nil {
+				writeBusy(w)
+				return
+			}
+			authed, u = ok, user
 		}
 	}
 	if !authed {
@@ -241,26 +256,25 @@ func isSecure(r *http.Request) bool {
 	return r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
 }
 
-func clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
-}
-
 // failureLimiter blocks an IP after too many failed logins in a window. It is
 // in-memory, so it resets on restart and is per-instance; adequate for brute
 // force protection on a single node.
 type failureLimiter struct {
-	mu   sync.Mutex
-	hits map[string][]time.Time
+	mu     sync.Mutex
+	hits   map[string][]time.Time
+	max    int
+	window time.Duration
 }
 
-func newLimiter() *failureLimiter { return &failureLimiter{hits: map[string][]time.Time{}} }
+func newLimiter() *failureLimiter { return newWindowLimiter(maxFailures, failureWindow) }
+
+// newWindowLimiter allows max hits per key in a sliding window.
+func newWindowLimiter(max int, window time.Duration) *failureLimiter {
+	return &failureLimiter{hits: map[string][]time.Time{}, max: max, window: window}
+}
 
 func (l *failureLimiter) recent(ip string) []time.Time {
-	cutoff := time.Now().Add(-failureWindow)
+	cutoff := time.Now().Add(-l.window)
 	kept := l.hits[ip][:0]
 	for _, t := range l.hits[ip] {
 		if t.After(cutoff) {
@@ -278,7 +292,7 @@ func (l *failureLimiter) recent(ip string) []time.Time {
 func (l *failureLimiter) blocked(ip string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return len(l.recent(ip)) >= maxFailures
+	return len(l.recent(ip)) >= l.max
 }
 
 func (l *failureLimiter) fail(ip string) {
