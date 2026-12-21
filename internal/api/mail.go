@@ -14,15 +14,32 @@ import (
 	"net"
 	"net/mail"
 	"net/smtp"
+	"net/textproto"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/davidamunga/timecodin/internal/store"
 )
 
-// Mailer delivers one plain-text email.
-type Mailer interface {
-	Send(ctx context.Context, to, subject, body string) error
+// Message is one email. Text is always sent; HTML, when set, goes with it
+// as the version mail apps show. Unsubscribe, set on reports, is the address
+// a mail app posts to when someone presses its Unsubscribe button.
+type Message struct {
+	To, Subject, Text, HTML string
+	Unsubscribe             string
 }
+
+// Mailer delivers one email.
+type Mailer interface {
+	Send(ctx context.Context, m Message) error
+}
+
+// BounceError is a mail server refusing an address for good, such as "550
+// no such user". Nothing more is sent to the address until its owner asks.
+type BounceError struct{ Reason string }
+
+func (e *BounceError) Error() string { return "refused: " + e.Reason }
 
 // NewMailer reads the -smtp setting: "smtp://user:pass@host:587" (STARTTLS),
 // "smtps://user:pass@host:465" (TLS from the start), or "log", which writes
@@ -55,8 +72,8 @@ func NewMailer(raw, from string, log *slog.Logger) (Mailer, error) {
 
 type logMailer struct{ log *slog.Logger }
 
-func (l logMailer) Send(_ context.Context, to, subject, body string) error {
-	l.log.Info("email (not sent: -smtp log)", "to", to, "subject", subject, "body", body)
+func (l logMailer) Send(_ context.Context, m Message) error {
+	l.log.Info("email (not sent: -smtp log)", "to", m.To, "subject", m.Subject, "body", m.Text, "unsubscribe", m.Unsubscribe)
 	return nil
 }
 
@@ -67,11 +84,12 @@ type smtpMailer struct {
 	auth       smtp.Auth
 }
 
-func (m *smtpMailer) Send(ctx context.Context, to, subject, body string) error {
-	if strings.ContainsAny(to+subject, "\r\n") {
+func (m *smtpMailer) Send(ctx context.Context, e Message) error {
+	if strings.ContainsAny(e.To+e.Subject+e.Unsubscribe, "\r\n") {
 		return errors.New("line break in a header")
 	}
-	msg, err := m.message(to, subject, body)
+	to := e.To
+	msg, err := m.message(e)
 	if err != nil {
 		return err
 	}
@@ -113,6 +131,12 @@ func (m *smtpMailer) Send(ctx context.Context, to, subject, body string) error {
 		return err
 	}
 	if err := c.Rcpt(to); err != nil {
+		// A 5xx answer to the address is final: the mailbox doesn't exist
+		// or won't take mail. Trying again only hurts the sender's name.
+		var te *textproto.Error
+		if errors.As(err, &te) && te.Code >= 500 {
+			return &BounceError{Reason: fmt.Sprintf("%d %s", te.Code, te.Msg)}
+		}
 		return err
 	}
 	w, err := c.Data()
@@ -128,7 +152,7 @@ func (m *smtpMailer) Send(ctx context.Context, to, subject, body string) error {
 	return c.Quit()
 }
 
-func (m *smtpMailer) message(to, subject, body string) ([]byte, error) {
+func (m *smtpMailer) message(e Message) ([]byte, error) {
 	var id [12]byte
 	if _, err := rand.Read(id[:]); err != nil {
 		return nil, err
@@ -136,15 +160,36 @@ func (m *smtpMailer) message(to, subject, body string) ([]byte, error) {
 	domain := m.from.Address[strings.LastIndexByte(m.from.Address, '@')+1:]
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "From: %s\r\n", m.from.String())
-	fmt.Fprintf(&b, "To: %s\r\n", to)
-	fmt.Fprintf(&b, "Subject: %s\r\n", mime.QEncoding.Encode("utf-8", subject))
+	fmt.Fprintf(&b, "To: %s\r\n", e.To)
+	fmt.Fprintf(&b, "Subject: %s\r\n", mime.QEncoding.Encode("utf-8", e.Subject))
 	fmt.Fprintf(&b, "Date: %s\r\n", time.Now().Format(time.RFC1123Z))
 	fmt.Fprintf(&b, "Message-ID: <%s@%s>\r\n", hex.EncodeToString(id[:]), domain)
-	b.WriteString("MIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\nAuto-Submitted: auto-generated\r\n\r\n")
-	qp := quotedprintable.NewWriter(&b)
-	qp.Write([]byte(strings.ReplaceAll(body, "\n", "\r\n")))
-	qp.Close()
+	b.WriteString("MIME-Version: 1.0\r\nAuto-Submitted: auto-generated\r\n")
+	if e.Unsubscribe != "" {
+		// RFC 8058 one-click unsubscribe, which Gmail and Yahoo ask of
+		// anyone sending regular mail.
+		fmt.Fprintf(&b, "List-Unsubscribe: <%s>\r\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n", e.Unsubscribe)
+	}
+	if e.HTML == "" {
+		b.WriteString("Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n")
+		writeQP(&b, e.Text)
+		return b.Bytes(), nil
+	}
+	boundary := "tc-" + hex.EncodeToString(id[:])
+	fmt.Fprintf(&b, "Content-Type: multipart/alternative; boundary=%q\r\n\r\n", boundary)
+	for _, part := range []struct{ typ, body string }{{"text/plain", e.Text}, {"text/html", e.HTML}} {
+		fmt.Fprintf(&b, "--%s\r\nContent-Type: %s; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n", boundary, part.typ)
+		writeQP(&b, part.body)
+		b.WriteString("\r\n")
+	}
+	fmt.Fprintf(&b, "--%s--\r\n", boundary)
 	return b.Bytes(), nil
+}
+
+func writeQP(b *bytes.Buffer, text string) {
+	qp := quotedprintable.NewWriter(b)
+	qp.Write([]byte(strings.ReplaceAll(text, "\n", "\r\n")))
+	qp.Close()
 }
 
 func isLocalHost(host string) bool {
@@ -160,6 +205,9 @@ const (
 	mailInterval = 15 * time.Second
 	mailAttempts = 8 // over about 18 hours
 	mailKeep     = 7 * 24 * time.Hour
+	// reportKeep is how long a report may wait for room under the daily
+	// limit before it is dropped: an old week's report isn't worth sending.
+	reportKeep = 3 * 24 * time.Hour
 )
 
 // mailBackoff is the wait after a failed try: 1, 4, 16 and 64 minutes, and
@@ -193,17 +241,69 @@ func (s *Server) StartMailer(ctx context.Context) {
 	}()
 }
 
-// MailOnce sends every message that is due at now.
+// mailerFor is the service a kind of mail goes through: reports may have
+// their own, so complaints about them can't hurt password resets.
+func (s *Server) mailerFor(kind string) Mailer {
+	if kind == store.MailReport && s.cfg.ReportMail != nil {
+		return s.cfg.ReportMail
+	}
+	return s.cfg.Mail
+}
+
+// room is how many more messages of a kind may go out now under
+// -mail-daily-limit, counted over the last 24 hours. Reports leave a tenth
+// of the limit for account mail, which never waits for them.
+func (s *Server) room(ctx context.Context, now time.Time) (account, reports int, err error) {
+	limit := s.cfg.MailDailyLimit
+	if limit <= 0 {
+		return 1 << 30, 1 << 30, nil
+	}
+	sent, err := s.store.SentSince(ctx, now.Add(-24*time.Hour))
+	if err != nil {
+		return 0, 0, err
+	}
+	account = max(limit-sent, 0)
+	reports = max(limit-max(limit/10, 1)-sent, 0)
+	return account, reports, nil
+}
+
+// MailOnce sends every message that is due at now, as far as the daily
+// limit allows.
 func (s *Server) MailOnce(ctx context.Context, now time.Time) {
 	due, err := s.store.DueMail(ctx, now, 50)
 	if err != nil {
 		s.log.Error("mail: list", "err", err)
 		return
 	}
+	account, reports, err := s.room(ctx, now)
+	if err != nil {
+		s.log.Error("mail: count", "err", err)
+		return
+	}
+	held := 0
 	for _, m := range due {
-		if err := s.cfg.Mail.Send(ctx, m.To, m.Subject, m.Body); err != nil {
+		report := m.Kind == store.MailReport
+		if report && now.Sub(time.Unix(m.Created, 0)) > reportKeep {
+			s.store.MailFailed(ctx, m.ID, time.Time{}, "waited too long under the daily limit")
+			continue
+		}
+		if (report && reports <= 0) || (!report && account <= 0) {
+			held++
+			continue // stays queued until the limit has room
+		}
+		if r, _, err := s.store.Bounce(ctx, m.To); err == nil && r != "" {
+			s.store.MailFailed(ctx, m.ID, time.Time{}, "the address bounced before: "+r)
+			continue
+		}
+		err := s.mailerFor(m.Kind).Send(ctx, Message{To: m.To, Subject: m.Subject, Text: m.Body, HTML: m.HTML, Unsubscribe: m.Unsub})
+		if err != nil {
+			var bounce *BounceError
 			var next time.Time
-			if m.Attempts+1 < mailAttempts {
+			if errors.As(err, &bounce) {
+				if err := s.store.MarkBounced(ctx, m.To, bounce.Reason, now); err != nil {
+					s.log.Error("mail: record bounce", "err", err)
+				}
+			} else if m.Attempts+1 < mailAttempts {
 				next = now.Add(mailBackoff(m.Attempts + 1))
 			}
 			s.log.Warn("mail: send", "id", m.ID, "attempt", m.Attempts+1, "giving_up", next.IsZero(), "err", err)
@@ -212,9 +312,15 @@ func (s *Server) MailOnce(ctx context.Context, now time.Time) {
 			}
 			continue
 		}
+		account--
+		reports--
 		if err := s.store.MailSent(ctx, m.ID, now); err != nil {
 			s.log.Error("mail: record sent", "err", err)
 		}
+	}
+	if held > 0 && now.Sub(s.mailHeldLog) > time.Hour {
+		s.mailHeldLog = now
+		s.log.Warn("mail: daily limit reached; messages wait for room", "waiting", held, "limit", s.cfg.MailDailyLimit)
 	}
 	if now.Sub(s.mailPruned) > time.Hour {
 		s.mailPruned = now
@@ -224,9 +330,13 @@ func (s *Server) MailOnce(ctx context.Context, now time.Time) {
 	}
 }
 
-// sendMail puts a message in the outbox and wakes the sender.
+// sendMail puts an account message in the outbox and wakes the sender.
 func (s *Server) sendMail(ctx context.Context, to, subject, body string) error {
-	if err := s.store.QueueMail(ctx, to, subject, body); err != nil {
+	return s.queue(ctx, store.Mail{Kind: store.MailAccount, To: to, Subject: subject, Body: body})
+}
+
+func (s *Server) queue(ctx context.Context, m store.Mail) error {
+	if err := s.store.QueueMail(ctx, m); err != nil {
 		return err
 	}
 	select {

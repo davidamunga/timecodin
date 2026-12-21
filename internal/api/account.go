@@ -38,7 +38,20 @@ func (s *Server) getAccount(w http.ResponseWriter, r *http.Request, u store.User
 		s.fail(w, err, "account")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"username": u.Username, "has_password": hash != "", "email": email, "can_email": s.cfg.Mail != nil})
+	mp, err := s.store.MailPrefs(r.Context(), u.ID)
+	if err != nil {
+		s.fail(w, err, "account")
+		return
+	}
+	var bounced string
+	if email.Email != "" {
+		if bounced, _, err = s.store.Bounce(r.Context(), email.Email); err != nil {
+			s.fail(w, err, "account")
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"username": u.Username, "has_password": hash != "", "email": email, "can_email": s.cfg.Mail != nil,
+		"weekly_report": mp.Weekly, "bounced": bounced})
 }
 
 func (s *Server) rotateKey(w http.ResponseWriter, r *http.Request, u store.User) {

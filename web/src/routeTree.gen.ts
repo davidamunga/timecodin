@@ -15,6 +15,7 @@ import { Route as ForgotRouteImport } from './routes/forgot'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NewRouteImport } from './routes/new'
 import { Route as ResetRouteImport } from './routes/reset'
+import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as OOrgRouteImport } from './routes/o.$org'
@@ -58,6 +59,11 @@ const NewRoute = NewRouteImport.update({
 const ResetRoute = ResetRouteImport.update({
   id: '/reset',
   path: '/reset',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UnsubscribeRoute = UnsubscribeRouteImport.update({
+  id: '/unsubscribe',
+  path: '/unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VerifyRoute = VerifyRouteImport.update({
@@ -138,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
   '/reset': typeof ResetRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/verify': typeof VerifyRoute
   '/join/$token': typeof JoinTokenRoute
   '/o/$org': typeof OOrgRouteWithChildren
@@ -160,6 +167,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
   '/reset': typeof ResetRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/verify': typeof VerifyRoute
   '/join/$token': typeof JoinTokenRoute
   '/u/$username': typeof UUsernameRoute
@@ -182,6 +190,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
   '/reset': typeof ResetRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/verify': typeof VerifyRoute
   '/join/$token': typeof JoinTokenRoute
   '/o/$org': typeof OOrgRouteWithChildren
@@ -206,6 +215,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/new'
     | '/reset'
+    | '/unsubscribe'
     | '/verify'
     | '/join/$token'
     | '/o/$org'
@@ -228,6 +238,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/new'
     | '/reset'
+    | '/unsubscribe'
     | '/verify'
     | '/join/$token'
     | '/u/$username'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/new'
     | '/reset'
+    | '/unsubscribe'
     | '/verify'
     | '/join/$token'
     | '/o/$org'
@@ -272,6 +284,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   NewRoute: typeof NewRoute
   ResetRoute: typeof ResetRoute
+  UnsubscribeRoute: typeof UnsubscribeRoute
   VerifyRoute: typeof VerifyRoute
   JoinTokenRoute: typeof JoinTokenRoute
   OOrgRoute: typeof OOrgRouteWithChildren
@@ -320,6 +333,13 @@ declare module '@tanstack/react-router' {
       path: '/reset'
       fullPath: '/reset'
       preLoaderRoute: typeof ResetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/unsubscribe': {
+      id: '/unsubscribe'
+      path: '/unsubscribe'
+      fullPath: '/unsubscribe'
+      preLoaderRoute: typeof UnsubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/verify': {
@@ -458,6 +478,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   NewRoute: NewRoute,
   ResetRoute: ResetRoute,
+  UnsubscribeRoute: UnsubscribeRoute,
   VerifyRoute: VerifyRoute,
   JoinTokenRoute: JoinTokenRoute,
   OOrgRoute: OOrgRouteWithChildren,

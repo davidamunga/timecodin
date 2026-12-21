@@ -52,9 +52,16 @@ type Config struct {
 	// foot of every page. The AGPL asks a changed copy that others use over
 	// a network to offer its own source, so point it at yours.
 	SourceURL string
-	// Mail sends verification, password reset and invite emails. Without it
-	// those features are off.
+	// Mail sends verification, password reset and invite emails and security
+	// notices. Without it those features, and the email reports, are off.
 	Mail Mailer
+	// ReportMail, when set, sends the weekly reports instead of Mail: often
+	// a cheaper service, or another from address on a subdomain.
+	ReportMail Mailer
+	// MailDailyLimit is the most emails sent in any 24 hours, to stay within
+	// a mail service's free plan. Account mail always goes first. Zero means
+	// no limit.
+	MailDailyLimit int
 	// ProxyHeader is the header a reverse proxy or tunnel in front of the
 	// server puts the visitor's address in, such as CF-Connecting-IP.
 	// Empty means requests come straight from visitors.
@@ -86,6 +93,7 @@ type Server struct {
 	forwardKick chan struct{}
 	mailKick    chan struct{}
 	mailPruned  time.Time
+	mailHeldLog time.Time
 	// emailSends limits how many emails one address or account can cause.
 	emailSends *failureLimiter
 	// deviceStarts limits browser sign-ins started from one address.
@@ -136,6 +144,7 @@ func (s *Server) Handler() http.Handler {
 	s.inviteRoutes(mux)
 	s.publicRoutes(mux)
 	s.insightsRoutes(mux)
+	s.mailReportRoutes(mux)
 	s.rulesRoutes(mux)
 	s.oauthRoutes(mux)
 	s.twoFactorRoutes(mux)

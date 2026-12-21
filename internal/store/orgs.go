@@ -316,9 +316,24 @@ CREATE TABLE IF NOT EXISTS outbox (
 	next_try   BIGINT NOT NULL,
 	attempts   INTEGER NOT NULL DEFAULT 0,
 	sent_at    BIGINT NOT NULL DEFAULT 0,
-	last_error TEXT NOT NULL DEFAULT ''
+	last_error TEXT NOT NULL DEFAULT '',
+	kind       TEXT NOT NULL DEFAULT 'account',
+	html       TEXT NOT NULL DEFAULT '',
+	unsub      TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS outbox_due ON outbox(sent_at, next_try);
+CREATE TABLE IF NOT EXISTS mail_bounces (
+	email  TEXT PRIMARY KEY,
+	reason TEXT NOT NULL,
+	at     BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mail_prefs (
+	user_id     BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+	weekly      INTEGER NOT NULL DEFAULT 1,
+	weekly_sent TEXT NOT NULL DEFAULT '',
+	unsub_key   TEXT NOT NULL DEFAULT ''
+);
+CREATE UNIQUE INDEX IF NOT EXISTS mail_prefs_unsub ON mail_prefs(unsub_key) WHERE unsub_key <> '';
 CREATE TABLE IF NOT EXISTS computer_keys (
 	id         {{ID}},
 	user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -427,7 +442,39 @@ func orgDDL(pg bool) string {
 	if pg {
 		id = "BIGSERIAL PRIMARY KEY"
 	}
-	return strings.ReplaceAll(orgSchema, "{{ID}}", id)
+	ddl := strings.ReplaceAll(orgSchema, "{{ID}}", id)
+	if pg {
+		for _, c := range addedColumns {
+			ddl += fmt.Sprintf("ALTER TABLE %s ADD COLUMN IF NOT EXISTS %s %s;\n", c.table, c.column, c.def)
+		}
+	}
+	return ddl
+}
+
+// addedColumns were added to tables after databases already held them.
+// CREATE TABLE IF NOT EXISTS leaves an old table as it is, so they are
+// added on open when missing.
+var addedColumns = []struct{ table, column, def string }{
+	{"outbox", "kind", "TEXT NOT NULL DEFAULT 'account'"},
+	{"outbox", "html", "TEXT NOT NULL DEFAULT ''"},
+	{"outbox", "unsub", "TEXT NOT NULL DEFAULT ''"},
+}
+
+// addSQLiteColumns adds the missing addedColumns. SQLite has no ADD COLUMN
+// IF NOT EXISTS, so it asks the table first. Postgres does it in orgDDL.
+func addSQLiteColumns(ctx context.Context, db *sql.DB) error {
+	for _, c := range addedColumns {
+		var n int
+		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, c.table, c.column).Scan(&n); err != nil {
+			return err
+		}
+		if n == 0 {
+			if _, err := db.ExecContext(ctx, fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", c.table, c.column, c.def)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func scanOrg(row interface{ Scan(...any) error }, extra ...any) (Org, error) {

@@ -90,6 +90,10 @@ func OpenSQLite(path string) (Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
+	if err := addSQLiteColumns(context.Background(), db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
 	st := &sqliteStore{db: db, sqlOrgs: &sqlOrgs{db: db}}
 	if err := st.backfillPersonalOrgs(context.Background()); err != nil {
 		db.Close()

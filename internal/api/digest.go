@@ -76,6 +76,7 @@ func (s *Server) StartDigests(ctx context.Context) {
 		defer t.Stop()
 		for {
 			s.DigestOnce(ctx, time.Now())
+			s.ReportsOnce(ctx, time.Now())
 			select {
 			case <-ctx.Done():
 				return
@@ -235,7 +236,7 @@ func digestText(in heartbeat.Insights, week time.Time) string {
 		b.WriteString("Most time on " + strings.Join(parts, ", ") + "\n")
 	}
 
-	fmt.Fprintf(&b, "%d focus sessions, %d calm days, %d-day streak\n", in.Focus.Week, in.Calm.Week, in.Streak.Current)
+	fmt.Fprintf(&b, "%d focus session%s, %d calm day%s, %d-day streak\n", in.Focus.Week, plural(in.Focus.Week), in.Calm.Week, plural(in.Calm.Week), in.Streak.Current)
 	for _, g := range in.Projects {
 		state := fmt.Sprintf("%.0f%%", min(100, g.Done/g.Target*100))
 		if g.Reached {

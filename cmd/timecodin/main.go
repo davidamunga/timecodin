@@ -95,9 +95,12 @@ func serve(args []string) error {
 	keySignIn := fs.String("key-sign-in", envOr("TIMECODIN_KEY_SIGN_IN", "auto"), `let people sign in to the dashboard with their API key: "on", "off", or "auto" (on only for a private server on this computer)`)
 	maxRequests := fs.Int("max-requests", envInt("TIMECODIN_MAX_REQUESTS", 512), "requests handled at once before answering 503 busy (0: no limit)")
 	publicURL := fs.String("public-url", os.Getenv("TIMECODIN_PUBLIC_URL"), "address people reach this server at, e.g. https://timecodin.example.com (for sign-in callbacks)")
-	smtpURL := fs.String("smtp", os.Getenv("TIMECODIN_SMTP"), `mail server for confirmation, password reset and invite emails: smtp://user:password@host:587, smtps://user:password@host:465, or "log" to print emails to the log instead (prefer the env var)`)
+	smtpURL := fs.String("smtp", os.Getenv("TIMECODIN_SMTP"), `mail server for confirmation, password reset, invite and report emails: smtp://user:password@host:587, smtps://user:password@host:465, or "log" to print emails to the log instead (prefer the env var)`)
 	sourceURL := fs.String("source-url", envOr("TIMECODIN_SOURCE_URL", upstreamSource), "where people get this server's source code; set it to yours if you run a changed copy")
 	mailFrom := fs.String("mail-from", os.Getenv("TIMECODIN_MAIL_FROM"), "address emails come from, e.g. timecodin@example.com")
+	smtpReports := fs.String("smtp-reports", os.Getenv("TIMECODIN_SMTP_REPORTS"), "optional second mail server, like -smtp, for the weekly reports only (default: -smtp)")
+	mailFromReports := fs.String("mail-from-reports", os.Getenv("TIMECODIN_MAIL_FROM_REPORTS"), "address reports come from, e.g. reports@updates.example.com (default: -mail-from)")
+	mailLimit := fs.Int("mail-daily-limit", envInt("TIMECODIN_MAIL_DAILY_LIMIT", 0), "most emails to send in any 24 hours, to stay within a mail service's free plan; account emails go first and reports wait (0: no limit)")
 	ghID := fs.String("github-client-id", os.Getenv("TIMECODIN_GITHUB_CLIENT_ID"), "GitHub OAuth app client ID, to offer sign-in with GitHub")
 	ghSecret := fs.String("github-client-secret", os.Getenv("TIMECODIN_GITHUB_CLIENT_SECRET"), "GitHub OAuth app client secret (prefer the env var)")
 	googleID := fs.String("google-client-id", os.Getenv("TIMECODIN_GOOGLE_CLIENT_ID"), "Google OAuth client ID, to offer sign-in with Google")
@@ -164,6 +167,22 @@ func serve(args []string) error {
 		if cfg.Mail, err = api.NewMailer(*smtpURL, *mailFrom, log); err != nil {
 			return err
 		}
+		if *smtpReports != "" || *mailFromReports != "" {
+			raw, from := *smtpReports, *mailFromReports
+			if raw == "" {
+				raw = *smtpURL
+			}
+			if from == "" {
+				from = *mailFrom
+			}
+			if cfg.ReportMail, err = api.NewMailer(raw, from, log); err != nil {
+				return fmt.Errorf("reports: %w", err)
+			}
+		}
+		if *mailLimit < 0 {
+			return errors.New("-mail-daily-limit can't be below 0")
+		}
+		cfg.MailDailyLimit = *mailLimit
 		if *smtpURL == "log" && !loopbackAddr(*addr) {
 			log.Warn("-smtp log writes password reset links to the log; use a real mail server for a server others reach")
 		}

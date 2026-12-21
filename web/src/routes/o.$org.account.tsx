@@ -86,7 +86,10 @@ function Account() {
       <section className="section">
         <SectionHead title="Security" />
         {account && (account.can_email || account.email.email || account.email.pending) && (
-          <EmailSetting email={account.email} canEmail={account.can_email} />
+          <EmailSetting email={account.email} canEmail={account.can_email} bounced={account.bounced} />
+        )}
+        {account && account.can_email && account.email.email && (
+          <WeeklyReportSetting on={account.weekly_report} />
         )}
         <ChangePassword hasPassword={hasPassword} />
         <TwoFactorSetting hasPassword={hasPassword} />
@@ -567,7 +570,65 @@ function YourData() {
   )
 }
 
-function EmailSetting({ email, canEmail }: { email: AccountEmail; canEmail: boolean }) {
+function WeeklyReportSetting({ on }: { on: boolean }) {
+  const qc = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const run = async (what: () => Promise<unknown>, done: string | null) => {
+    setBusy(true)
+    setError(null)
+    setNote(null)
+    try {
+      await what()
+      setNote(done)
+      await qc.invalidateQueries({ queryKey: ['account'] })
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="setting">
+      <div>
+        <h3>Weekly report</h3>
+        <p>Last week’s coding time, top projects and goals, sent to your email on Monday morning. Skipped after a week with no coding.</p>
+      </div>
+      <div className="setting-control" style={{ display: 'grid', gap: '0.8rem' }}>
+        <label style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+          <Switch checked={on} disabled={busy} onCheckedChange={(v) => run(() => api.setWeeklyReport(v), null)}>
+            <SwitchThumb />
+          </Switch>
+          <span>{on ? 'On' : 'Off'}</span>
+        </label>
+        {on && (
+          <button
+            type="button"
+            className="btn btn-sm btn-quiet"
+            style={{ justifySelf: 'start' }}
+            disabled={busy}
+            onClick={() => run(api.sendTestReport, 'On its way. It can take a minute to arrive.')}
+          >
+            Send last week’s now
+          </button>
+        )}
+        {note && (
+          <span className="muted small" role="status">
+            {note}
+          </span>
+        )}
+        {error && (
+          <p role="alert" className="field-error">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function EmailSetting({ email, canEmail, bounced }: { email: AccountEmail; canEmail: boolean; bounced: string }) {
   const qc = useQueryClient()
   const [addr, setAddr] = useState('')
   const [editing, setEditing] = useState(false)
@@ -596,12 +657,20 @@ function EmailSetting({ email, canEmail }: { email: AccountEmail; canEmail: bool
     <div className="setting">
       <div>
         <h3>Email</h3>
-        <p>Only for password reset links and invites. It isn’t shown to anyone, and nothing else is sent to it.</p>
+        <p>For password reset links, invites, security notices and the reports you choose. It isn’t shown to anyone.</p>
       </div>
       <div className="setting-control" style={{ display: 'grid', gap: '0.8rem' }}>
         {email.email && (
           <p style={{ margin: 0 }}>
             <b>{email.email}</b> <span className="muted small">confirmed</span>
+          </p>
+        )}
+        {email.email && bounced && (
+          <p role="alert" className="field-error" style={{ margin: 0 }}>
+            Email to this address bounced, so TimeCodin stopped sending to it. The mail server said: {bounced}{' '}
+            <button type="button" className="btn btn-sm btn-quiet" disabled={busy} onClick={() => run(api.retryBounced, 'TimeCodin will send to it again.')}>
+              Try again
+            </button>
           </p>
         )}
         {email.pending && (

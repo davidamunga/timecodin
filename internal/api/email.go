@@ -118,6 +118,11 @@ func (s *Server) sendVerify(w http.ResponseWriter, r *http.Request, u store.User
 		return
 	}
 	ctx := r.Context()
+	// Asking for a link is asking to try the address again.
+	if err := s.store.ClearBounce(ctx, addr); err != nil {
+		s.fail(w, err, "email")
+		return
+	}
 	if err := s.store.SetPendingEmail(ctx, u.ID, addr, time.Now()); err != nil {
 		s.fail(w, err, "email")
 		return

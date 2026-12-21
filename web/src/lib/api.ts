@@ -306,7 +306,14 @@ export const api = {
     send<{ username: string; api_key: string }>('POST', '/api/auth/register', body),
   logout: () => send('POST', '/api/auth/logout'),
   // account
-  account: () => request<{ username: string; has_password: boolean; email: AccountEmail; can_email: boolean }>('/api/account'),
+  account: () =>
+    request<{ username: string; has_password: boolean; email: AccountEmail; can_email: boolean; weekly_report: boolean; bounced: string }>(
+      '/api/account',
+    ),
+  setWeeklyReport: (weekly: boolean) => send<{ weekly: boolean }>('PUT', '/api/account/email/reports', { weekly }),
+  sendTestReport: () => send('POST', '/api/account/email/reports/test'),
+  retryBounced: () => send('DELETE', '/api/account/email/bounce'),
+  unsubscribe: (key: string) => send<{ unsubscribed: boolean }>('POST', '/api/mail/unsubscribe', { key }),
   setEmail: (email: string) => send<AccountEmail>('PUT', '/api/account/email', { email }),
   resendEmail: () => send<AccountEmail>('POST', '/api/account/email/resend'),
   deleteEmail: () => send('DELETE', '/api/account/email'),

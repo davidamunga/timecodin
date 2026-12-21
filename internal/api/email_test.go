@@ -18,7 +18,7 @@ import (
 	"github.com/davidamunga/timecodin/internal/store"
 )
 
-type sentMail struct{ to, subject, body string }
+type sentMail struct{ to, subject, body, html, unsub string }
 
 // inbox is a Mailer that keeps what it is given.
 type inbox struct {
@@ -27,13 +27,13 @@ type inbox struct {
 	fail error
 }
 
-func (b *inbox) Send(_ context.Context, to, subject, body string) error {
+func (b *inbox) Send(_ context.Context, m Message) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.fail != nil {
 		return b.fail
 	}
-	b.got = append(b.got, sentMail{to, subject, body})
+	b.got = append(b.got, sentMail{m.To, m.Subject, m.Text, m.HTML, m.Unsubscribe})
 	return nil
 }
 
@@ -272,7 +272,7 @@ func TestMailRetriesThenGivesUp(t *testing.T) {
 	ctx := context.Background()
 	_ = srv
 	box.fail = errors.New("connection refused")
-	if err := st.QueueMail(ctx, "a@example.com", "hi", "body"); err != nil {
+	if err := st.QueueMail(ctx, store.Mail{To: "a@example.com", Subject: "hi", Body: "body"}); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now()
@@ -288,7 +288,7 @@ func TestMailRetriesThenGivesUp(t *testing.T) {
 		t.Fatalf("still trying after %d attempts: %+v", mailAttempts, due)
 	}
 	box.fail = nil
-	st.QueueMail(ctx, "b@example.com", "hi", "body")
+	st.QueueMail(ctx, store.Mail{To: "b@example.com", Subject: "hi", Body: "body"})
 	app.MailOnce(ctx, now)
 	if box.count() != 1 || box.last(t).to != "b@example.com" {
 		t.Fatal("the next message did not go out")
@@ -358,10 +358,10 @@ func TestSMTPMailer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Send(context.Background(), "ada@example.com", "Bcc: x\r\nhi", "body"); err == nil {
+	if err := m.Send(context.Background(), Message{To: "ada@example.com", Subject: "Bcc: x\r\nhi", Text: "body"}); err == nil {
 		t.Fatal("a line break in the subject was sent")
 	}
-	if err := m.Send(context.Background(), "ada@example.com", "Confirm your email — TimeCodin", "Hi ada,\n\nhttps://time.example.com/verify#token=abc\n"); err != nil {
+	if err := m.Send(context.Background(), Message{To: "ada@example.com", Subject: "Confirm your email — TimeCodin", Text: "Hi ada,\n\nhttps://time.example.com/verify#token=abc\n"}); err != nil {
 		t.Fatal(err)
 	}
 	msg := <-got

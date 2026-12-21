@@ -128,11 +128,23 @@ type Store interface {
 	CreateEmailToken(ctx context.Context, userID int64, purpose, addr string, ttl time.Duration) (string, error)
 	UseEmailToken(ctx context.Context, tok, purpose string) (int64, string, error)
 	EmailTokenUser(ctx context.Context, tok, purpose string) (User, error)
-	QueueMail(ctx context.Context, to, subject, body string) error
+	QueueMail(ctx context.Context, m Mail) error
 	DueMail(ctx context.Context, now time.Time, limit int) ([]Mail, error)
 	MailSent(ctx context.Context, id int64, at time.Time) error
 	MailFailed(ctx context.Context, id int64, next time.Time, errMsg string) error
 	PruneMail(ctx context.Context, before time.Time) error
+	SentSince(ctx context.Context, since time.Time) (int, error)
+
+	// Addresses mail servers refused, and the reports people get by email.
+	MarkBounced(ctx context.Context, addr, reason string, at time.Time) error
+	Bounce(ctx context.Context, addr string) (reason string, at int64, err error)
+	ClearBounce(ctx context.Context, addr string) error
+	MailPrefs(ctx context.Context, userID int64) (MailPrefs, error)
+	SetWeeklyReport(ctx context.Context, userID int64, on bool) error
+	MarkWeeklySent(ctx context.Context, userID int64, week string) error
+	UnsubscribeKey(ctx context.Context, userID int64) (string, error)
+	Unsubscribe(ctx context.Context, key string) (bool, error)
+	ReportTargets(ctx context.Context) ([]ReportTarget, error)
 
 	// Computers signed in through the browser, each with its own key.
 	Computers(ctx context.Context, userID int64) ([]Computer, error)

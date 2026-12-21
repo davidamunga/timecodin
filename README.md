@@ -92,8 +92,11 @@ Every flag has an environment variable. The flag wins when you give both.
 | `-max-requests` | `TIMECODIN_MAX_REQUESTS` | `512` | Requests handled at once. Past this, TimeCodin answers 503 at once. `0` turns the limit off. |
 | `-key-sign-in` | `TIMECODIN_KEY_SIGN_IN` | `auto` | Lets people sign in to the dashboard with their API key: `on`, `off`, or `auto`, which is on only for a private server that listens on this computer alone (no `-signup`, no `-proxy-header`). |
 | `-public-url` | `TIMECODIN_PUBLIC_URL` | none | The address people reach this server at, like `https://time.example.com`. Used in sign-in callbacks and email links. |
-| `-smtp` | `TIMECODIN_SMTP` | none | Mail server for confirmation, password reset and invite emails: `smtp://user:password@host:587` (STARTTLS) or `smtps://user:password@host:465`. `log` writes the emails to the log instead, for trying it out. Prefer the variable, so the password stays out of `ps`. |
+| `-smtp` | `TIMECODIN_SMTP` | none | Mail server for every email: `smtp://user:password@host:587` (STARTTLS) or `smtps://user:password@host:465`. `log` writes the emails to the log instead, for trying it out. Prefer the variable, so the password stays out of `ps`. See [Email](#email) for each service's value. |
 | `-mail-from` | `TIMECODIN_MAIL_FROM` | none | The address emails come from, like `timecodin@example.com`. |
+| `-smtp-reports` | `TIMECODIN_SMTP_REPORTS` | `-smtp` | A second mail server, used for the weekly reports only. |
+| `-mail-from-reports` | `TIMECODIN_MAIL_FROM_REPORTS` | `-mail-from` | The address reports come from, like `reports@updates.example.com`. |
+| `-mail-daily-limit` | `TIMECODIN_MAIL_DAILY_LIMIT` | `0` | The most emails sent in any 24 hours, to stay within a free plan. Account emails go first; reports wait. `0` means no limit. |
 | `-source-url` | `TIMECODIN_SOURCE_URL` | this repository | Where the "Source code" link at the foot of each page goes. Set it to your copy's source if you changed TimeCodin. |
 
 TimeCodin has no TLS. On a server, put it behind a reverse proxy (Caddy, nginx,
@@ -223,8 +226,28 @@ it already.
 ## Email
 
 Email is off until you set `-smtp` and `-mail-from`. On a server others reach,
-set `-public-url` too, so the links in emails point to it. Any mail service
-with SMTP works (Postmark, Resend, Amazon SES, Mailgun, your own).
+set `-public-url` too, so the links in emails point to it. TimeCodin sends
+through plain SMTP, so any mail service works, or a mail server of your own:
+
+| Service | `-smtp` | Free plan (check theirs) |
+| --- | --- | --- |
+| Resend | `smtps://resend:API_KEY@smtp.resend.com:465` | 100 a day |
+| Brevo | `smtp://LOGIN:SMTP_KEY@smtp-relay.brevo.com:587` | 300 a day |
+| Amazon SES | `smtp://SMTP_USER:SMTP_PASSWORD@email-smtp.REGION.amazonaws.com:587` | none; about $0.10 per 1,000 |
+| Postmark | `smtp://SERVER_TOKEN:SERVER_TOKEN@smtp.postmarkapp.com:587` | 100 a month |
+| Mailgun | `smtp://postmaster%40mg.example.com:PASSWORD@smtp.mailgun.org:587` | 100 a day |
+| Gmail | `smtps://you%40gmail.com:APP_PASSWORD@smtp.gmail.com:465` | for a small server of your own |
+| Postfix on the same machine | `smtp://localhost:25` | |
+| [Mailpit](https://mailpit.axllent.org), for testing | `smtp://localhost:1025` | shows every email in a web page; nothing is sent |
+
+Write any `@` in a user name as `%40`, and any other special character in a
+password the same way (`%2F` for `/`). TLS is required, except to a mail server
+on the same machine.
+
+Mail services only deliver for a domain that proves the mail is really from
+it: add the SPF and DKIM records the service shows you to your DNS, and a
+DMARC record such as `_dmarc  TXT  "v=DMARC1; p=none"`. Gmail and Yahoo
+deliver mail without them to spam, or not at all.
 
 With email on:
 
@@ -240,10 +263,35 @@ With email on:
   computer allowed, forwarding turned on, and the email changed (the old address
   is told). Each says when, from which address, and what to do if it wasn't you.
 
+- **Weekly report:** on Monday morning, in each person's time zone, last
+  week's coding time, top projects and goals go to their confirmed address.
+  It is skipped after a week with no coding. It is on by default and can be
+  turned off on the account page, by the link at the foot of each report, or
+  by the Unsubscribe button mail apps show (one-click unsubscribe, which Gmail
+  and Yahoo ask of regular mail). The link only opens a page with a button,
+  so mail scanners that open every link can't unsubscribe anyone.
+
 The address is used only for these emails. Emails wait in the database and
 are sent in the background, and tried again for about 18 hours if the mail
 server is down. Once sent, their text is deleted, since it holds the link.
 Links carry their code after `#`, so it never reaches a server log.
+
+**Bounces.** When a mail server refuses an address for good (a 5xx answer,
+like "no such user"), TimeCodin stops sending to it, reports included, and
+says so on that person's account page with the server's reason. **Try again**
+there, or confirming the address again, clears it.
+
+**Reports apart from account email.** Reports are most of the mail a busy
+server sends. To keep complaints about them from hurting password resets,
+send them from another address, ideally on a subdomain, with
+`-mail-from-reports reports@updates.example.com` (that domain needs its own
+SPF and DKIM records), or through another service with `-smtp-reports`.
+
+**Free plans.** `-mail-daily-limit 100` (or what your plan allows) keeps
+TimeCodin under the limit over any 24 hours, counting all mail it sends.
+Account emails always go first, and reports keep a tenth of the limit free for
+them. Reports that don't fit wait for room, and are dropped after three days.
+When the limit holds mail back, the log says so once an hour.
 
 ## Limits
 
