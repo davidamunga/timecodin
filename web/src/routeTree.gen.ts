@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DeviceRouteImport } from './routes/device'
 import { Route as ForgotRouteImport } from './routes/forgot'
-import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NewRouteImport } from './routes/new'
 import { Route as ResetRouteImport } from './routes/reset'
@@ -20,6 +19,9 @@ import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as GroupsGroupRouteImport } from './routes/groups.$group'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
+import { Route as LeaderboardIndexRouteImport } from './routes/leaderboard.index'
+import { Route as LeaderboardSplatRouteImport } from './routes/leaderboard.$'
+import { Route as LeaderboardJoinRouteImport } from './routes/leaderboard.join'
 import { Route as OOrgRouteImport } from './routes/o.$org'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
 import { Route as GroupsJoinTokenRouteImport } from './routes/groups.join.$token'
@@ -50,11 +52,6 @@ const DeviceRoute = DeviceRouteImport.update({
 const ForgotRoute = ForgotRouteImport.update({
   id: '/forgot',
   path: '/forgot',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LeaderboardRoute = LeaderboardRouteImport.update({
-  id: '/leaderboard',
-  path: '/leaderboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -90,6 +87,21 @@ const GroupsGroupRoute = GroupsGroupRouteImport.update({
 const JoinTokenRoute = JoinTokenRouteImport.update({
   id: '/join/$token',
   path: '/join/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LeaderboardIndexRoute = LeaderboardIndexRouteImport.update({
+  id: '/leaderboard/',
+  path: '/leaderboard/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LeaderboardSplatRoute = LeaderboardSplatRouteImport.update({
+  id: '/leaderboard/$',
+  path: '/leaderboard/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LeaderboardJoinRoute = LeaderboardJoinRouteImport.update({
+  id: '/leaderboard/join',
+  path: '/leaderboard/join',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OOrgRoute = OOrgRouteImport.update({
@@ -177,7 +189,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/device': typeof DeviceRoute
   '/forgot': typeof ForgotRoute
-  '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
   '/reset': typeof ResetRoute
@@ -185,8 +196,11 @@ export interface FileRoutesByFullPath {
   '/verify': typeof VerifyRoute
   '/groups/$group': typeof GroupsGroupRoute
   '/join/$token': typeof JoinTokenRoute
+  '/leaderboard/$': typeof LeaderboardSplatRoute
+  '/leaderboard/join': typeof LeaderboardJoinRoute
   '/o/$org': typeof OOrgRouteWithChildren
   '/u/$username': typeof UUsernameRoute
+  '/leaderboard/': typeof LeaderboardIndexRoute
   '/groups/join/$token': typeof GroupsJoinTokenRoute
   '/o/$org/account': typeof OOrgAccountRoute
   '/o/$org/admin': typeof OOrgAdminRoute
@@ -206,7 +220,6 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/device': typeof DeviceRoute
   '/forgot': typeof ForgotRoute
-  '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
   '/reset': typeof ResetRoute
@@ -214,7 +227,10 @@ export interface FileRoutesByTo {
   '/verify': typeof VerifyRoute
   '/groups/$group': typeof GroupsGroupRoute
   '/join/$token': typeof JoinTokenRoute
+  '/leaderboard/$': typeof LeaderboardSplatRoute
+  '/leaderboard/join': typeof LeaderboardJoinRoute
   '/u/$username': typeof UUsernameRoute
+  '/leaderboard': typeof LeaderboardIndexRoute
   '/groups/join/$token': typeof GroupsJoinTokenRoute
   '/o/$org/account': typeof OOrgAccountRoute
   '/o/$org/admin': typeof OOrgAdminRoute
@@ -235,7 +251,6 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/device': typeof DeviceRoute
   '/forgot': typeof ForgotRoute
-  '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
   '/reset': typeof ResetRoute
@@ -243,8 +258,11 @@ export interface FileRoutesById {
   '/verify': typeof VerifyRoute
   '/groups/$group': typeof GroupsGroupRoute
   '/join/$token': typeof JoinTokenRoute
+  '/leaderboard/$': typeof LeaderboardSplatRoute
+  '/leaderboard/join': typeof LeaderboardJoinRoute
   '/o/$org': typeof OOrgRouteWithChildren
   '/u/$username': typeof UUsernameRoute
+  '/leaderboard/': typeof LeaderboardIndexRoute
   '/groups/join/$token': typeof GroupsJoinTokenRoute
   '/o/$org/account': typeof OOrgAccountRoute
   '/o/$org/admin': typeof OOrgAdminRoute
@@ -266,7 +284,6 @@ export interface FileRouteTypes {
     | '/'
     | '/device'
     | '/forgot'
-    | '/leaderboard'
     | '/login'
     | '/new'
     | '/reset'
@@ -274,8 +291,11 @@ export interface FileRouteTypes {
     | '/verify'
     | '/groups/$group'
     | '/join/$token'
+    | '/leaderboard/$'
+    | '/leaderboard/join'
     | '/o/$org'
     | '/u/$username'
+    | '/leaderboard/'
     | '/groups/join/$token'
     | '/o/$org/account'
     | '/o/$org/admin'
@@ -295,7 +315,6 @@ export interface FileRouteTypes {
     | '/'
     | '/device'
     | '/forgot'
-    | '/leaderboard'
     | '/login'
     | '/new'
     | '/reset'
@@ -303,7 +322,10 @@ export interface FileRouteTypes {
     | '/verify'
     | '/groups/$group'
     | '/join/$token'
+    | '/leaderboard/$'
+    | '/leaderboard/join'
     | '/u/$username'
+    | '/leaderboard'
     | '/groups/join/$token'
     | '/o/$org/account'
     | '/o/$org/admin'
@@ -323,7 +345,6 @@ export interface FileRouteTypes {
     | '/'
     | '/device'
     | '/forgot'
-    | '/leaderboard'
     | '/login'
     | '/new'
     | '/reset'
@@ -331,8 +352,11 @@ export interface FileRouteTypes {
     | '/verify'
     | '/groups/$group'
     | '/join/$token'
+    | '/leaderboard/$'
+    | '/leaderboard/join'
     | '/o/$org'
     | '/u/$username'
+    | '/leaderboard/'
     | '/groups/join/$token'
     | '/o/$org/account'
     | '/o/$org/admin'
@@ -353,7 +377,6 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DeviceRoute: typeof DeviceRoute
   ForgotRoute: typeof ForgotRoute
-  LeaderboardRoute: typeof LeaderboardRoute
   LoginRoute: typeof LoginRoute
   NewRoute: typeof NewRoute
   ResetRoute: typeof ResetRoute
@@ -361,8 +384,11 @@ export interface RootRouteChildren {
   VerifyRoute: typeof VerifyRoute
   GroupsGroupRoute: typeof GroupsGroupRoute
   JoinTokenRoute: typeof JoinTokenRoute
+  LeaderboardSplatRoute: typeof LeaderboardSplatRoute
+  LeaderboardJoinRoute: typeof LeaderboardJoinRoute
   OOrgRoute: typeof OOrgRouteWithChildren
   UUsernameRoute: typeof UUsernameRoute
+  LeaderboardIndexRoute: typeof LeaderboardIndexRoute
   GroupsJoinTokenRoute: typeof GroupsJoinTokenRoute
 }
 
@@ -387,13 +413,6 @@ declare module '@tanstack/react-router' {
       path: '/forgot'
       fullPath: '/forgot'
       preLoaderRoute: typeof ForgotRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/leaderboard': {
-      id: '/leaderboard'
-      path: '/leaderboard'
-      fullPath: '/leaderboard'
-      preLoaderRoute: typeof LeaderboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -443,6 +462,27 @@ declare module '@tanstack/react-router' {
       path: '/join/$token'
       fullPath: '/join/$token'
       preLoaderRoute: typeof JoinTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/leaderboard/': {
+      id: '/leaderboard/'
+      path: '/leaderboard'
+      fullPath: '/leaderboard/'
+      preLoaderRoute: typeof LeaderboardIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/leaderboard/$': {
+      id: '/leaderboard/$'
+      path: '/leaderboard/$'
+      fullPath: '/leaderboard/$'
+      preLoaderRoute: typeof LeaderboardSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/leaderboard/join': {
+      id: '/leaderboard/join'
+      path: '/leaderboard/join'
+      fullPath: '/leaderboard/join'
+      preLoaderRoute: typeof LeaderboardJoinRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/o/$org': {
@@ -598,7 +638,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DeviceRoute: DeviceRoute,
   ForgotRoute: ForgotRoute,
-  LeaderboardRoute: LeaderboardRoute,
   LoginRoute: LoginRoute,
   NewRoute: NewRoute,
   ResetRoute: ResetRoute,
@@ -606,8 +645,11 @@ const rootRouteChildren: RootRouteChildren = {
   VerifyRoute: VerifyRoute,
   GroupsGroupRoute: GroupsGroupRoute,
   JoinTokenRoute: JoinTokenRoute,
+  LeaderboardSplatRoute: LeaderboardSplatRoute,
+  LeaderboardJoinRoute: LeaderboardJoinRoute,
   OOrgRoute: OOrgRouteWithChildren,
   UUsernameRoute: UUsernameRoute,
+  LeaderboardIndexRoute: LeaderboardIndexRoute,
   GroupsJoinTokenRoute: GroupsJoinTokenRoute,
 }
 export const routeTree = rootRouteImport

@@ -12,8 +12,9 @@ import { GetCounted } from './get-counted'
 
 const NONE = 'none'
 
-/** For someone not on the leaderboard: what joining shows, and the button. */
-export function JoinBoard({ org }: { org: string }) {
+/** For someone not on the leaderboard: what joining shows, and the button. from is
+ * the country whose leaderboard brought them here. */
+export function JoinBoard({ org, from }: { org: string; from?: string }) {
   const qc = useQueryClient()
   const { data: p } = useQuery(profileQuery)
   const [picked, setPicked] = useState<string>()
@@ -34,12 +35,12 @@ export function JoinBoard({ org }: { org: string }) {
         <GetCounted place="the leaderboard" />
       </>
     )
-  const country = picked ?? (p.country || NONE)
+  const country = picked ?? (p.country || from || NONE)
   return (
     <section className="join-board" aria-label="Join the leaderboard">
       <p>
         You’re not on the leaderboard. Joining {p.public ? '' : 'turns on your public page and '}shows anyone your name,
-        picture, country, coding time and top language. You can leave at any time in{' '}
+        picture, country, coding time and top languages. You can leave at any time in{' '}
         <Link to="/o/$org/account" params={{ org }}>
           your account
         </Link>

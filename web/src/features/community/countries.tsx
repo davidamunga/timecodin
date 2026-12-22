@@ -1,11 +1,14 @@
-import { LinkButton } from '@/components/base/buttons/link-button'
 import { SectionHead } from '../../components/masthead'
 import type { Leaderboard } from '../../lib/api'
+import type { BoardView } from '../../lib/board-search'
 import { countryName } from '../../lib/countries'
 import { duration, plural } from '../../lib/format'
+import { BoardLink } from './board-link'
+
+type Props = { rows: Leaderboard['countries']; view: BoardView; org?: string }
 
 /** Countries by the time their people coded together. */
-export function Countries({ rows, onPick }: { rows: Leaderboard['countries']; onPick: (code: string) => void }) {
+export function Countries({ rows, view, org }: Props) {
   const max = Math.max(1, ...rows.map((r) => r.total_seconds))
   return (
     <section className="section">
@@ -13,15 +16,9 @@ export function Countries({ rows, onPick }: { rows: Leaderboard['countries']; on
       <ol className="country-list">
         {rows.map((r) => (
           <li key={r.code}>
-            <LinkButton
-              variant="secondary"
-              onClick={() => {
-                onPick(r.code)
-                window.scrollTo({ top: 0 })
-              }}
-            >
+            <BoardLink {...view} org={org} country={r.code}>
               {countryName(r.code)}
-            </LinkButton>
+            </BoardLink>
             <span className="time-track" aria-hidden>
               <i style={{ width: `${(r.total_seconds / max) * 100}%` }} />
             </span>

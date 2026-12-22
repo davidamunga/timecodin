@@ -38,7 +38,7 @@ function Groups() {
     <div className="page">
       <Masthead crumbs={[{ label: 'Groups' }]} title="Groups">
         Compare coding time with friends, classmates or a community. Members see each other’s name, picture, country,
-        coding time and top language, never projects.
+        coding time and top languages, never projects.
       </Masthead>
       <NewGroup org={org} />
 

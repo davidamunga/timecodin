@@ -1,12 +1,22 @@
 import type { BoardDays } from './api'
+import { type BoardPlace, boardSlug } from './board-address'
 
-/** What the leaderboard is narrowed to, kept in the address. */
-export type BoardSearch = { days?: BoardDays; country?: string; language?: string }
+export type BoardView = BoardPlace & { days?: BoardDays }
 
-const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
+/** What the leaderboard inside the app is narrowed to, kept in the address.
+ * join is the country picked for someone who comes from a public one. */
+export type BoardSearch = BoardView & { join?: string }
+
+const code = (v: unknown) => (typeof v === 'string' && /^[A-Z]{2}$/.test(v) ? v : undefined)
+
+export const boardDays = (s: Record<string, unknown>): { days?: BoardDays } => ({
+  days: Number(s.days) === 30 ? 30 : undefined,
+})
 
 export const boardSearch = (s: Record<string, unknown>): BoardSearch => ({
-  days: Number(s.days) === 30 ? 30 : undefined,
-  country: /^[A-Z]{2}$/.test(String(s.country)) ? String(s.country) : undefined,
-  language: text(s.language),
+  ...boardDays(s),
+  country: code(s.country),
+  // Go, but also 1C or a number, which the router reads as one.
+  language: boardSlug(String(s.language ?? '')) || undefined,
+  join: code(s.join),
 })

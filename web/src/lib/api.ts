@@ -162,7 +162,8 @@ export type Ranked = {
   public: boolean
   total_seconds: number
   active_days: number
-  top_language: string
+  /** The few they used most. */
+  languages: string[]
   you?: boolean
   role?: 'owner' | 'member'
 }
@@ -175,6 +176,8 @@ export type Leaderboard = {
   people: number
   countries: { code: string; people: number; total_seconds: number }[]
   languages: string[]
+  /** The name of the language asked for; empty when there is no such one. */
+  language: string
   /** Some people's time is still being added up. */
   pending: boolean
 }

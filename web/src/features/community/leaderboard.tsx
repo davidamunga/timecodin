@@ -1,13 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { RowsSkeleton } from '../../components/loading'
+import { SectionHead } from '../../components/masthead'
 import { LoadError } from '../../components/ui/feedback'
 import { SelectField } from '../../components/ui/fields'
 import { Segmented } from '../../components/ui/segmented'
 import type { BoardDays } from '../../lib/api'
-import type { BoardSearch } from '../../lib/board-search'
+import { boardSlug } from '../../lib/board-address'
+import type { BoardView } from '../../lib/board-search'
 import { countryName } from '../../lib/countries'
 import { plural } from '../../lib/format'
 import { leaderboardQuery } from '../../lib/queries'
+import { BoardLink } from './board-link'
 import { Countries } from './countries'
 import { RankedRow, Ranking } from './ranking'
 
@@ -17,14 +20,22 @@ const PERIODS = [
   { value: '30', label: '30 days' },
 ] as const
 
+type Props = {
+  view: BoardView
+  onView: (next: BoardView) => void
+  /** Set inside the app, where links stay in it. */
+  org?: string
+}
+
 /** Everyone who chose to be ranked, by period, country and language. */
-export function Leaderboard({ search, onSearch }: { search: BoardSearch; onSearch: (next: BoardSearch) => void }) {
-  const { days = 7, country, language } = search
+export function Leaderboard({ view, onView, org }: Props) {
+  const { days = 7, country, language } = view
   const q = useQuery(leaderboardQuery(days, country, language))
   const b = q.data
   // What is picked stays on offer, even when nobody matches it.
   const codes = [...new Set([...(country ? [country] : []), ...(b?.countries.map((c) => c.code) ?? [])])]
-  const languages = [...new Set([...(language ? [language] : []), ...(b?.languages ?? [])])]
+  const languages = new Map((b?.languages ?? []).map((l) => [boardSlug(l), l]))
+  if (language && !languages.has(language)) languages.set(language, b?.language || language)
 
   return (
     <>
@@ -32,13 +43,13 @@ export function Leaderboard({ search, onSearch }: { search: BoardSearch; onSearc
         <Segmented
           label="Period"
           value={String(days) as '7' | '30'}
-          onChange={(v) => onSearch({ ...search, days: v === '7' ? undefined : (Number(v) as BoardDays) })}
+          onChange={(v) => onView({ ...view, days: v === '7' ? undefined : (Number(v) as BoardDays) })}
           options={PERIODS}
         />
         <SelectField
           label="Country"
           value={country ?? ANY}
-          onChange={(v) => onSearch({ ...search, country: v === ANY ? undefined : v })}
+          onChange={(v) => onView({ ...view, country: v === ANY ? undefined : v })}
           options={[
             { value: ANY, label: 'Everywhere' },
             ...codes.map((c) => ({ value: c, label: countryName(c) })).sort((a, z) => a.label.localeCompare(z.label)),
@@ -47,8 +58,11 @@ export function Leaderboard({ search, onSearch }: { search: BoardSearch; onSearc
         <SelectField
           label="Language"
           value={language ?? ANY}
-          onChange={(v) => onSearch({ ...search, language: v === ANY ? undefined : v })}
-          options={[{ value: ANY, label: 'Any language' }, ...languages.map((l) => ({ value: l, label: l }))]}
+          onChange={(v) => onView({ ...view, language: v === ANY ? undefined : v })}
+          options={[
+            { value: ANY, label: 'Any language' },
+            ...[...languages].map(([value, label]) => ({ value, label })),
+          ]}
         />
       </div>
 
@@ -70,18 +84,32 @@ export function Leaderboard({ search, onSearch }: { search: BoardSearch; onSearc
                 : 'Nobody has coded and joined yet. You could be first.'}
             </p>
           ) : (
-            <Ranking rows={b.data} label="Leaderboard" />
+            <Ranking rows={b.data} label="Leaderboard" org={org} />
           )}
           {b.you && (
             <ol className="standings ranking your-place" aria-label="Your place">
-              <RankedRow row={b.you} />
+              <RankedRow row={b.you} org={org} />
             </ol>
           )}
-          <p className="muted small text-center">
-            {plural(b.people, 'person', 'people')}. Time typed in by hand doesn’t count. Updated every 10 minutes.
-          </p>
-          {!country && b.countries.length > 0 && (
-            <Countries rows={b.countries} onPick={(code) => onSearch({ ...search, country: code })} />
+          {b.people > 0 && (
+            <p className="muted small text-center">
+              {plural(b.people, 'person', 'people')}. Time typed in by hand doesn’t count. Updated every 10 minutes.
+            </p>
+          )}
+          {!country && b.countries.length > 0 && <Countries rows={b.countries} view={view} org={org} />}
+          {!language && b.languages.length > 0 && (
+            <section className="section">
+              <SectionHead title="Languages" aside={<span className="muted small">most used first</span>} />
+              <ul className="language-list">
+                {b.languages.map((l) => (
+                  <li key={l}>
+                    <BoardLink {...view} org={org} language={boardSlug(l)}>
+                      {l}
+                    </BoardLink>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
         </>
       )}

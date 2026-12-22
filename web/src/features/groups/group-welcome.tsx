@@ -31,7 +31,7 @@ export function GroupWelcome({ group: g, next, children }: { group: Group; next:
       {children ?? <NewHere next={next} />}
       <p className="invite-note muted small">
         {g.private ? 'Members' : 'Anyone signed in here'} will see your name, picture, country, coding time and top
-        language. Never your projects or code.
+        languages. Never your projects or code.
       </p>
       <SourceNote />
     </main>

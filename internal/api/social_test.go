@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -47,6 +46,7 @@ type boardReply struct {
 	People    int
 	Countries []boardCountry
 	Languages []string
+	Language  string
 }
 
 func board(t *testing.T, c *client, query string) boardReply {
@@ -94,7 +94,7 @@ func TestLeaderboard(t *testing.T) {
 		t.Fatalf("shows too much: %s", raw)
 	}
 	b := board(t, anon, "")
-	if names(b.Data) != "amina cyan bobo" || b.Data[0].DisplayName != "Amina O." || b.Data[2].Total > 1900 || b.Data[0].TopLanguage != "Go" {
+	if names(b.Data) != "amina cyan bobo" || b.Data[0].DisplayName != "Amina O." || b.Data[2].Total > 1900 || strings.Join(b.Data[0].Languages, " ") != "Go" {
 		t.Fatalf("everyone: %+v", b.Data)
 	}
 	if len(b.Countries) != 2 || b.Countries[0].Code != "KE" || b.Countries[0].People != 2 {
@@ -103,7 +103,13 @@ func TestLeaderboard(t *testing.T) {
 	if b := board(t, bo, "?country=KE&days=30"); names(b.Data) != "amina bobo" || !b.Data[1].You || b.Data[1].Rank != 2 || len(b.Countries) != 2 {
 		t.Fatalf("Kenya: %+v", b)
 	}
-	if b := board(t, anon, "?language=rust"); names(b.Data) != "bobo" {
+	if b := board(t, anon, "?language=haskell"); len(b.Data) != 0 || b.Language != "Haskell" {
+		t.Fatalf("a language nobody writes: %+v", b)
+	}
+	if b := board(t, anon, "?language=buy-my-pills"); b.Language != "" {
+		t.Fatalf("a made-up language: %q", b.Language)
+	}
+	if b := board(t, anon, "?language=rust"); names(b.Data) != "bobo" || b.Language != "Rust" {
 		t.Fatalf("Rust: %+v", b.Data)
 	}
 	anon.must(400, "GET", "/api/public/leaderboard?country=XX", "")
@@ -392,17 +398,61 @@ func TestCountriesMatchTheDashboard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	web := map[string]bool{}
-	for _, c := range regexp.MustCompile(`\b[A-Z]{2}\b`).FindAllString(string(src), -1) {
-		web[c] = true
+	if !strings.Contains(string(src), countryTable) {
+		t.Error("the dashboard has another list of countries")
 	}
-	for c := range countries {
-		if !web[c] {
-			t.Errorf("the dashboard lacks %s", c)
+	if len(countries) != 250 || len(countryBySlug) != len(countries) {
+		t.Errorf("%d countries with %d addresses", len(countries), len(countryBySlug))
+	}
+	for slug := range countryBySlug {
+		if knownLanguages[slug] != "" || slug == "join" || strings.Trim(slug, "abcdefghijklmnopqrstuvwxyz-") != "" {
+			t.Errorf("address %q", slug)
 		}
 	}
-	if len(web) != len(countries) {
-		t.Errorf("the dashboard has %d countries, the server %d", len(web), len(countries))
+}
+
+func TestBoardSlug(t *testing.T) {
+	// The same cases as in web/src/lib/board-address.test.ts.
+	for name, want := range map[string]string{"C++": "cpp", "C#": "csharp", "C": "c", "Objective-C++": "objective-cpp",
+		"Emacs Lisp": "emacs-lisp", ".NET": "net", "Côte d’Ivoire": "cote-divoire", "Türkiye": "turkiye", "???": ""} {
+		if got := boardSlug(name); got != want {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestBoardHead(t *testing.T) {
+	for path, want := range map[string]string{
+		"/leaderboard":               "Leaderboard|/leaderboard",
+		"/leaderboard/kenya":         "Top coders in Kenya|/leaderboard/kenya",
+		"/leaderboard/united-states": "Top coders in the United States|/leaderboard/united-states",
+		"/leaderboard/Go":            "Top Go coders|/leaderboard/go",
+		"/leaderboard/kenya/cpp":     "C++ coders in Kenya|/leaderboard/kenya/cpp",
+		"/leaderboard/buy-my-pills":  "Leaderboard|/leaderboard|hidden",
+		"/leaderboard/go/kenya":      "Leaderboard|/leaderboard|hidden",
+		"/leaderboards":              "",
+		"/login":                     "",
+	} {
+		h, ok := boardHead(path)
+		got := ""
+		if ok {
+			got = h.title + "|" + h.path
+		}
+		if h.hidden {
+			got += "|hidden"
+		}
+		if got != want {
+			t.Errorf("%s: %q, want %q", path, got, want)
+		}
+	}
+	s := &Server{cfg: Config{PublicURL: "https://time.example/"}}
+	page := s.withHead("<head>"+plainTitle+"</head>", pageHead{title: `a"><script>`, path: "/leaderboard/kenya"})
+	if strings.Contains(page, "<script>") || !strings.Contains(page, `content="https://time.example/leaderboard/kenya"`) ||
+		!strings.Contains(page, `content="https://time.example/share.png"`) {
+		t.Error(page)
+	}
+	if page := (&Server{}).withHead(plainTitle, pageHead{}); strings.Contains(page, "og:url") {
+		t.Error("made up its own address")
 	}
 }
 

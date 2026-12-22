@@ -12,7 +12,7 @@ import (
 )
 
 // Groups are people who compare coding time, outside any organization. Their
-// members see each other's name, picture, time, days coded and top language,
+// members see each other's name, picture, time, days coded and top languages,
 // and nothing else: no projects, files or hours of the day.
 
 const (

@@ -261,8 +261,9 @@ names, `?project=<name>` shows the time for one project. You can add a name, an
 introduction and a country, all optional.
 
 **The leaderboard** at `/leaderboard` ranks everyone on the server who joined
-it, by time coded in the last 7 or 30 days, and can be narrowed to a country or
-a language. Joining is a separate switch. Your country is the one you pick; the
+it, by time coded in the last 7 or 30 days. Every country and language has a page of
+its own to share, such as `/leaderboard/kenya`, `/leaderboard/go` and
+`/leaderboard/kenya/go`, which invites visitors to join. Joining is a separate switch. Your country is the one you pick; the
 server never guesses it. Time typed in by hand doesn't count. An admin can keep
 an account off the leaderboard from the **Server** page.
 
@@ -276,7 +277,7 @@ your username.
 Anyone can create a group on the **Groups** page to compare coding time with
 others. It needs no organization, and gives nobody access to anyone's
 dashboard. Members see each other's name, picture, country, coding time and
-top language, never projects.
+top languages, never projects.
 
 - A **private** group can be seen only by its members. People join through a
   link its owner makes; a new link ends the one before. A private group can't be

@@ -492,7 +492,7 @@ pre { font-size: 0.75rem; line-height: 1.7; }
 .move-up { color: var(--ok); }
 .move-down { color: var(--danger); }
 .move-new { color: var(--accent); text-transform: uppercase; }
-.standing-score { display: grid; justify-items: end; gap: 0.1rem; }
+.standing-score { display: grid; justify-items: end; text-align: end; gap: 0.1rem; }
 .standing-score b { font-weight: 600; }
 
 /* Project stream and AI trend */
@@ -564,6 +564,17 @@ pre { font-size: 0.75rem; line-height: 1.7; }
 .board-controls { align-items: end; }
 .join-board { display: grid; justify-items: center; gap: 0.9rem; max-width: 34rem; margin: 0 auto 2.25rem; padding-bottom: 1.75rem; border-bottom: 1px solid var(--rule); text-align: center; color: var(--ink-2); }
 .join-board .inline-form { justify-content: center; padding: 0; text-align: start; }
+.per-day::before { content: "·"; padding-inline: 0.4em; }
+.public-head h1 { text-wrap: balance; }
+.board-link { color: inherit; text-decoration: none; }
+.board-link:hover { text-decoration: underline; }
+.row-about { display: flex; flex-wrap: wrap; }
+.row-about > :not(:last-child)::after { content: "·"; display: inline-block; padding-inline: 0.4em; }
+.board-invite { display: grid; justify-items: center; gap: 0.7rem; margin-bottom: 2.5rem; padding-block: 1.75rem; border-block: 1px solid var(--rule); text-align: center; }
+.board-invite h2 { font-size: 1.35rem; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+.board-invite p { max-width: 44ch; margin-bottom: 0.5rem; color: var(--ink-2); text-wrap: balance; }
+.board-invite .invite-actions { grid-auto-flow: column; }
+.language-list { display: flex; flex-wrap: wrap; gap: 0.5rem 1.4rem; list-style: none; margin: 0; padding: 0.9rem 0 0; }
 .country-list { list-style: none; margin: 0; padding: 0; }
 .country-list li { display: grid; grid-template-columns: minmax(7rem, 12rem) minmax(0, 1fr) 5rem 5.5rem; gap: 1rem; align-items: center; padding: 0.55rem 0; border-top: 1px solid var(--rule); }
 .country-list li > :first-child { justify-self: start; text-align: start; }
@@ -576,6 +587,10 @@ pre { font-size: 0.75rem; line-height: 1.7; }
   .board-controls { display: grid; grid-template-columns: 1fr 1fr; }
   .board-controls > :first-child { grid-column: 1 / -1; justify-self: center; }
   .ranking li { grid-template-columns: 1.4rem minmax(0, 1fr) auto; }
+  .per-day { display: block; }
+  .per-day::before { content: none; }
+  .row-about > :nth-child(3)::after { content: none !important; }
+  .row-about > :nth-child(n + 4) { display: none; }
 }
 @media (max-width: 40rem) { .country-list li { grid-template-columns: minmax(0, 1fr) auto auto; } .country-list .time-track { display: none; } }
 

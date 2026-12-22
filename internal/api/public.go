@@ -68,7 +68,7 @@ func (s *Server) putProfile(w http.ResponseWriter, r *http.Request, u store.User
 	case len([]rune(p.Bio)) > 160:
 		writeErr(w, http.StatusBadRequest, "Keep the introduction under 160 characters")
 		return
-	case p.Country != "" && !countries[p.Country]:
+	case p.Country != "" && countries[p.Country] == "":
 		writeErr(w, http.StatusBadRequest, "Pick a country from the list")
 		return
 	}

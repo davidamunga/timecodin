@@ -90,6 +90,7 @@ function GroupPage() {
       </div>
       <FormError center>{remove.error}</FormError>
       <Ranking
+        org={org}
         rows={data}
         label={`Members of ${group.name}`}
         actions={(r) =>
@@ -135,7 +136,7 @@ function JoinGroup({ group }: { group: Group }) {
   return (
     <section className="join-board" aria-label="Join this group">
       <p>
-        Join to see where you stand. It shows your name, picture, country, coding time and top language to everyone
+        Join to see where you stand. It shows your name, picture, country, coding time and top languages to everyone
         signed in here, since this group is public.
       </p>
       <Button disabled={join.busy} onClick={() => join.run()}>

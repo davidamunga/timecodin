@@ -30,6 +30,7 @@ const (
 	// their biggest ones; the rest count as "Other".
 	boardLangs    = 20
 	boardLangName = 40
+	boardShown    = 4           // languages listed for one person
 	boardRetry    = time.Minute // after adding someone up failed
 )
 
@@ -85,17 +86,17 @@ type boardCache struct {
 
 // boardRow is one person in a ranking.
 type boardRow struct {
-	Rank        int     `json:"rank"`
-	Username    string  `json:"username"`
-	DisplayName string  `json:"display_name,omitempty"`
-	Country     string  `json:"country,omitempty"`
-	Avatar      int64   `json:"avatar,omitempty"`
-	Public      bool    `json:"public"`
-	Total       float64 `json:"total_seconds"`
-	ActiveDays  int     `json:"active_days"`
-	TopLanguage string  `json:"top_language"`
-	You         bool    `json:"you,omitempty"`
-	Role        string  `json:"role,omitempty"`
+	Rank        int      `json:"rank"`
+	Username    string   `json:"username"`
+	DisplayName string   `json:"display_name,omitempty"`
+	Country     string   `json:"country,omitempty"`
+	Avatar      int64    `json:"avatar,omitempty"`
+	Public      bool     `json:"public"`
+	Total       float64  `json:"total_seconds"`
+	ActiveDays  int      `json:"active_days"`
+	Languages   []string `json:"languages"` // most used first
+	You         bool     `json:"you,omitempty"`
+	Role        string   `json:"role,omitempty"`
 
 	id    int64
 	langs map[string]float64
@@ -279,6 +280,7 @@ func (s *Server) tooMany(w http.ResponseWriter, who string) bool {
 // is set. People with none are left out unless all is set.
 func rank(people []store.Person, got map[int64]*personDays, days int, lang string, all bool, me int64) []boardRow {
 	rows := make([]boardRow, 0, len(people))
+	counts := isLanguage(lang)
 	for _, p := range people {
 		row := boardRow{id: p.ID, Username: p.Username, DisplayName: p.DisplayName, Country: p.Country, Avatar: p.Avatar,
 			Public: p.Public, Role: p.Role, You: p.ID == me, langs: map[string]float64{}}
@@ -287,7 +289,7 @@ func rank(people []store.Person, got map[int64]*personDays, days int, lang strin
 				var t float64
 				for l, secs := range day {
 					row.langs[l] += secs
-					if lang == "" || strings.EqualFold(l, lang) {
+					if counts(l) {
 						t += secs
 					}
 				}
@@ -300,12 +302,8 @@ func rank(people []store.Person, got map[int64]*personDays, days int, lang strin
 		if row.Total == 0 && !all {
 			continue
 		}
-		best := 0.0
-		for l, secs := range row.langs {
-			if l != "" && l != "Other" && (secs > best || (secs == best && l < row.TopLanguage)) {
-				row.TopLanguage, best = l, secs
-			}
-		}
+		row.Languages = mostUsed(row.langs)
+		row.Languages = row.Languages[:min(len(row.Languages), boardShown)]
 		rows = append(rows, row)
 	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Total > rows[j].Total })
@@ -316,6 +314,23 @@ func rank(people []store.Person, got map[int64]*personDays, days int, lang strin
 		}
 	}
 	return rows
+}
+
+// mostUsed lists languages by time, without the time that has none.
+func mostUsed(langs map[string]float64) []string {
+	list := make([]string, 0, len(langs))
+	for l, secs := range langs {
+		if l != "" && l != "Other" && secs > 0 {
+			list = append(list, l)
+		}
+	}
+	sort.Slice(list, func(i, j int) bool {
+		if langs[list[i]] != langs[list[j]] {
+			return langs[list[i]] > langs[list[j]]
+		}
+		return list[i] < list[j]
+	})
+	return list
 }
 
 func boardPeriod(r *http.Request) int {
@@ -340,7 +355,7 @@ func (s *Server) getBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	country := strings.ToUpper(r.URL.Query().Get("country"))
-	if country != "" && !countries[country] {
+	if country != "" && countries[country] == "" {
 		writeErr(w, http.StatusBadRequest, "unknown country")
 		return
 	}
@@ -361,9 +376,7 @@ func (s *Server) getBoard(w http.ResponseWriter, r *http.Request) {
 	langTime := map[string]float64{}
 	for _, row := range rank(people, got, days, "", false, me) {
 		for l, secs := range row.langs {
-			if l != "" && l != "Other" {
-				langTime[l] += secs
-			}
+			langTime[l] += secs
 		}
 	}
 	for _, row := range everyone {
@@ -397,18 +410,24 @@ func (s *Server) getBoard(w http.ResponseWriter, r *http.Request) {
 		}
 		return list[i].Code < list[j].Code
 	})
-	langs := make([]string, 0, len(langTime))
-	for l := range langTime {
-		langs = append(langs, l)
-	}
-	sort.Slice(langs, func(i, j int) bool {
-		if langTime[langs[i]] != langTime[langs[j]] {
-			return langTime[langs[i]] > langTime[langs[j]]
+	// One entry for each address, under the name most time was sent with. The
+	// language asked for is named the same way, or as we know it; "" says
+	// there is no such leaderboard.
+	langs, asked := []string{}, boardSlug(lang)
+	name, slugs := knownLanguages[asked], map[string]bool{}
+	for _, l := range mostUsed(langTime) {
+		slug := boardSlug(l)
+		if slug == "" || slugs[slug] {
+			continue
 		}
-		return langs[i] < langs[j]
-	})
+		slugs[slug] = true
+		langs = append(langs, l)
+		if slug == asked {
+			name = l
+		}
+	}
 
-	resp := map[string]any{"days": days, "people": len(shown), "countries": list, "languages": langs[:min(len(langs), 30)], "pending": pending}
+	resp := map[string]any{"days": days, "people": len(shown), "countries": list, "language": name, "languages": langs[:min(len(langs), 30)], "pending": pending}
 	if len(shown) > boardTop {
 		for i := range shown[boardTop:] {
 			if row := shown[boardTop+i]; row.You {
