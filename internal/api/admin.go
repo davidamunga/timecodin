@@ -27,6 +27,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/admin/settings", s.admin(s.patchAdminSettings))
 	mux.HandleFunc("POST /api/admin/users/{id}/password", s.admin(s.adminResetPassword))
 	mux.HandleFunc("DELETE /api/admin/users/{id}/2fa", s.admin(s.adminResetTwoFactor))
+	mux.HandleFunc("PUT /api/admin/users/{id}/leaderboard", s.admin(s.adminLeaderboard))
 	mux.HandleFunc("DELETE /api/admin/users/{id}", s.admin(s.adminDeleteUser))
 }
 
@@ -84,12 +85,18 @@ func (s *Server) getAdmin(w http.ResponseWriter, r *http.Request, me store.User)
 		Admin bool `json:"admin"`
 		Demo  bool `json:"demo"`
 		You   bool `json:"you"`
+		Off   bool `json:"off_leaderboard"`
+	}
+	off, err := s.store.BoardBans(r.Context())
+	if err != nil {
+		s.fail(w, err, "admin")
+		return
 	}
 	rows := make([]row, 0, len(users))
 	for _, u := range users {
 		heartbeats += u.Heartbeats
 		su := store.User{ID: u.ID, Username: u.Username}
-		rows = append(rows, row{UserStat: u, Admin: s.isAdmin(r.Context(), su), Demo: s.isDemo(su), You: u.ID == me.ID})
+		rows = append(rows, row{UserStat: u, Admin: s.isAdmin(r.Context(), su), Demo: s.isDemo(su), You: u.ID == me.ID, Off: off[u.ID]})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"users":          rows,
@@ -193,6 +200,27 @@ func (s *Server) adminResetTwoFactor(w http.ResponseWriter, r *http.Request, me 
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// adminLeaderboard keeps someone off the global leaderboard, for made-up time
+// or a name others shouldn't have to read, or lets them back on.
+func (s *Server) adminLeaderboard(w http.ResponseWriter, r *http.Request, me store.User) {
+	u, ok := s.target(w, r, me)
+	if !ok {
+		return
+	}
+	var in struct {
+		Off bool `json:"off"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if err := s.store.SetBoardBan(r.Context(), u.ID, in.Off); err != nil {
+		s.fail(w, err, "admin leaderboard")
+		return
+	}
+	s.log.Info("admin changed leaderboard", "admin", me.Username, "user", u.Username, "off", in.Off)
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Server) adminDeleteUser(w http.ResponseWriter, r *http.Request, me store.User) {
 	u, ok := s.target(w, r, me)
 	if !ok {
@@ -212,7 +240,7 @@ func (s *Server) adminDeleteUser(w http.ResponseWriter, r *http.Request, me stor
 		s.fail(w, err, "admin delete")
 		return
 	}
-	s.insightCache.forget(u.ID)
+	s.forgetInsights(u.ID)
 	s.log.Info("admin deleted account", "admin", me.Username, "user", u.Username)
 	w.WriteHeader(http.StatusNoContent)
 }

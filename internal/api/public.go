@@ -1,12 +1,14 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"html"
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/davidamunga/timecodin/internal/heartbeat"
@@ -23,28 +25,61 @@ func (s *Server) publicRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/public/users/{user}/badge.svg", s.badge)
 }
 
+// ownProfile is what someone set, and whether an admin keeps them off the
+// leaderboard, so they aren't told they are on it.
+type ownProfile struct {
+	store.Profile
+	Off bool `json:"off_leaderboard"`
+}
+
+func (s *Server) writeProfile(w http.ResponseWriter, r *http.Request, u store.User, p store.Profile) {
+	off, err := s.store.BoardBans(r.Context())
+	if err != nil {
+		s.fail(w, err, "profile")
+		return
+	}
+	writeJSON(w, http.StatusOK, ownProfile{p, off[u.ID]})
+}
+
 func (s *Server) getProfile(w http.ResponseWriter, r *http.Request, u store.User) {
 	p, err := s.store.Profile(r.Context(), u.ID)
 	if err != nil {
 		s.fail(w, err, "profile")
 		return
 	}
-	writeJSON(w, http.StatusOK, p)
+	s.writeProfile(w, r, u, p)
 }
 
 func (s *Server) putProfile(w http.ResponseWriter, r *http.Request, u store.User) {
-	var p store.Profile
+	// What the request leaves out stays as it is.
+	p, err := s.store.Profile(r.Context(), u.ID)
+	if err != nil {
+		s.fail(w, err, "profile")
+		return
+	}
 	if !readJSON(w, r, &p) {
 		return
 	}
+	p.DisplayName, p.Bio, p.Country = cleanLine(p.DisplayName), cleanLine(p.Bio), strings.ToUpper(p.Country)
+	switch {
+	case len([]rune(p.DisplayName)) > 40 || (p.DisplayName != "" && !readable(p.DisplayName)):
+		writeErr(w, http.StatusBadRequest, "Use a name of up to 40 characters, with a letter or number in it")
+		return
+	case len([]rune(p.Bio)) > 160:
+		writeErr(w, http.StatusBadRequest, "Keep the introduction under 160 characters")
+		return
+	case p.Country != "" && !countries[p.Country]:
+		writeErr(w, http.StatusBadRequest, "Pick a country from the list")
+		return
+	}
 	if !p.Public {
-		p.ShowProjects = false
+		p.ShowProjects, p.Leaderboard = false, false
 	}
 	if err := s.store.SetProfile(r.Context(), u.ID, p); err != nil {
 		s.fail(w, err, "profile")
 		return
 	}
-	writeJSON(w, http.StatusOK, p)
+	s.writeProfile(w, r, u, p)
 }
 
 var errNotPublic = errors.New("not public")
@@ -150,11 +185,55 @@ func (s *Server) publicProfile(w http.ResponseWriter, r *http.Request) {
 		"languages":     heartbeat.Breakdown(langs, total),
 		"editors":       heartbeat.Breakdown(editors, total),
 	}
+	if p.DisplayName != "" {
+		resp["display_name"] = p.DisplayName
+	}
+	if p.Bio != "" {
+		resp["bio"] = p.Bio
+	}
+	if p.Country != "" {
+		resp["country"] = p.Country
+	}
+	if v, err := s.store.AvatarVersion(r.Context(), u.ID); err == nil && v != 0 {
+		resp["avatar"] = v
+	}
+	// These look back over everything, so they are kept for a while. A page
+	// without them is better than none.
+	if in, err := s.publicInsights(r.Context(), u.ID); err == nil {
+		resp["level"], resp["achievements"] = in.Level, in.Achievements
+		resp["streak"] = map[string]int{"current": in.Streak.Current, "longest": in.Streak.Longest}
+	} else {
+		s.log.Warn("public insights", "user", u.ID, "err", err)
+	}
 	if p.ShowProjects {
 		resp["projects"] = heartbeat.Breakdown(projects, total)
 	}
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// publicInsights are someone's level, streak and achievements for others to
+// see, in their own timezone when they set one.
+func (s *Server) publicInsights(ctx context.Context, userID int64) (heartbeat.Insights, error) {
+	key := strconv.FormatInt(userID, 10) + "|public"
+	if in, ok := s.publicCache.get(key); ok {
+		return in, nil
+	}
+	version := s.publicCache.version(userID)
+	prefs, err := s.store.Prefs(ctx, userID)
+	if err != nil {
+		return heartbeat.Insights{}, err
+	}
+	loc := time.Local
+	if prefs.Timezone != "" {
+		loc = zoneOf(prefs.Timezone)
+	}
+	in, err := s.computeInsights(ctx, userID, loc, time.Now())
+	if err != nil {
+		return heartbeat.Insights{}, err
+	}
+	s.publicCache.put(key, in, userID, version)
+	return in, nil
 }
 
 // badge draws a small two-part SVG, the shape README badges usually take.

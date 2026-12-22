@@ -1,13 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { AchievementList, LevelBar } from '../components/achievements'
 import { BracedTotal } from '../components/braced-total'
 import { Ledger } from '../components/ledger'
 import { RowsSkeleton } from '../components/loading'
 import { Wordmark } from '../components/logo'
 import { SectionHead } from '../components/masthead'
+import { PersonAvatar } from '../components/person-avatar'
 import { LoadError } from '../components/ui/feedback'
 import { Segmented } from '../components/ui/segmented'
 import { ApiError, type PublicProfile } from '../lib/api'
+import { countryName } from '../lib/countries'
 import { duration, label } from '../lib/format'
 import { publicProfileQuery } from '../lib/queries'
 
@@ -39,8 +42,11 @@ function Profile() {
           <Link to="/" className="wordmark" aria-label="TimeCodin">
             <Wordmark />
           </Link>
-          <h1>{username}</h1>
-          {q.data && <p className="muted small">{label.range(q.data.start, q.data.end)}</p>}
+          {q.data && <PersonAvatar username={username} version={q.data.avatar} className="size-16" />}
+          <h1>
+            <bdi>{q.data?.display_name || username}</bdi>
+          </h1>
+          {q.data && <Who p={q.data} />}
         </header>
 
         {q.isError ? (
@@ -71,10 +77,28 @@ function Profile() {
           </>
         )}
         <p className="public-foot muted small">
+          <Link to="/leaderboard">Leaderboard</Link>
+          {' · '}
           Tracked with TimeCodin, a self-hostable time tracker for WakaTime editor plugins.
         </p>
       </div>
     </main>
+  )
+}
+
+/** Who they are, in the words they chose, and how far they have come. */
+function Who({ p }: { p: PublicProfile }) {
+  const facts = [
+    p.display_name && p.username,
+    p.country && countryName(p.country),
+    p.level && `Level ${p.level.level}`,
+    p.streak && p.streak.current > 1 && `${p.streak.current}-day streak`,
+  ].filter(Boolean)
+  return (
+    <>
+      {facts.length > 0 && <p className="muted small">{facts.join(' · ')}</p>}
+      {p.bio && <p className="public-bio">{p.bio}</p>}
+    </>
   )
 }
 
@@ -94,6 +118,7 @@ function Body({ p }: { p: PublicProfile }) {
           )}
           .
         </p>
+        <p className="muted small">{label.range(p.start, p.end)}</p>
       </section>
       <Spark daily={p.daily} />
       <section className="section split two" aria-label="Languages and editors">
@@ -106,6 +131,13 @@ function Body({ p }: { p: PublicProfile }) {
           <Ledger items={p.editors} noun="editor" />
         </div>
       </section>
+      {p.level && p.achievements && (
+        <section className="section">
+          <SectionHead title="Achievements" />
+          <LevelBar level={p.level} />
+          <AchievementList items={p.achievements} />
+        </section>
+      )}
       {p.projects && (
         <section className="section">
           <SectionHead title="Projects" />

@@ -5,7 +5,7 @@ import { Setting } from '../../components/ui/setting'
 import { useAction } from '../../hooks/use-action'
 import { api, confirmFirst } from '../../lib/api'
 import { at } from '../../lib/format'
-import { identitiesQuery } from '../../lib/queries'
+import { identitiesQuery, meQuery, profileQuery } from '../../lib/queries'
 
 /** A new way to sign in is a way back into the account, so the server wants
  * a recent confirmation before the browser leaves for the provider. */
@@ -19,7 +19,9 @@ async function connect(provider: string) {
  * when the server offers at least one. */
 export function SignInMethods({ linked, failed }: { linked?: string; failed?: string }) {
   const { data } = useQuery(identitiesQuery)
-  const disconnect = useAction(api.unlinkIdentity, { refresh: [identitiesQuery.queryKey] })
+  const disconnect = useAction(api.unlinkIdentity, {
+    refresh: [identitiesQuery.queryKey, meQuery.queryKey, profileQuery.queryKey],
+  })
   if (!data?.providers.length) return null
   const name = (id: string) => data.providers.find((p) => p.id === id)?.name ?? id
 

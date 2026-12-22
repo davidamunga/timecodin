@@ -51,7 +51,7 @@ func routes(t *testing.T) [][2]string {
 // Routes anyone may call: signing in, public profiles, invite previews,
 // the unsubscribe link in report emails, and the install scripts, which a new
 // computer reads before it has a key.
-var openRoutes = regexp.MustCompile(`^/api/auth/(register|login|logout|config|2fa|verify|passkey|passkey/begin|forgot|reset|reset/peek|oauth/.*)$|^/api/public/|^/api/device/(start|poll)$|^/api/invites/\{token\}$|^/api/mail/unsubscribe$|^/install\.(sh|ps1)$|^/healthz$|^/metrics$`)
+var openRoutes = regexp.MustCompile(`^/api/auth/(register|login|logout|config|2fa|verify|passkey|passkey/begin|forgot|reset|reset/peek|oauth/.*)$|^/api/public/|^/api/device/(start|poll)$|^/api/(group-)?invites/\{token\}$|^/api/mail/unsubscribe$|^/install\.(sh|ps1)$|^/healthz$|^/metrics$`)
 
 func fill(path string) string {
 	r := strings.NewReplacer("{user}", "current", "{org}", "keyholder", "{provider}", "github", "{id}", "1",

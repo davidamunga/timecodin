@@ -2,6 +2,7 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { Masthead, SectionHead } from '../components/masthead'
+import { AboutYou } from '../features/account/about-you'
 import { ApiKey } from '../features/account/api-key'
 import { Computers } from '../features/account/computers'
 import { DeleteAccount } from '../features/account/delete-account'
@@ -53,6 +54,10 @@ function Account() {
         )}
       </Masthead>
 
+      <Part title="Profile">
+        <AboutYou me={me} />
+        <PublicProfile username={me.username} />
+      </Part>
       <Part title="Editor connection">
         <Computers />
         <ApiKey hasPassword={hasPassword} />
@@ -69,9 +74,6 @@ function Account() {
       </Part>
       <Part title="Weekly digest">
         <DigestSettings />
-      </Part>
-      <Part title="Public profile">
-        <PublicProfile username={me.username} />
       </Part>
       <Part title="Send time to another server">
         <Forwarding />

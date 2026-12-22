@@ -93,6 +93,7 @@ type Member struct {
 	Username string `json:"username"`
 	Role     Role   `json:"role"`
 	Joined   int64  `json:"joined_at"`
+	Avatar   int64  `json:"avatar,omitempty"` // version of their picture, 0 without one
 }
 
 type Team struct {
@@ -112,6 +113,7 @@ type TeamMember struct {
 	UserID   int64  `json:"-"`
 	Username string `json:"username"`
 	Role     string `json:"role"` // "lead" or "member"
+	Avatar   int64  `json:"avatar,omitempty"`
 }
 
 type Folder struct {
@@ -431,8 +433,42 @@ CREATE INDEX IF NOT EXISTS manual_entries_user_time ON manual_entries (user_id, 
 CREATE TABLE IF NOT EXISTS profiles (
 	user_id       BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
 	public        INTEGER NOT NULL DEFAULT 0,
-	show_projects INTEGER NOT NULL DEFAULT 0
+	show_projects INTEGER NOT NULL DEFAULT 0,
+	display_name  TEXT NOT NULL DEFAULT '',
+	bio           TEXT NOT NULL DEFAULT '',
+	country       TEXT NOT NULL DEFAULT '',
+	leaderboard   INTEGER NOT NULL DEFAULT 0,
+	plain_picture INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS board_bans (
+	user_id    BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+	created_at BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS avatars (
+	user_id    BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+	provider   TEXT NOT NULL,
+	image      TEXT NOT NULL,
+	updated_at BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS coding_groups (
+	id          {{ID}},
+	slug        TEXT NOT NULL UNIQUE,
+	name        TEXT NOT NULL,
+	search      TEXT NOT NULL, -- the name in lower case, which SQLite only does for ASCII
+	description TEXT NOT NULL DEFAULT '',
+	private     INTEGER NOT NULL DEFAULT 1,
+	invite_hash TEXT NOT NULL DEFAULT '',
+	created_at  BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS coding_groups_invite ON coding_groups(invite_hash);
+CREATE TABLE IF NOT EXISTS coding_group_members (
+	group_id  BIGINT NOT NULL REFERENCES coding_groups(id) ON DELETE CASCADE,
+	user_id   BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	role      TEXT NOT NULL,
+	joined_at BIGINT NOT NULL,
+	PRIMARY KEY (group_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS coding_group_members_user ON coding_group_members(user_id);
 CREATE TABLE IF NOT EXISTS forwards (
 	user_id    BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
 	url        TEXT NOT NULL,
@@ -467,6 +503,11 @@ var addedColumns = []struct{ table, column, def string }{
 	{"outbox", "kind", "TEXT NOT NULL DEFAULT 'account'"},
 	{"outbox", "html", "TEXT NOT NULL DEFAULT ''"},
 	{"outbox", "unsub", "TEXT NOT NULL DEFAULT ''"},
+	{"profiles", "display_name", "TEXT NOT NULL DEFAULT ''"},
+	{"profiles", "bio", "TEXT NOT NULL DEFAULT ''"},
+	{"profiles", "country", "TEXT NOT NULL DEFAULT ''"},
+	{"profiles", "leaderboard", "INTEGER NOT NULL DEFAULT 0"},
+	{"profiles", "plain_picture", "INTEGER NOT NULL DEFAULT 0"},
 }
 
 // addSQLiteColumns adds the missing addedColumns. SQLite has no ADD COLUMN
@@ -679,8 +720,8 @@ func (o *sqlOrgs) DeleteOrg(ctx context.Context, orgID int64) error {
 // ---- members ----
 
 func (o *sqlOrgs) Members(ctx context.Context, orgID int64) ([]Member, error) {
-	rows, err := o.db.QueryContext(ctx, o.q(`SELECT u.id, u.username, m.role, m.created_at
-		FROM org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = ?
+	rows, err := o.db.QueryContext(ctx, o.q(`SELECT u.id, u.username, m.role, m.created_at, `+avatarCol+`
+		FROM org_members m JOIN users u ON u.id = m.user_id `+avatarJoin+` WHERE m.org_id = ?
 		ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, u.username`), orgID)
 	if err != nil {
 		return nil, err
@@ -690,7 +731,7 @@ func (o *sqlOrgs) Members(ctx context.Context, orgID int64) ([]Member, error) {
 	for rows.Next() {
 		var m Member
 		var role string
-		if err := rows.Scan(&m.UserID, &m.Username, &role, &m.Joined); err != nil {
+		if err := rows.Scan(&m.UserID, &m.Username, &role, &m.Joined, &m.Avatar); err != nil {
 			return nil, err
 		}
 		m.Role = Role(role)
@@ -859,8 +900,8 @@ func (o *sqlOrgs) DeleteTeam(ctx context.Context, teamID int64) error {
 }
 
 func (o *sqlOrgs) TeamMembers(ctx context.Context, teamID int64) ([]TeamMember, error) {
-	rows, err := o.db.QueryContext(ctx, o.q(`SELECT u.id, u.username, m.role FROM team_members m
-		JOIN users u ON u.id = m.user_id WHERE m.team_id = ?
+	rows, err := o.db.QueryContext(ctx, o.q(`SELECT u.id, u.username, m.role, `+avatarCol+` FROM team_members m
+		JOIN users u ON u.id = m.user_id `+avatarJoin+` WHERE m.team_id = ?
 		ORDER BY CASE m.role WHEN 'lead' THEN 0 ELSE 1 END, u.username`), teamID)
 	if err != nil {
 		return nil, err
@@ -869,7 +910,7 @@ func (o *sqlOrgs) TeamMembers(ctx context.Context, teamID int64) ([]TeamMember, 
 	out := []TeamMember{}
 	for rows.Next() {
 		var m TeamMember
-		if err := rows.Scan(&m.UserID, &m.Username, &m.Role); err != nil {
+		if err := rows.Scan(&m.UserID, &m.Username, &m.Role, &m.Avatar); err != nil {
 			return nil, err
 		}
 		out = append(out, m)

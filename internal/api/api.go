@@ -114,12 +114,18 @@ type Server struct {
 	hashSlots chan struct{}
 
 	insightCache insightsCache
+	publicCache  insightsCache // for public pages, kept longer
+	board        boardCache
 	usage        *usage
 	// historySlots limits how many long histories are worked out at once.
 	historySlots chan struct{}
 	asks         *failureLimiter // people one account asks to join
 	hookTests    *failureLimiter // test messages one account sends
 	profileViews *failureLimiter // public profiles opened from one address
+	boardViews   *failureLimiter // rankings opened from one address or by one person
+	avatarTries  *failureLimiter // pictures copied for one person
+	avatarSlot   chan struct{}
+	newGroups    *failureLimiter // groups one account makes
 
 	forwardKick chan struct{}
 	mailKick    chan struct{}
@@ -141,7 +147,7 @@ type Server struct {
 }
 
 func New(s store.Store, log *slog.Logger, cfg Config) *Server {
-	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), passwordGuesses: newWindowLimiter(accountPasswords, failureWindow), codeGuesses: newWindowLimiter(accountCodes, codeWindow), passkeyStarts: newWindowLimiter(passkeyStartMax, failureWindow), signups: newWindowLimiter(signupMax, signupWindow), keyFails: newWindowLimiter(keyFailures, keyWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), mailKick: make(chan struct{}, 1), deviceStarts: newWindowLimiter(deviceStarts, time.Hour), deviceGuess: newWindowLimiter(deviceGuesses, 15*time.Minute), touched: map[string]time.Time{}, emailSends: newWindowLimiter(emailSendMax, emailSendWindow), metrics: newMetrics(), usage: newUsage(), historySlots: make(chan struct{}, 2), asks: newWindowLimiter(asksMax, asksWindow), hookTests: newWindowLimiter(10, time.Hour), profileViews: newWindowLimiter(60, time.Minute)}
+	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), passwordGuesses: newWindowLimiter(accountPasswords, failureWindow), codeGuesses: newWindowLimiter(accountCodes, codeWindow), passkeyStarts: newWindowLimiter(passkeyStartMax, failureWindow), signups: newWindowLimiter(signupMax, signupWindow), keyFails: newWindowLimiter(keyFailures, keyWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), mailKick: make(chan struct{}, 1), deviceStarts: newWindowLimiter(deviceStarts, time.Hour), deviceGuess: newWindowLimiter(deviceGuesses, 15*time.Minute), touched: map[string]time.Time{}, emailSends: newWindowLimiter(emailSendMax, emailSendWindow), metrics: newMetrics(), usage: newUsage(), historySlots: make(chan struct{}, 2), asks: newWindowLimiter(asksMax, asksWindow), hookTests: newWindowLimiter(10, time.Hour), profileViews: newWindowLimiter(60, time.Minute), publicCache: insightsCache{ttl: publicInsightsTTL}, boardViews: newWindowLimiter(120, time.Minute), avatarTries: newWindowLimiter(avatarTries, avatarAge), avatarSlot: make(chan struct{}, 1), newGroups: newWindowLimiter(groupsOwned, newGroupsWindow)}
 }
 
 type ctxKey struct{}
@@ -175,6 +181,9 @@ func (s *Server) Handler() http.Handler {
 	s.forwardRoutes(mux)
 	s.inviteRoutes(mux)
 	s.publicRoutes(mux)
+	s.avatarRoutes(mux)
+	s.boardRoutes(mux)
+	s.groupRoutes(mux)
 	s.insightsRoutes(mux)
 	s.mailReportRoutes(mux)
 	s.rulesRoutes(mux)
@@ -416,7 +425,7 @@ func (s *Server) logging(next http.Handler) http.Handler {
 // logPath leaves the secret part of an invite link out of the log: whoever
 // holds it can join.
 func logPath(p string) string {
-	for _, pre := range []string{"/api/invites/", "/join/"} {
+	for _, pre := range []string{"/api/invites/", "/api/group-invites/", "/join/", "/groups/join/"} {
 		if rest, ok := strings.CutPrefix(p, pre); ok && rest != "" {
 			_, after, more := strings.Cut(rest, "/")
 			if more {

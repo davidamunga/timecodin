@@ -8,7 +8,7 @@ import { FormError } from '../../components/ui/feedback'
 import { useAction } from '../../hooks/use-action'
 import { type AdminUser, api } from '../../lib/api'
 import { at } from '../../lib/format'
-import { adminQuery } from '../../lib/queries'
+import { adminQuery, keys } from '../../lib/queries'
 
 export function UserRow({ user: u }: { user: AdminUser }) {
   return (
@@ -29,6 +29,11 @@ export function UserRow({ user: u }: { user: AdminUser }) {
           {u.demo && (
             <Chip variant="caption" color="neutral">
               Demo
+            </Chip>
+          )}
+          {u.off_leaderboard && (
+            <Chip variant="caption" color="neutral">
+              Off leaderboard
             </Chip>
           )}
           {u.two_factor && (
@@ -66,9 +71,21 @@ function UserActions({ user: u }: { user: AdminUser }) {
 
 function Choices({ user: u, onStep }: { user: AdminUser; onStep: (s: Step) => void }) {
   const reset = useAction(() => api.adminResetTwoFactor(u.id), { refresh: [adminQuery.queryKey] })
+  const board = useAction(() => api.adminLeaderboard(u.id, !u.off_leaderboard), {
+    refresh: [adminQuery.queryKey, keys.leaderboard],
+  })
   return (
     <>
       <div className="inline-form">
+        <LinkButton
+          variant="secondary"
+          size="small"
+          aria-label={`${u.off_leaderboard ? 'Allow' : 'Keep'} ${u.username} ${u.off_leaderboard ? 'on' : 'off'} the leaderboard`}
+          disabled={board.busy}
+          onClick={() => board.run()}
+        >
+          {u.off_leaderboard ? 'Allow on leaderboard' : 'Keep off leaderboard'}
+        </LinkButton>
         <LinkButton
           variant="secondary"
           size="small"
@@ -102,7 +119,7 @@ function Choices({ user: u, onStep }: { user: AdminUser; onStep: (s: Step) => vo
           Delete
         </LinkButton>
       </div>
-      <FormError>{reset.error}</FormError>
+      <FormError>{reset.error ?? board.error}</FormError>
     </>
   )
 }
