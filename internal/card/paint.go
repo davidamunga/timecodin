@@ -111,10 +111,6 @@ func (p *painter) text(s string, t typeface, size, x, y float64, c color.Color) 
 	})
 }
 
-func (p *painter) middle(s string, t typeface, size, y float64, c color.Color) {
-	p.text(s, t, size, (Width-p.width(s, t, size))/2, y, c)
-}
-
 // cut shortens text to a width.
 func (p *painter) cut(s string, t typeface, size, wide float64) string {
 	if p.width(s, t, size) <= wide {
@@ -127,52 +123,15 @@ func (p *painter) cut(s string, t typeface, size, wide float64) string {
 	return strings.TrimRight(string(r), " ") + "…"
 }
 
-// fit finds the largest size at which text takes no more than so many lines,
-// and cuts it when even the smallest is too large.
-func (p *painter) fit(s string, t typeface, from, to, wide float64, most int) (float64, []string) {
+// fit finds the largest size at which text fits on a line, and cuts it when
+// even the smallest is too large.
+func (p *painter) fit(s string, t typeface, from, to, wide float64) (string, float64) {
 	for size := from; size > to; size -= 4 {
-		if lines, ok := p.wrap(s, t, size, wide); ok && len(lines) <= most {
-			return size, lines
+		if p.width(s, t, size) <= wide {
+			return s, size
 		}
 	}
-	lines, _ := p.wrap(s, t, to, wide)
-	if len(lines) > most {
-		lines = append(lines[:most-1], strings.Join(lines[most-1:], " "))
-	}
-	for i := range lines {
-		lines[i] = p.cut(lines[i], t, to, wide)
-	}
-	return to, lines
-}
-
-// wrap breaks text into the fewest lines and evens out their lengths. It
-// says whether every word fits.
-func (p *painter) wrap(s string, t typeface, size, wide float64) ([]string, bool) {
-	words := strings.Fields(s)
-	try := func(wide float64) (lines []string, ok bool) {
-		ok = true
-		for _, w := range words {
-			if n := len(lines); n > 0 && p.width(lines[n-1]+" "+w, t, size) <= wide {
-				lines[n-1] += " " + w
-			} else {
-				lines = append(lines, w)
-			}
-			ok = ok && p.width(w, t, size) <= wide
-		}
-		return lines, ok
-	}
-	lines, ok := try(wide)
-	if len(lines) == 0 {
-		return []string{""}, true
-	}
-	for w := wide - 20; ok && w > 0; w -= 20 {
-		even, fits := try(w)
-		if !fits || len(even) > len(lines) {
-			break
-		}
-		lines = even
-	}
-	return lines, ok
+	return p.cut(s, t, to, wide), to
 }
 
 // shape fills everywhere dist is negative, with soft edges. dist is how far
@@ -249,10 +208,6 @@ func bracePoints(x, y, w, h float64, right bool) []point {
 	return out
 }
 
-func (p *painter) brace(x, y, w, h, thick float64, right bool) {
-	p.stroke(bracePoints(x, y, w, h, right), thick, accent)
-}
-
 // wordmark is the logo with the name beside it.
 func (p *painter) wordmark(x, y, size float64) {
 	k := size / 92
@@ -261,37 +216,4 @@ func (p *painter) wordmark(x, y, size float64) {
 	c := point{x + 50*k, y + 46*k}
 	p.stroke([]point{{c.x, c.y - 28*k}, c, {c.x + 19*k, c.y + 12*k}}, 9*k, accent)
 	p.text("timecodin", mono, size*0.72, x+size*1.42, y+size*0.74, ink)
-}
-
-// portrait draws a square picture in a circle.
-func (p *painter) portrait(img image.Image, x, y, size float64) {
-	b := img.Bounds()
-	r := size / 2
-	for py := int(y); py < int(y+size); py++ {
-		for px := int(x); px < int(x+size); px++ {
-			fx, fy := float64(px)+0.5-x, float64(py)+0.5-y
-			a := min(1, r+0.5-math.Hypot(fx-r, fy-r))
-			if a <= 0 {
-				continue
-			}
-			c := smooth(img, float64(b.Min.X)+fx/size*float64(b.Dx())-0.5, float64(b.Min.Y)+fy/size*float64(b.Dy())-0.5)
-			blend(p.img, px, py, c, a*float64(c.A)/255)
-		}
-	}
-}
-
-// smooth is the colour between the four pixels around a place.
-func smooth(img image.Image, x, y float64) color.RGBA {
-	b := img.Bounds()
-	x0, y0 := math.Floor(x), math.Floor(y)
-	var sum [4]float64
-	for _, d := range [4]point{{0, 0}, {1, 0}, {0, 1}, {1, 1}} {
-		w := math.Abs(1-d.x-(x-x0)) * math.Abs(1-d.y-(y-y0))
-		at := color.NRGBAModel.Convert(img.At(
-			max(b.Min.X, min(b.Max.X-1, int(x0+d.x))), max(b.Min.Y, min(b.Max.Y-1, int(y0+d.y))))).(color.NRGBA)
-		for i, v := range [4]uint8{at.R, at.G, at.B, at.A} {
-			sum[i] += w * float64(v)
-		}
-	}
-	return color.RGBA{uint8(sum[0] + 0.5), uint8(sum[1] + 0.5), uint8(sum[2] + 0.5), uint8(sum[3] + 0.5)}
 }

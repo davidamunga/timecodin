@@ -75,7 +75,6 @@ type Store interface {
 	Invites(ctx context.Context, orgID int64) ([]Invite, error)
 	DeleteInvite(ctx context.Context, orgID, id int64) error
 	InviteByToken(ctx context.Context, token string) (Invite, error)
-	InviteByHash(ctx context.Context, hash string) (Invite, error)
 	AcceptInvite(ctx context.Context, token string, userID int64) (Invite, bool, error)
 
 	// Asking people to join by username (see JoinRequest).
@@ -109,7 +108,6 @@ type Store interface {
 	CreateGroup(ctx context.Context, owner int64, g Group) (Group, error)
 	GroupBySlug(ctx context.Context, slug string) (Group, error)
 	GroupByInvite(ctx context.Context, token string) (Group, error)
-	GroupByInviteHash(ctx context.Context, hash string) (Group, error)
 	NewGroupInvite(ctx context.Context, groupID int64) (string, error)
 	UpdateGroup(ctx context.Context, g Group) error
 	DeleteGroup(ctx context.Context, groupID int64) error

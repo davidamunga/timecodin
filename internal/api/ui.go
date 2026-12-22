@@ -41,6 +41,8 @@ func (s *Server) spa() http.Handler {
 		if strings.HasPrefix(name, "assets/") {
 			// Filenames carry a content hash, so they can be cached forever.
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else if strings.HasPrefix(name, "share/") {
+			w.Header().Set("Cache-Control", "public, max-age=86400")
 		} else {
 			w.Header().Set("Cache-Control", "no-cache")
 		}

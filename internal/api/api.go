@@ -125,7 +125,7 @@ type Server struct {
 	boardViews   *failureLimiter // rankings opened from one address or by one person
 	avatarTries  *failureLimiter // pictures copied for one person
 	avatarSlot   chan struct{}
-	pageViews    *failureLimiter // pages and link pictures that need looking up, for one address
+	pageViews    *failureLimiter // pages and leaderboard pictures that need looking up, for one address
 	cards        cardCache
 	newGroups    *failureLimiter // groups one account makes
 

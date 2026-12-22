@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"html"
+	"image"
 	"image/png"
 	"io"
 	"log/slog"
 	"net/http/httptest"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -51,6 +53,14 @@ func TestLinkPreviews(t *testing.T) {
 	st := openTestStore(t)
 	t.Cleanup(func() { st.Close() })
 	ui := fstest.MapFS{"_shell.html": {Data: []byte("<html><head>" + plainTitle + "</head></html>")}}
+	var blank bytes.Buffer
+	png.Encode(&blank, image.NewGray(image.Rect(0, 0, 1200, 630)))
+	for _, name := range []string{"home", "profile", "group", "invite", "open"} {
+		if _, err := os.Stat("../../web/public/share/" + name + ".png"); err != nil {
+			t.Error(err)
+		}
+		ui["share/"+name+".png"] = &fstest.MapFile{Data: blank.Bytes()}
+	}
 	srv := httptest.NewServer(New(st, slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Config{AllowSignup: true, UI: ui, PublicURL: "https://time.example"}).Handler())
 	t.Cleanup(srv.Close)
@@ -122,9 +132,14 @@ func TestLinkPreviews(t *testing.T) {
 			t.Errorf("%s: picture %s: %v", path, picture, err)
 		}
 	}
-	for _, picture := range []string{"/share/u/quiet.png", "/share/u/nobody.png", "/share/groups/" + closed + ".png", "/share/invite/group/.png",
-		"/share/invite/group/" + link.Token + ".png", "/share/leaderboard/buy-my-pills.png", "/share/u/ada", "/share/other.png"} {
+	for _, picture := range []string{"/share/leaderboard/buy-my-pills.png", "/share/leaderboard/kenya"} {
 		anon.must(404, "GET", picture, "")
+	}
+	// Only a leaderboard with someone on it is drawn.
+	for path, drawn := range map[string]bool{"/share/leaderboard.png": true, "/share/leaderboard/kenya/go.png": true, "/share/leaderboard/japan.png": false} {
+		if got := anon.must(200, "GET", path, "") != blank.String(); got != drawn {
+			t.Errorf("%s: drawn %v", path, got)
+		}
 	}
 
 	var urls struct {

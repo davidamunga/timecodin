@@ -21,7 +21,7 @@ import (
 type pageHead struct {
 	title, description string
 	path               string // the one address this page should be known by
-	picture            string // below /share
+	picture            string // below /share; fixed, but for leaderboards
 	alt                string // the picture in words
 	hidden             bool   // from search engines
 	data               map[string]any
@@ -108,19 +108,12 @@ func (s *Server) personHead(r *http.Request, name string) (pageHead, bool) {
 		about = sentence(p.Bio)
 	}
 	about += "See how much " + who + " codes, in which languages and editors."
-	if in, err := s.publicInsights(r.Context(), u.ID); err == nil {
-		about += " Level " + strconv.Itoa(in.Level.Level)
-		if in.Streak.Current > 1 {
-			about += ", on a " + strconv.Itoa(in.Streak.Current) + "-day streak"
-		}
-		about += "."
-	}
 	person := map[string]any{"@type": "Person", "name": who, "alternateName": u.Username}
 	if p.Bio != "" {
 		person["description"] = p.Bio
 	}
 	at := "/u/" + u.Username
-	return pageHead{title: who + "’s coding time", description: about, path: at, picture: at + ".png", alt: who + "’s coding time over the last 30 days",
+	return pageHead{title: who + "’s coding time", description: about, path: at, picture: "/profile.png", alt: "Every hour of code, on the record.",
 		data: map[string]any{"@type": "ProfilePage", "mainEntity": person}}, true
 }
 
@@ -130,11 +123,8 @@ func (s *Server) groupHead(r *http.Request, slug string) (pageHead, bool) {
 		return pageHead{}, false
 	}
 	at := "/groups/" + g.Slug
-	return pageHead{title: "Join " + g.Name, description: groupAbout(g), path: at, picture: at + ".png", alt: "You’re invited to " + g.Name}, true
+	return pageHead{title: "Join " + g.Name, description: groupAbout(g), path: at, picture: "/group.png", alt: "You’re invited."}, true
 }
-
-// An invite's picture has an address too, which ends up with whoever shows
-// the preview. So it has the hash of the secret in it, never the secret.
 
 func (s *Server) groupInviteHead(r *http.Request, token string) (pageHead, bool) {
 	g, err := s.store.GroupByInvite(r.Context(), token)
@@ -142,7 +132,7 @@ func (s *Server) groupInviteHead(r *http.Request, token string) (pageHead, bool)
 		return pageHead{}, false
 	}
 	title := "You’re invited to " + g.Name
-	return pageHead{title: title, description: groupAbout(g), picture: "/invite/group/" + store.HashToken(token) + ".png", alt: title, hidden: true}, true
+	return pageHead{title: title, description: groupAbout(g), picture: "/group.png", alt: "You’re invited.", hidden: true}, true
 }
 
 func (s *Server) inviteHead(r *http.Request, token string) (pageHead, bool) {
@@ -155,7 +145,7 @@ func (s *Server) inviteHead(r *http.Request, token string) (pageHead, bool) {
 		return pageHead{}, false
 	}
 	title := "You’re invited to join " + org.Name
-	return pageHead{title: title, picture: "/invite/team/" + store.HashToken(token) + ".png", alt: title, hidden: true,
+	return pageHead{title: title, picture: "/invite.png", alt: "Your team saved you a seat.", hidden: true,
 		description: "Track your coding time together with " + org.Name + ". Your time stays yours; the organization sees totals."}, true
 }
 

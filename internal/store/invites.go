@@ -92,13 +92,7 @@ func (o *sqlOrgs) DeleteInvite(ctx context.Context, orgID, id int64) error {
 
 // InviteByToken finds an invite and says whether it can still be used.
 func (o *sqlOrgs) InviteByToken(ctx context.Context, token string) (Invite, error) {
-	return o.InviteByHash(ctx, HashToken(token))
-}
-
-// InviteByHash is InviteByToken for someone who may know of an invite but
-// not use it.
-func (o *sqlOrgs) InviteByHash(ctx context.Context, hash string) (Invite, error) {
-	inv, err := scanInvite(o.db.QueryRowContext(ctx, o.q(inviteSelect+` WHERE i.token_hash = ?`), hash))
+	inv, err := scanInvite(o.db.QueryRowContext(ctx, o.q(inviteSelect+` WHERE i.token_hash = ?`), hashKey(token)))
 	if err != nil {
 		return Invite{}, err
 	}
