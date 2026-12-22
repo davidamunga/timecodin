@@ -3,7 +3,7 @@
 // that invalidates one always names the same key the reader used.
 
 import { infiniteQueryOptions, keepPreviousData, queryOptions, skipToken } from '@tanstack/react-query'
-import { api } from './api'
+import { api, type BoardDays } from './api'
 import type { Period } from './period'
 
 export const keys = {
@@ -11,12 +11,26 @@ export const keys = {
   summaries: (org?: string) => (org ? ['summaries', org] : ['summaries']),
   /** Every view of a person's public page. */
   public: ['public'],
+  /** Every view of the leaderboard. */
+  leaderboard: ['leaderboard'],
+  /** The lists of groups, and every group's page. */
+  groups: ['groups'],
   /** Every project page. */
   project: ['project'],
 }
 
 /** Everything that changes when recorded time is renamed, hidden or added. */
-export const timeKeys = [['rules'], ['entries'], ['insights'], ['summaries'], ['project'], ['projects'], ['public']]
+export const timeKeys = [
+  ['rules'],
+  ['entries'],
+  ['insights'],
+  ['summaries'],
+  ['project'],
+  ['projects'],
+  ['public'],
+  ['leaderboard'],
+  ['groups'],
+]
 
 // Who is here
 export const meQuery = queryOptions({ queryKey: ['me'], queryFn: api.me, staleTime: 5 * 60_000 })
@@ -53,6 +67,35 @@ export const publicProfileQuery = (username: string, days: number) =>
     placeholderData: keepPreviousData,
     retry: false,
   })
+
+// People outside your organizations. While the server is still adding up
+// someone's time, ask again.
+const whilePending = {
+  refetchInterval: (q: { state: { data?: { pending: boolean } } }) => (q.state.data?.pending ? 3000 : false),
+} as const
+export const leaderboardQuery = (days: BoardDays, country?: string, language?: string) =>
+  queryOptions({
+    queryKey: ['leaderboard', days, country ?? '', language ?? ''],
+    queryFn: () => api.leaderboard(days, country, language),
+    placeholderData: keepPreviousData,
+    ...whilePending,
+  })
+export const groupsQuery = (search: string) =>
+  queryOptions({
+    queryKey: ['groups', 'list', search],
+    queryFn: () => api.groups(search),
+    placeholderData: keepPreviousData,
+  })
+export const groupQuery = (slug: string, days: BoardDays) =>
+  queryOptions({
+    queryKey: ['groups', 'one', slug, days],
+    queryFn: () => api.group(slug, days),
+    // Another period of the same group may stay up meanwhile; another group may not.
+    placeholderData: (prev) => (prev?.group.slug === slug ? prev : undefined),
+    ...whilePending,
+  })
+export const groupInviteQuery = (token: string) =>
+  queryOptions({ queryKey: ['group-invite', token], queryFn: () => api.peekGroupInvite(token), retry: false })
 
 // Links and codes, checked once and not kept
 export const deviceQuery = (code: string) =>

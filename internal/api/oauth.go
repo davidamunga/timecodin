@@ -175,6 +175,7 @@ func loginError(w http.ResponseWriter, r *http.Request, code string) {
 
 type outsideUser struct {
 	Subject, Login, Email string
+	Picture               string // address of their picture, if the provider gives one
 }
 
 func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
@@ -257,6 +258,7 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 			}
 			dest = "/o/" + url.PathEscape(u.Username) + "/account?link_error=" + url.QueryEscape(p.ID)
 		} else {
+			s.copyAvatar(u.ID, p.ID, who.Picture)
 			s.notify(r, u.ID, p.Name+" connected", "Signing in with "+p.Name+" was connected to your account.")
 		}
 		http.Redirect(w, r, dest, http.StatusFound)
@@ -287,6 +289,7 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 		loginError(w, r, "provider_failed")
 		return
 	}
+	s.copyAvatar(u.ID, p.ID, who.Picture)
 	s.finishLogin(w, r, u, true)
 }
 
@@ -332,14 +335,15 @@ func (s *Server) exchange(r *http.Request, p *OAuthProvider, code, verifier stri
 
 	if p.github {
 		var gh struct {
-			ID    int64  `json:"id"`
-			Login string `json:"login"`
-			Email string `json:"email"`
+			ID     int64  `json:"id"`
+			Login  string `json:"login"`
+			Email  string `json:"email"`
+			Avatar string `json:"avatar_url"`
 		}
 		if err := get(p.UserURL, &gh); err != nil || gh.ID == 0 {
 			return outsideUser{}, fmt.Errorf("github user: %v", err)
 		}
-		return outsideUser{Subject: strconv.FormatInt(gh.ID, 10), Login: gh.Login, Email: gh.Email}, nil
+		return outsideUser{Subject: strconv.FormatInt(gh.ID, 10), Login: gh.Login, Email: gh.Email, Picture: gh.Avatar}, nil
 	}
 	var info struct {
 		Sub      string `json:"sub"`
@@ -347,6 +351,7 @@ func (s *Server) exchange(r *http.Request, p *OAuthProvider, code, verifier stri
 		Verified *bool  `json:"email_verified"`
 		Username string `json:"preferred_username"`
 		Nickname string `json:"nickname"`
+		Picture  string `json:"picture"`
 	}
 	if err := get(p.UserURL, &info); err != nil || info.Sub == "" {
 		return outsideUser{}, fmt.Errorf("userinfo: %v", err)
@@ -358,7 +363,7 @@ func (s *Server) exchange(r *http.Request, p *OAuthProvider, code, verifier stri
 	if login == "" && (info.Verified == nil || *info.Verified) {
 		login, _, _ = strings.Cut(info.Email, "@")
 	}
-	return outsideUser{Subject: info.Sub, Login: login, Email: info.Email}, nil
+	return outsideUser{Subject: info.Sub, Login: login, Email: info.Email, Picture: info.Picture}, nil
 }
 
 var notSlug = regexp.MustCompile(`[^a-z0-9_-]+`)

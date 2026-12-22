@@ -6,36 +6,55 @@ import { Setting } from '../../components/ui/setting'
 import { SwitchField } from '../../components/ui/switch-field'
 import { useAction } from '../../hooks/use-action'
 import { api } from '../../lib/api'
-import { profileQuery } from '../../lib/queries'
+import { keys, profileQuery } from '../../lib/queries'
 
+/** Who can see your time: your page, the leaderboard and the badge. */
 export function PublicProfile({ username }: { username: string }) {
   const qc = useQueryClient()
   const q = useQuery(profileQuery)
-  const save = useAction(api.setProfile, { onSuccess: (p) => qc.setQueryData(profileQuery.queryKey, p) })
-  const p = save.pending ?? q.data ?? { public: false, show_projects: false }
+  const save = useAction(api.setProfile, {
+    onSuccess: (p) => qc.setQueryData(profileQuery.queryKey, p),
+    refresh: [keys.leaderboard, keys.groups, keys.public],
+  })
+  const p = q.data && { ...q.data, ...save.pending }
+  const shared = !!p?.public
 
   return (
     <>
       <Setting
         title="Share my coding time"
-        about="Turns on a public page and a README badge with your totals, languages and editors. Nothing is public until you switch this on."
+        about="Turns on a public page and a README badge with your totals, languages, editors, level and achievements. Nothing is public until you switch this on."
       >
         <SwitchField
           label="Share my coding time"
-          checked={p.public}
-          disabled={!q.data}
-          onChange={(v) => save.run({ public: v, show_projects: v && p.show_projects })}
+          checked={shared}
+          disabled={!p}
+          onChange={(v) => save.run(v ? { public: true } : { public: false, show_projects: false, leaderboard: false })}
         >
-          {p.public ? 'Public' : 'Private'}
+          {shared ? 'Public' : 'Private'}
         </SwitchField>
-        {p.public && (
-          <CheckField checked={p.show_projects} onChange={(v) => save.run({ ...p, show_projects: v })}>
+        {shared && (
+          <CheckField checked={!!p?.show_projects} onChange={(v) => save.run({ show_projects: v })}>
             Also show project names
           </CheckField>
         )}
         <FormError>{save.error}</FormError>
       </Setting>
-      {p.public && <Badge username={username} withProjects={p.show_projects} />}
+      <Setting
+        title="Leaderboard"
+        about="Ranks you with everyone else who joined, by time coded in the last 7 or 30 days. Anyone can see it. Needs a public page."
+      >
+        <SwitchField
+          label="Be on the leaderboard"
+          checked={!!p?.leaderboard}
+          disabled={!shared}
+          onChange={(v) => save.run({ leaderboard: v })}
+        >
+          {p?.leaderboard ? 'On the leaderboard' : 'Not on it'}
+        </SwitchField>
+        {p?.off_leaderboard && <p>The server’s admin keeps this account off the leaderboard.</p>}
+      </Setting>
+      {shared && <Badge username={username} withProjects={!!p?.show_projects} />}
     </>
   )
 }

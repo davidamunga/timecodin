@@ -10,6 +10,7 @@ import { CredentialsForm, type Mode } from '../features/auth/credentials-form'
 import { DemoPanel } from '../features/auth/demo-panel'
 import { KeyReveal } from '../features/auth/key-reveal'
 import { OutsideSignIn } from '../features/auth/outside-sign-in'
+import { useTitle } from '../hooks/use-title'
 import { api } from '../lib/api'
 import { passkeysWork } from '../lib/passkey'
 
@@ -20,8 +21,9 @@ const safeNext = (v: unknown) => (typeof v === 'string' && /^\/(?![/\\])[^\\\x00
 export const Route = createFileRoute('/login')({
   validateSearch: (
     s: Record<string, unknown>,
-  ): { next?: string; error?: string; challenge?: string; reset?: boolean } => ({
+  ): { next?: string; error?: string; challenge?: string; reset?: boolean; signup?: boolean } => ({
     reset: s.reset === true || s.reset === 'true' || s.reset === 1 ? true : undefined,
+    signup: s.signup === true || undefined,
     next: safeNext(s.next),
     error: typeof s.error === 'string' ? s.error : undefined,
     challenge: typeof s.challenge === 'string' ? s.challenge : undefined,
@@ -53,11 +55,12 @@ const OUTSIDE_ERRORS: Record<string, string> = {
 
 function Login() {
   const config = Route.useLoaderData()
-  const { next, error, challenge: fromProvider, reset } = Route.useSearch()
+  const { next, error, challenge: fromProvider, reset, signup } = Route.useSearch()
   const navigate = useNavigate()
+  useTitle('TimeCodin: see where your coding time goes')
   const router = useRouter()
   const qc = useQueryClient()
-  const [mode, setMode] = useState<Mode>('signin')
+  const [mode, setMode] = useState<Mode>(signup && config.signup ? 'signup' : 'signin')
   const [challenge, setChallenge] = useState<string | null>(fromProvider ?? null)
   const [newKey, setNewKey] = useState<string | null>(null)
   const goIn = () => {

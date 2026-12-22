@@ -91,9 +91,34 @@ type Store interface {
 	LeaderboardOptOuts(ctx context.Context, orgID int64) (map[int64]bool, error)
 	SetLeaderboardOptOut(ctx context.Context, orgID, userID int64, out bool) error
 
-	// Public profile and badge settings.
+	// Public profile, badge and leaderboard settings.
 	Profile(ctx context.Context, userID int64) (Profile, error)
 	SetProfile(ctx context.Context, userID int64, p Profile) error
+	BoardPeople(ctx context.Context) ([]Person, error)
+	BoardBans(ctx context.Context) (map[int64]bool, error)
+	SetBoardBan(ctx context.Context, userID int64, banned bool) error
+
+	// Pictures copied from the account someone signs in with.
+	Avatar(ctx context.Context, userID int64) (Avatar, error)
+	SetAvatar(ctx context.Context, userID int64, a Avatar) error
+	AvatarVersion(ctx context.Context, userID int64) (int64, error)
+	CanSeeAvatar(ctx context.Context, viewer, owner int64) (bool, error)
+
+	// Groups: people who compare coding time, outside any organization.
+	CreateGroup(ctx context.Context, owner int64, g Group) (Group, error)
+	GroupBySlug(ctx context.Context, slug string) (Group, error)
+	GroupByInvite(ctx context.Context, token string) (Group, error)
+	NewGroupInvite(ctx context.Context, groupID int64) (string, error)
+	UpdateGroup(ctx context.Context, g Group) error
+	DeleteGroup(ctx context.Context, groupID int64) error
+	UserGroups(ctx context.Context, userID int64) ([]Group, error)
+	PublicGroups(ctx context.Context, search string, limit int) ([]Group, error)
+	OwnedGroups(ctx context.Context, userID int64) (int, error)
+	GroupRole(ctx context.Context, groupID, userID int64) (string, error)
+	GroupPeople(ctx context.Context, groupID int64) ([]Person, error)
+	JoinGroup(ctx context.Context, groupID, userID int64) error
+	LeaveGroup(ctx context.Context, groupID, userID int64) error
+	SetGroupRemoved(ctx context.Context, groupID, userID int64, removed bool) error
 
 	// Goals, streak rules and the weekly digest.
 	Prefs(ctx context.Context, userID int64) (Prefs, error)
@@ -104,7 +129,6 @@ type Store interface {
 	SetProjectGoal(ctx context.Context, userID int64, project string, weeklyMinutes int) error
 
 	ProjectSpans(ctx context.Context, userID int64) ([]ProjectSpan, error)
-	PublicUsers(ctx context.Context) ([]PublicUser, error)
 
 	UserByID(ctx context.Context, id int64) (User, error)
 	GoalAlerts(ctx context.Context, userID int64) (off bool, sentWeek string, err error)

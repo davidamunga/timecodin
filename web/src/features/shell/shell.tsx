@@ -7,24 +7,27 @@ import { Chip } from '@/components/base/badges/chip'
 import { Button } from '@/components/base/buttons/button'
 import { Kbd } from '@/components/base/kbd/kbd'
 import { Wordmark } from '../../components/logo'
+import { PersonAvatar } from '../../components/person-avatar'
 import { SourceNote } from '../../components/source-note'
 import { api, type OrgListItem } from '../../lib/api'
 import { cycleTheme, setHelp, setPalette, ui } from '../../lib/store'
 import { HelpSheet } from './help-sheet'
 import { OrgSwitcher } from './org-switcher'
 import { Palette } from './palette'
-import { sectionsFor } from './sections'
+import { SectionNav } from './section-nav'
 
 const THEME_LABEL = { system: 'Auto', light: 'Light', dark: 'Dark' } as const
 
 export function Shell({
   username,
+  avatar,
   demo,
   org,
   orgs,
   children,
 }: {
   username: string
+  avatar?: number
   demo?: boolean
   org: OrgListItem
   orgs: OrgListItem[]
@@ -51,6 +54,8 @@ export function Shell({
   useHotkey(['G', 'O'], () => go('/o/$org'))
   useHotkey(['G', 'I'], () => go('/o/$org/agents'))
   useHotkey(['G', 'F'], () => go('/o/$org/folders'))
+  useHotkey(['G', 'L'], () => go('/o/$org/leaderboard'))
+  useHotkey(['G', 'R'], () => go('/o/$org/groups'))
   useHotkey(['G', 'S'], () => go('/o/$org/settings'))
   useHotkey(['G', 'A'], () => go('/o/$org/account'))
   useHotkey(['G', 'T'], () => go('/o/$org/teams'), { enabled: !org.personal })
@@ -70,8 +75,9 @@ export function Shell({
           <OrgSwitcher org={org} orgs={orgs} />
 
           <div className="top-tools">
-            <Link to="/o/$org/account" params={{ org: org.slug }} className="who-name" title="Account">
-              {username}
+            <Link to="/o/$org/account" params={{ org: org.slug }} className="person who-name" title="Account">
+              <PersonAvatar username={username} version={avatar} size="sm" />
+              <span className="max-sm:sr-only">{username}</span>
             </Link>
             {demo && (
               <Chip variant="caption" color="neutral" title="Changes are turned off for the shared demo account">
@@ -104,14 +110,7 @@ export function Shell({
           </div>
         </div>
 
-        <nav className="nav" aria-label="Sections">
-          {sectionsFor(org).map((s) => (
-            // The router sets aria-current="page" itself; overview must match exactly.
-            <Link key={s.key} to={s.to} params={params} activeOptions={{ exact: s.key === 'overview' }}>
-              {s.label}
-            </Link>
-          ))}
-        </nav>
+        <SectionNav org={org} />
       </header>
 
       {/* biome-ignore lint/correctness/useUniqueElementIds: the one page landmark, and the target of the skip link */}

@@ -41,6 +41,7 @@ export const label = {
   weekday: (iso: string) => weekdayOnly.format(parseDay(iso)),
   monthDay: (iso: string) => monthDay.format(parseDay(iso)),
   long: (iso: string) => longDay.format(parseDay(iso)),
+  full: (iso: string) => fullDate.format(parseDay(iso)),
   range: (start: string, end: string) => `${monthDay.format(parseDay(start))} – ${monthDay.format(parseDay(end))}`,
 }
 

@@ -15,6 +15,7 @@ import { ProjectsTable } from './projects-table'
 import { Standings } from './standings'
 import { Facts, Hero } from './summary'
 import { TimeViews } from './time-views'
+import { YourLevel } from './your-level'
 
 /** Everything the overview says about a period that has time in it. */
 export function Report({
@@ -50,6 +51,7 @@ export function Report({
       {insights && <Patterns insights={insights} title={org.personal ? 'Patterns' : 'Your patterns'} />}
       {s.lines && s.lines.ai + s.lines.human > 0 && <LineSplit lines={s.lines} trend={long?.lines} />}
       <ActivityGrid slug={org.slug} />
+      <YourLevel />
       <Milestones />
     </>
   )

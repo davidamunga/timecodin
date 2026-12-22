@@ -15,11 +15,25 @@ import (
 // records, rhythm and milestones. They read the user's whole history, so the
 // result is kept for a short while.
 
-const insightsTTL = 30 * time.Second
+const (
+	insightsTTL       = 30 * time.Second
+	publicInsightsTTL = 10 * time.Minute
+)
 
 type insightsCache struct {
 	mu      sync.Mutex
+	ttl     time.Duration // insightsTTL when zero
 	entries map[string]cachedInsights
+	seq     uint64
+	changes map[int64]uint64 // when a user's results were last dropped
+}
+
+// version tells put whether a user's results were dropped while new ones were
+// being worked out.
+func (c *insightsCache) version(userID int64) uint64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.changes[userID]
 }
 
 type cachedInsights struct {
@@ -31,15 +45,22 @@ func (c *insightsCache) get(key string) (heartbeat.Insights, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e, ok := c.entries[key]
-	if !ok || time.Since(e.at) > insightsTTL {
+	ttl := c.ttl
+	if ttl == 0 {
+		ttl = insightsTTL
+	}
+	if !ok || time.Since(e.at) > ttl {
 		return heartbeat.Insights{}, false
 	}
 	return e.data, true
 }
 
-func (c *insightsCache) put(key string, v heartbeat.Insights) {
+func (c *insightsCache) put(key string, v heartbeat.Insights, userID int64, version uint64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.changes[userID] != version {
+		return // worked out from what counted before
+	}
 	if c.entries == nil || len(c.entries) > 5000 {
 		c.entries = map[string]cachedInsights{}
 	}
@@ -50,11 +71,29 @@ func (c *insightsCache) put(key string, v heartbeat.Insights) {
 func (c *insightsCache) forget(userID int64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.changes == nil || len(c.changes) > 5000 {
+		c.changes = map[int64]uint64{}
+	}
+	c.seq++
+	c.changes[userID] = c.seq
 	p := strconv.FormatInt(userID, 10) + "|"
 	for k := range c.entries {
 		if len(k) >= len(p) && k[:len(p)] == p {
 			delete(c.entries, k)
 		}
+	}
+}
+
+// forgetInsights drops everything kept about a user's time, after they
+// changed what counts.
+func (s *Server) forgetInsights(userID int64) {
+	s.insightCache.forget(userID)
+	s.publicCache.forget(userID)
+	s.board.mu.Lock()
+	defer s.board.mu.Unlock()
+	delete(s.board.people, userID)
+	if s.board.filling == userID {
+		s.board.changed = true
 	}
 }
 
@@ -88,11 +127,12 @@ func (s *Server) insights(r *http.Request, u store.User, loc *time.Location) (he
 	if in, ok := s.insightCache.get(key); ok {
 		return in, nil
 	}
+	version := s.insightCache.version(u.ID)
 	in, err := s.computeInsights(r.Context(), u.ID, loc, time.Now())
 	if err != nil {
 		return in, err
 	}
-	s.insightCache.put(key, in)
+	s.insightCache.put(key, in, u.ID, version)
 	return in, nil
 }
 
@@ -259,6 +299,6 @@ func (s *Server) putPrefs(w http.ResponseWriter, r *http.Request, u store.User) 
 			return
 		}
 	}
-	s.insightCache.forget(u.ID)
+	s.forgetInsights(u.ID)
 	s.getPrefs(w, r, u)
 }

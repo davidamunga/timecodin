@@ -259,6 +259,9 @@ type Insights struct {
 	Calm       Calm          `json:"calm"`
 	Milestones Milestones    `json:"milestones"`
 	Projects   []ProjectGoal `json:"project_goals"`
+
+	Level        Level         `json:"level"`
+	Achievements []Achievement `json:"achievements"`
 }
 
 const dayFmt = "2006-01-02"
@@ -343,6 +346,8 @@ func ComputeInsights(spans []Span, opt Options) Insights {
 	in.Streak.Frozen = []string{}
 	in.Focus.MinSecs = FocusMinSeconds
 	in.Records = []Record{}
+	in.Level = levelFor(0)
+	in.Achievements = newAchievements()
 	in.Milestones = Milestones{Earned: []Milestone{}, Next: []Progress{}}
 
 	// The last 7 days, with their timelines.
@@ -409,6 +414,8 @@ func ComputeInsights(spans []Span, opt Options) Insights {
 		longestStreak             int
 		longestStreakEnd          string
 		priorBest                 int // longest streak that has already ended
+		daysCoded, langs, projs   int
+		points                    float64
 		cumTotal                  float64
 		cumFocus                  int
 		cumProj                   = map[string]float64{}
@@ -437,6 +444,7 @@ func ComputeInsights(spans []Span, opt Options) Insights {
 		switch {
 		case secs >= CodedDaySeconds:
 			streak++
+			daysCoded++
 			sinceFreeze++
 			if sinceFreeze >= freezeEvery {
 				sinceFreeze = 0
@@ -456,6 +464,8 @@ func ComputeInsights(spans []Span, opt Options) Insights {
 		if streak > longestStreak {
 			longestStreak, longestStreakEnd = streak, key
 		}
+		in.Achievements[achStreak].reach(float64(longestStreak), key)
+		in.Achievements[achDays].reach(float64(daysCoded), key)
 		for _, n := range []int{7, 30, 100, 365} {
 			if streak == n && (secs >= CodedDaySeconds) {
 				hit("streak-"+itoa(n), itoa(n)+"-day streak", key)
@@ -501,6 +511,9 @@ func ComputeInsights(spans []Span, opt Options) Insights {
 			}
 			b := cumProj[p]
 			cumProj[p] += s
+			if b < 10*3600 && cumProj[p] >= 10*3600 {
+				projs++
+			}
 			for _, h := range projectHours {
 				if b < h*3600 && cumProj[p] >= h*3600 {
 					hit("project-"+ftoa(h)+"-"+p, hoursLabel(h)+" on "+p, key)
@@ -513,6 +526,9 @@ func ComputeInsights(spans []Span, opt Options) Insights {
 			}
 			b := cumLang[l]
 			cumLang[l] += s
+			if b < 3600 && cumLang[l] >= 3600 {
+				langs++
+			}
 			for _, h := range languageHours {
 				if b < h*3600 && cumLang[l] >= h*3600 {
 					hit("lang-"+ftoa(h)+"-"+l, hoursLabel(h)+" of "+l, key)
@@ -521,6 +537,11 @@ func ComputeInsights(spans []Span, opt Options) Insights {
 		}
 		bf := cumFocus
 		cumFocus += d.focus
+		points += dayPoints(secs, d.focus)
+		in.Achievements[achHours].reach(cumTotal, key)
+		in.Achievements[achFocus].reach(float64(cumFocus), key)
+		in.Achievements[achLanguages].reach(float64(langs), key)
+		in.Achievements[achProjects].reach(float64(projs), key)
 		for _, n := range focusCounts {
 			if bf < n && cumFocus >= n {
 				label := itoa(n) + " focus sessions"
@@ -532,6 +553,7 @@ func ComputeInsights(spans []Span, opt Options) Insights {
 		}
 	}
 
+	in.Level = levelFor(points)
 	in.Streak.Current = streak
 	in.Streak.Longest = longestStreak
 	in.Streak.Freezes = bank

@@ -72,6 +72,7 @@ export type MemberTotal = {
   total_seconds: number
   top_language: string
   active_days: number
+  avatar?: number
   focus_sessions?: number
   move?: number
   new?: boolean
@@ -126,8 +127,88 @@ export type Invite = {
   uses: number
 }
 
+/** Where someone stands, and the points this level and the next start at. */
+export type Level = { level: number; points: number; from: number; next: number }
+export type Achievement = {
+  key: string
+  label: string
+  about: string
+  unit: 'seconds' | 'days' | 'count'
+  value: number
+  /** Smallest first; reached on date, or not yet without one. */
+  steps: { target: number; date?: string }[]
+}
+
+/** What someone chose to show others. */
+export type Profile = {
+  public: boolean
+  show_projects: boolean
+  display_name: string
+  bio: string
+  country: string
+  leaderboard: boolean
+  plain_picture: boolean
+}
+/** Your own, and whether an admin keeps you off the leaderboard. */
+export type OwnProfile = Profile & { off_leaderboard: boolean }
+
+/** One person in a ranking. avatar is the version of their picture, if any. */
+export type Ranked = {
+  rank: number
+  username: string
+  display_name?: string
+  country?: string
+  avatar?: number
+  public: boolean
+  total_seconds: number
+  active_days: number
+  /** The few they used most. */
+  languages: string[]
+  you?: boolean
+  role?: 'owner' | 'member'
+}
+export type BoardDays = 7 | 30
+export type Leaderboard = {
+  days: BoardDays
+  data: Ranked[]
+  /** Your own place, when it is further down than the list goes. */
+  you?: Ranked
+  people: number
+  countries: { code: string; people: number; total_seconds: number }[]
+  languages: string[]
+  /** The name of the language asked for; empty when there is no such one. */
+  language: string
+  /** Some people's time is still being added up. */
+  pending: boolean
+}
+
+export type Group = {
+  slug: string
+  name: string
+  description: string
+  private: boolean
+  created_at: number
+  member_count: number
+}
+export type GroupView = {
+  group: Group
+  role: 'owner' | 'member' | 'removed' | ''
+  days: BoardDays
+  data: Ranked[]
+  removed?: string[]
+  can_delete: boolean
+  pending: boolean
+}
+
 export type PublicProfile = {
   username: string
+  display_name?: string
+  bio?: string
+  country?: string
+  avatar?: number
+  level?: Level
+  streak?: { current: number; longest: number }
+  achievements?: Achievement[]
   days: number
   start: string
   end: string
@@ -201,6 +282,8 @@ export type Insights = {
   rhythm: { hours: number[]; peak: number; label: string; days: number }
   project_goals: { project: string; target: number; done: number; last_week: number; reached: boolean }[]
   calm: { week: number; last_week: number }
+  level: Level
+  achievements: Achievement[]
   milestones: { earned: { key: string; label: string; date: string }[]; next: Progress[] }
 }
 export type Prefs = {
@@ -235,7 +318,7 @@ export type Org = {
   created_at: number
 }
 export type OrgListItem = Org & { role: Role; member_count: number }
-export type Member = { username: string; role: Role; joined_at: number }
+export type Member = { username: string; role: Role; joined_at: number; avatar?: number }
 
 /** An organization asking someone, by username, to join. */
 export type JoinRequest = {
@@ -256,13 +339,20 @@ export type Team = {
   member_count: number
   created_at: number
 }
-export type TeamMember = { username: string; role: 'lead' | 'member' }
+export type TeamMember = { username: string; role: 'lead' | 'member'; avatar?: number }
 
 export type FolderColor = 'vermilion' | 'ink' | 'ochre' | 'moss' | 'plum' | 'slate'
 export const FOLDER_COLORS: FolderColor[] = ['vermilion', 'ochre', 'moss', 'ink', 'plum', 'slate']
 export type Folder = { id: number; parent_id: number | null; name: string; color: FolderColor; projects: string[] }
 
-export type Me = { username: string; signup: boolean; demo?: boolean; admin?: boolean; update?: string }
+export type Me = {
+  username: string
+  signup: boolean
+  demo?: boolean
+  admin?: boolean
+  update?: string
+  avatar?: number
+}
 
 export type AuditEntry = {
   id: number
@@ -284,6 +374,7 @@ export type AdminUser = {
   admin: boolean
   demo: boolean
   you: boolean
+  off_leaderboard: boolean
 }
 export type AdminView = {
   users: AdminUser[]
@@ -309,6 +400,8 @@ export type Forward = {
 export type DemoAccount = { username: string; password: string; org: string }
 
 // ---- endpoints ----
+
+const group = (slug: string) => `/api/groups/${encodeURIComponent(slug)}`
 
 const org = (slug: string) => `/api/orgs/${encodeURIComponent(slug)}`
 
@@ -419,6 +512,7 @@ export const api = {
   setSignup: (signup: boolean) => send<{ signup: boolean }>('PATCH', '/api/admin/settings', { signup }),
   adminResetPassword: (id: number) => send<{ password: string }>('POST', `/api/admin/users/${id}/password`),
   adminResetTwoFactor: (id: number) => send('DELETE', `/api/admin/users/${id}/2fa`),
+  adminLeaderboard: (id: number, off: boolean) => send('PUT', `/api/admin/users/${id}/leaderboard`, { off }),
   adminDeleteUser: (id: number, confirm: string) => send('DELETE', `/api/admin/users/${id}`, { confirm }),
   tokens: () => request<{ data: ApiToken[] }>('/api/account/tokens').then((r) => r.data),
   createToken: (name: string) => send<{ token: string; data: ApiToken }>('POST', '/api/account/tokens', { name }),
@@ -482,9 +576,28 @@ export const api = {
     send<{ forward: Forward }>('PUT', '/api/account/forward', body),
   toggleForward: (enabled: boolean) => send<{ forward: Forward }>('PATCH', '/api/account/forward', { enabled }),
   deleteForward: () => send('DELETE', '/api/account/forward'),
-  profile: () => request<{ public: boolean; show_projects: boolean }>('/api/account/profile'),
-  setProfile: (body: { public: boolean; show_projects: boolean }) =>
-    send<{ public: boolean; show_projects: boolean }>('PUT', '/api/account/profile', body),
+  profile: () => request<OwnProfile>('/api/account/profile'),
+  setProfile: (body: Partial<Profile>) => send<OwnProfile>('PUT', '/api/account/profile', body),
+  leaderboard: (days: BoardDays, country?: string, language?: string) => {
+    const q = new URLSearchParams({ days: String(days), country: country ?? '', language: language ?? '' })
+    return request<Leaderboard>(`/api/public/leaderboard?${q}`)
+  },
+  groups: (search: string) =>
+    request<{ mine: Group[]; public: Group[] }>(`/api/groups?q=${encodeURIComponent(search)}`),
+  group: (slug: string, days: BoardDays) => request<GroupView>(`${group(slug)}?days=${days}`),
+  createGroup: (body: Pick<Group, 'name' | 'description' | 'private'>) => send<Group>('POST', '/api/groups', body),
+  updateGroup: (slug: string, body: Partial<Pick<Group, 'name' | 'description' | 'private'>>) =>
+    send<Group>('PATCH', group(slug), body),
+  deleteGroup: (slug: string) => send('DELETE', group(slug)),
+  joinGroup: (slug: string) => send<Group>('POST', `${group(slug)}/join`),
+  leaveGroup: (slug: string) => send('POST', `${group(slug)}/leave`),
+  newGroupLink: (slug: string) => send<{ token: string }>('POST', `${group(slug)}/link`),
+  removeFromGroup: (slug: string, username: string) => send('DELETE', `${group(slug)}/members/${username}`),
+  allowInGroup: (slug: string, username: string) => send('POST', `${group(slug)}/members/${username}/allow`),
+  /** A public group, for someone who isn't signed in. */
+  peekGroup: (slug: string) => request<Group>(`/api/public/groups/${encodeURIComponent(slug)}`),
+  peekGroupInvite: (token: string) => request<Group>(`/api/group-invites/${encodeURIComponent(token)}`),
+  acceptGroupInvite: (token: string) => send<Group>('POST', `/api/group-invites/${encodeURIComponent(token)}/accept`),
   publicProfile: (username: string, days: number) => {
     const q = new URLSearchParams({ days: String(days), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
     return request<PublicProfile>(`/api/public/users/${encodeURIComponent(username)}?${q}`)

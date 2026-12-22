@@ -38,3 +38,30 @@ func TestOldOutboxGetsNewColumns(t *testing.T) {
 		}
 	}
 }
+
+// A profile saved before profiles had names, countries and the leaderboard
+// keeps its settings, and is on no leaderboard.
+func TestOldProfileGetsNewColumns(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "old.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`CREATE TABLE profiles (user_id BIGINT PRIMARY KEY, public INTEGER NOT NULL DEFAULT 0, show_projects INTEGER NOT NULL DEFAULT 0);
+		INSERT INTO profiles VALUES (7, 1, 1);`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	for range 2 {
+		st, err := Open(ctx, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := st.Profile(ctx, 7)
+		st.Close()
+		if err != nil || p != (Profile{Public: true, ShowProjects: true}) {
+			t.Fatalf("profile after open: %+v %v", p, err)
+		}
+	}
+}

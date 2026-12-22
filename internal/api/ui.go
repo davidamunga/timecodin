@@ -11,9 +11,9 @@ import (
 // directly; every other path gets the app shell so client-side routes such as
 // /login work on a hard refresh. Unknown /api paths stay JSON 404s.
 func (s *Server) spa() http.Handler {
-	var csp string
+	var csp, page string
 	if shell, err := fs.ReadFile(s.cfg.UI, "_shell.html"); err == nil {
-		csp = contentPolicy(shell)
+		csp, page = contentPolicy(shell), string(shell)
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") {
@@ -41,11 +41,17 @@ func (s *Server) spa() http.Handler {
 		if strings.HasPrefix(name, "assets/") {
 			// Filenames carry a content hash, so they can be cached forever.
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else if strings.HasPrefix(name, "share/") {
+			w.Header().Set("Cache-Control", "public, max-age=86400")
 		} else {
 			w.Header().Set("Cache-Control", "no-cache")
 		}
 		if name == "_shell.html" && csp != "" {
 			w.Header().Set("Content-Security-Policy", csp)
+		}
+		if name == "_shell.html" && page != "" {
+			writePage(w, s.withHead(page, s.head(r)))
+			return
 		}
 		http.ServeFileFS(w, r, s.cfg.UI, name)
 	})

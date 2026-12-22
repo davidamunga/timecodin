@@ -168,6 +168,7 @@ func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request, u store.U
 		s.fail(w, err, "account")
 		return
 	}
+	s.forgetInsights(u.ID)
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1,
 		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: isSecure(r)})
 	w.WriteHeader(http.StatusNoContent)

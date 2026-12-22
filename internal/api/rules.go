@@ -38,44 +38,10 @@ var errTooMuch = errors.New("too much activity to add up at once")
 // in a small server's memory, and other requests get a turn at the database
 // between pages.
 func (s *Server) activity(ctx context.Context, userID int64, from, to, timeout float64, files bool) ([]heartbeat.Span, []heartbeat.Heartbeat, error) {
-	rules, err := s.userRules(ctx, userID)
+	spans, hbs, rules, err := s.recorded(ctx, userID, from, to, timeout, files)
 	if err != nil {
 		return nil, nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, activityTime)
-	defer cancel()
-	if to-from > longActivity {
-		select {
-		case s.historySlots <- struct{}{}:
-			defer func() { <-s.historySlots }()
-		case <-ctx.Done():
-			return nil, nil, errBusy
-		}
-	}
-	build := heartbeat.NewSpanBuilder(timeout)
-	build.Files = files
-	var hbs []heartbeat.Heartbeat // only the ones with line changes
-	for at, after := from, int64(-1); ; {
-		page, err := s.store.HeartbeatsPage(ctx, userID, at, after, to, activityPage)
-		if err != nil {
-			return nil, nil, err
-		}
-		for _, h := range rules.Apply(page) {
-			build.Add(h)
-			if h.AILineChange != nil || h.HumanLineChg != nil {
-				hbs = append(hbs, heartbeat.Heartbeat{Time: h.Time, Project: h.Project, Language: h.Language, AILineChange: h.AILineChange, HumanLineChg: h.HumanLineChg})
-			}
-		}
-		if len(page) < activityPage {
-			break
-		}
-		if build.Len()+len(hbs) > maxSpans {
-			return nil, nil, errTooMuch
-		}
-		last := page[len(page)-1]
-		at, after = last.Time, last.ID
-	}
-	spans := build.Spans()
 	entries, err := s.store.ManualEntries(ctx, userID, from, to)
 	if err != nil {
 		return nil, nil, err
@@ -91,6 +57,49 @@ func (s *Server) activity(ctx context.Context, userID int64, from, to, timeout f
 		manual = append(manual, sp)
 	}
 	return heartbeat.Overlay(spans, manual), hbs, nil
+}
+
+// recorded is activity without the time typed in by hand. It also returns the
+// user's rules.
+func (s *Server) recorded(ctx context.Context, userID int64, from, to, timeout float64, files bool) ([]heartbeat.Span, []heartbeat.Heartbeat, *heartbeat.Rules, error) {
+	rules, err := s.userRules(ctx, userID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, activityTime)
+	defer cancel()
+	if to-from > longActivity {
+		select {
+		case s.historySlots <- struct{}{}:
+			defer func() { <-s.historySlots }()
+		case <-ctx.Done():
+			return nil, nil, nil, errBusy
+		}
+	}
+	build := heartbeat.NewSpanBuilder(timeout)
+	build.Files = files
+	var hbs []heartbeat.Heartbeat // only the ones with line changes
+	for at, after := from, int64(-1); ; {
+		page, err := s.store.HeartbeatsPage(ctx, userID, at, after, to, activityPage)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		for _, h := range rules.Apply(page) {
+			build.Add(h)
+			if h.AILineChange != nil || h.HumanLineChg != nil {
+				hbs = append(hbs, heartbeat.Heartbeat{Time: h.Time, Project: h.Project, Language: h.Language, AILineChange: h.AILineChange, HumanLineChg: h.HumanLineChg})
+			}
+		}
+		if len(page) < activityPage {
+			break
+		}
+		if build.Len()+len(hbs) > maxSpans {
+			return nil, nil, nil, errTooMuch
+		}
+		last := page[len(page)-1]
+		at, after = last.Time, last.ID
+	}
+	return build.Spans(), hbs, rules, nil
 }
 
 func (s *Server) userRules(ctx context.Context, userID int64) (*heartbeat.Rules, error) {
@@ -193,7 +202,7 @@ func (s *Server) postRule(w http.ResponseWriter, r *http.Request, u store.User) 
 		s.fail(w, err, "add rule")
 		return
 	}
-	s.insightCache.forget(u.ID)
+	s.forgetInsights(u.ID)
 	writeJSON(w, http.StatusCreated, rule)
 }
 
@@ -211,7 +220,7 @@ func (s *Server) deleteRule(w http.ResponseWriter, r *http.Request, u store.User
 		s.fail(w, err, "delete rule")
 		return
 	}
-	s.insightCache.forget(u.ID)
+	s.forgetInsights(u.ID)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -275,7 +284,7 @@ func (s *Server) postEntry(w http.ResponseWriter, r *http.Request, u store.User)
 		s.fail(w, err, "add entry")
 		return
 	}
-	s.insightCache.forget(u.ID)
+	s.forgetInsights(u.ID)
 	writeJSON(w, http.StatusCreated, m)
 }
 
@@ -293,7 +302,7 @@ func (s *Server) deleteEntry(w http.ResponseWriter, r *http.Request, u store.Use
 		s.fail(w, err, "delete entry")
 		return
 	}
-	s.insightCache.forget(u.ID)
+	s.forgetInsights(u.ID)
 	w.WriteHeader(http.StatusNoContent)
 }
 

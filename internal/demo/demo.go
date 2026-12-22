@@ -37,6 +37,9 @@ const (
 // profile shapes one person's habits.
 type profile struct {
 	username string
+	name     string
+	country  string
+	bio      string
 	projects []string
 	weights  []int // relative time per project
 	langs    map[string][]string
@@ -51,7 +54,7 @@ type profile struct {
 
 var people = []profile{
 	{
-		username: Username,
+		username: Username, name: "Demo", country: "KE", bio: "Building a time tracker, and tracking the time it takes.",
 		projects: []string{"timecodin", "website", "api-gateway", "dotfiles"},
 		weights:  []int{5, 3, 2, 1},
 		langs: map[string][]string{
@@ -61,7 +64,7 @@ var people = []profile{
 		editor: "neovim", machine: "mbp-14", os: "Mac", weekday: 0.9, weekend: 0.35, hours: 4.5, start: 9,
 	},
 	{
-		username: "ada",
+		username: "ada", name: "Ada", country: "GB", bio: "Notes in the margins, programs in the notes.",
 		projects: []string{"api-gateway", "timecodin", "billing"},
 		weights:  []int{4, 3, 3},
 		langs: map[string][]string{
@@ -70,7 +73,7 @@ var people = []profile{
 		editor: "vscode", machine: "thinkpad", os: "Linux", weekday: 0.92, weekend: 0.2, hours: 5.5, start: 8,
 	},
 	{
-		username: "grace",
+		username: "grace", name: "Grace", country: "US", bio: "Compilers before breakfast.",
 		projects: []string{"website", "design-system", "billing"},
 		weights:  []int{4, 4, 1},
 		langs: map[string][]string{
@@ -79,7 +82,7 @@ var people = []profile{
 		editor: "vscode", machine: "imac", os: "Mac", weekday: 0.85, weekend: 0.25, hours: 5, start: 10,
 	},
 	{
-		username: "linus",
+		username: "linus", name: "Linus", country: "FI",
 		projects: []string{"infra", "api-gateway", "dotfiles"},
 		weights:  []int{5, 2, 1},
 		langs: map[string][]string{
@@ -111,8 +114,14 @@ func Seed(ctx context.Context, st store.Store, now time.Time) error {
 	}
 
 	// The demo shows off the public profile and badge too.
-	if err := st.SetProfile(ctx, users[Username].ID, store.Profile{Public: true, ShowProjects: true}); err != nil {
-		return err
+	for _, p := range people {
+		if err := st.SetProfile(ctx, users[p.username].ID, store.Profile{Public: true, ShowProjects: p.username == Username,
+			DisplayName: p.name, Bio: p.bio, Country: p.country, Leaderboard: true}); err != nil {
+			return err
+		}
+	}
+	if err := ensureGroup(ctx, st, users); err != nil {
+		return fmt.Errorf("demo group: %w", err)
 	}
 	// A weekly goal and weekends off, so the goal ring and streak have something to show.
 	if err := st.SetPrefs(ctx, users[Username].ID, store.Prefs{WeeklyGoalMinutes: 20 * 60, WeekendsOff: true}); err != nil {
@@ -473,4 +482,21 @@ func branchFor(project string, day time.Time, r *rand.Rand) string {
 		return featureNames[(base+slot*5+1)%len(featureNames)]
 	}
 	return featureNames[(base+slot*5)%len(featureNames)]
+}
+
+// ensureGroup makes a public group with everyone in it, once.
+func ensureGroup(ctx context.Context, st store.Store, users map[string]store.User) error {
+	g, err := st.GroupBySlug(ctx, "early-commits")
+	if errors.Is(err, store.ErrNotFound) {
+		g, err = st.CreateGroup(ctx, users["ada"].ID, store.Group{Slug: "early-commits", Name: "Early commits", Description: "People who like to start the day in the editor."})
+	}
+	if err != nil {
+		return err
+	}
+	for _, p := range people {
+		if err := st.JoinGroup(ctx, g.ID, users[p.username].ID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
