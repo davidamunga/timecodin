@@ -26,6 +26,7 @@ import (
 	"github.com/davidamunga/timecodin/internal/client"
 	"github.com/davidamunga/timecodin/internal/demo"
 	"github.com/davidamunga/timecodin/internal/store"
+	"github.com/davidamunga/timecodin/internal/update"
 	"github.com/davidamunga/timecodin/web"
 	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/term"
@@ -124,6 +125,7 @@ func serve(args []string) error {
 	oidcName := fs.String("oidc-name", envOr("TIMECODIN_OIDC_NAME", "SSO"), "label for the OIDC sign-in button")
 	maxStored := fs.Int("max-stored", envInt("TIMECODIN_MAX_STORED", -1), "most heartbeats one account may keep (0: no limit; default: 2000000 with -signup, else no limit)")
 	maxDB := fs.Int("max-db-mb", envInt("TIMECODIN_MAX_DB_MB", -1), "stop taking heartbeats when the database reaches this many MB, so it can't fill the disk (0: no limit; default: 2048 with -signup, else no limit)")
+	updateCheck := fs.Bool("update-check", os.Getenv("TIMECODIN_UPDATE_CHECK") != "false", "ask GitHub once a day whether a newer version is out, and tell the admin (it installs nothing)")
 	fs.Parse(args)
 	// Anyone can fill a server with open sign-up, so it starts with limits.
 	if *maxStored < 0 {
@@ -173,6 +175,13 @@ func serve(args []string) error {
 	// A private instance (no open signup) may forward to its own network, such
 	// as a team server on the LAN; a public one may not.
 	cfg := api.Config{Metrics: *metricsOn || *metricsToken != "", MetricsToken: *metricsToken, Admins: adminList, AllowSignup: *signup, UI: web.UI(), ForwardPrivate: !*signup, PublicURL: *publicURL, SourceURL: *sourceURL, MaxInFlight: *maxRequests, MaxStored: *maxStored, MaxDatabaseBytes: int64(*maxDB) << 20}
+	cfg.Version, cfg.UpdateCommand = version, updateCommand()
+	// A build of one's own has no version to compare.
+	if *updateCheck && version != "dev" {
+		cfg.LatestRelease = func(ctx context.Context) (update.Release, error) {
+			return update.Source{API: updateAPI, Repo: updateRepo(), HTTP: &http.Client{Timeout: 20 * time.Second}}.Find(ctx, "")
+		}
+	}
 	if cfg.ProxyHeader, err = api.ProxyHeader(*proxyHeader); err != nil {
 		return err
 	}
@@ -257,6 +266,7 @@ func serve(args []string) error {
 	app.StartForwarder(ctx)
 	app.StartDigests(ctx)
 	app.StartMailer(ctx)
+	app.StartUpdateCheck(ctx)
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)

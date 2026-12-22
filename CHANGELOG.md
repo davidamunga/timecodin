@@ -3,6 +3,17 @@
 What changed in each version of the TimeCodin server and program, newest
 first. The VS Code extension has [its own](editors/vscode/CHANGELOG.md).
 
+## 0.4.0
+
+- **Update notice:** the server asks GitHub about once a day whether a newer
+  version is out, and tells its admin what is new and what to run. It installs
+  nothing. Turn it off with `-update-check=false`.
+- The Server page shows which version is running.
+- On phones, a long organization name no longer makes the page wider than the
+  screen.
+- Updated the tool that packages the VS Code extension, for four security
+  alerts in its libraries. None were in the server or the extension.
+
 ## 0.3.0
 
 - **A [server guide](docs/self-hosting.md)** from an empty server to TimeCodin

@@ -43,7 +43,7 @@ func updateCmd(args []string) error {
 	name := fs.String("service", "timecodin", "the systemd service to restart")
 	noBackup := fs.Bool("no-backup", false, "don't copy the database first (you made a backup yourself)")
 	backupDir := fs.String("backup-dir", "", "folder for the database copy (default: backups, next to the database)")
-	repo := fs.String("repo", envOr("TIMECODIN_UPDATE_REPO", "davidamunga/timecodin"), "GitHub repository to get releases from")
+	repo := fs.String("repo", updateRepo(), "GitHub repository to get releases from")
 	saveToken := fs.Bool("save-token", false, "keep a GitHub token for a private repository, typed in hidden, and stop")
 	want := ""
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
@@ -127,7 +127,7 @@ func updateCmd(args []string) error {
 		fmt.Printf("%s is already installed.\n", rel.Tag)
 		return nil
 	}
-	if _, err := os.Stat("/.dockerenv"); err == nil {
+	if inDocker() {
 		return errors.New("this runs in Docker: get the new image instead, and start the container again")
 	}
 
@@ -168,6 +168,24 @@ func updateCmd(args []string) error {
 	fmt.Printf("Updated to %s, and it is running. %s\n", rel.Tag, rel.Page)
 	fmt.Printf("The version before is kept at %s.\n", update.Previous(program))
 	return nil
+}
+
+func updateRepo() string { return envOr("TIMECODIN_UPDATE_REPO", "davidamunga/timecodin") }
+
+func inDocker() bool {
+	_, err := os.Stat("/.dockerenv")
+	return err == nil
+}
+
+// updateCommand is what gets a new version for the way this server runs.
+func updateCommand() string {
+	switch {
+	case inDocker():
+		return "docker compose pull && docker compose up -d --wait"
+	case os.Getenv("INVOCATION_ID") != "": // systemd sets it
+		return "sudo timecodin update"
+	}
+	return "timecodin update"
 }
 
 func versionOf(ctx context.Context, program string) (string, error) {

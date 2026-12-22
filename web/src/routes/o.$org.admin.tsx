@@ -4,6 +4,7 @@ import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-quer
 import { Input } from '@ui-sdk/react/input'
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
 import { Masthead, SectionHead } from '../components/Masthead'
+import { VersionSection } from '../components/UpdateNotice'
 import { api, ApiError, type AdminUser } from '../lib/api'
 import { meQuery } from '../lib/session'
 
@@ -73,6 +74,8 @@ function Admin() {
           </div>
         </dl>
       )}
+
+      {v && <VersionSection view={v} />}
 
       <section className="section">
         <SectionHead title="Signups" />

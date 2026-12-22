@@ -367,6 +367,7 @@ select.select.compact { width: auto; min-height: 1.95rem; padding-block: 0.2em; 
 .join-requests { display: grid; gap: 0.6rem; max-width: var(--col); margin: 0 auto 1.5rem; }
 .join-request { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; justify-content: space-between; padding: 0.8rem 1rem; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--accent-wash); }
 .join-request p { margin: 0; overflow-wrap: anywhere; }
+.release-points { display: grid; gap: 0.35rem; margin: 0 0 0.75rem; padding-left: 1.1rem; list-style: disc; max-width: 48ch; color: var(--ink-2); font-size: var(--step--1); }
 .row-actions { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; justify-content: center; }
 
 .tag { display: inline-block; padding: 0 0.45em; font: 500 0.7rem / 1.6 var(--text); color: var(--ink-3); border: 1px solid var(--rule-strong); border-radius: 4px; }
@@ -459,7 +460,13 @@ select.select.compact { width: auto; min-height: 1.95rem; padding-block: 0.2em; 
   .nav { justify-content: flex-start; }
   .top-tools .jump, .top-tools .who-name { display: none; }
   .org-name { max-width: 9rem; }
+  /* A long name gives way, so the page is never wider than the phone. */
+  .org-switch, .org-name, .org-name > span { min-width: 0; }
+  .top-tools { flex: none; }
+  .org-switch { position: static; }
+  .org-menu { left: var(--gutter); right: var(--gutter); }
 }
+@media (max-width: 26rem) { .top .wordmark-name { display: none; } }
 
 /* Activity grid: a year of days, one column per week. */
 .activity-scroll { overflow-x: auto; scrollbar-width: thin; padding: 0.4rem 0 0.2rem; }

@@ -109,6 +109,7 @@ Every flag has an environment variable. The flag wins when you give both.
 | `-smtp-reports` | `TIMECODIN_SMTP_REPORTS` | `-smtp` | A second mail server, used for the weekly reports only. |
 | `-mail-from-reports` | `TIMECODIN_MAIL_FROM_REPORTS` | `-mail-from` | The address reports come from, like `reports@updates.example.com`. |
 | `-mail-daily-limit` | `TIMECODIN_MAIL_DAILY_LIMIT` | `0` | The most emails sent in any 24 hours, to stay within a free plan. Account emails go first; reports wait. `0` means no limit. |
+| `-update-check` | `TIMECODIN_UPDATE_CHECK=false` turns it off | on | Asks GitHub about once a day whether a newer version is out, and tells the admin. It installs nothing. |
 | `-source-url` | `TIMECODIN_SOURCE_URL` | this repository | Where the "Source code" link at the foot of each page goes. Set it to your copy's source if you changed TimeCodin. |
 
 To set up a server of your own from start to finish, follow the
@@ -205,7 +206,13 @@ only read that repository's contents, and save it once. It is typed in hidden:
 sudo timecodin update -save-token
 ```
 
-`-repo owner/name` gets releases from your own copy of TimeCodin.
+`-repo owner/name` gets releases from your own copy of TimeCodin. Set
+`TIMECODIN_UPDATE_REPO` instead to use it for the update notice too.
+
+**The notice.** When a newer version is out, the server's admin sees it in the
+dashboard, with what is new and the command to run. For that, the server asks
+GitHub's public API about once a day. GitHub sees the server's address and
+nothing about you or your data. `-update-check=false` turns it off.
 
 ## Teams
 

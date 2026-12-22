@@ -205,7 +205,7 @@ export type FolderColor = 'vermilion' | 'ink' | 'ochre' | 'moss' | 'plum' | 'sla
 export const FOLDER_COLORS: FolderColor[] = ['vermilion', 'ochre', 'moss', 'ink', 'plum', 'slate']
 export type Folder = { id: number; parent_id: number | null; name: string; color: FolderColor; projects: string[] }
 
-export type Me = { username: string; signup: boolean; demo?: boolean; admin?: boolean }
+export type Me = { username: string; signup: boolean; demo?: boolean; admin?: boolean; update?: string }
 
 export type AuditEntry = { id: number; actor: string; action: string; target?: string; detail?: string; created_at: number }
 
@@ -221,7 +221,8 @@ export type AdminUser = {
   demo: boolean
   you: boolean
 }
-export type AdminView = { users: AdminUser[]; heartbeats: number; disk_bytes: number; signup: boolean; signup_flag: boolean; admins_flag: boolean }
+export type AdminView = { users: AdminUser[]; heartbeats: number; disk_bytes: number; signup: boolean; signup_flag: boolean; admins_flag: boolean
+  version: string; update: { tag: string; page: string; notes: string } | null; update_check: boolean; update_command: string }
 export type Forward = { url: string; enabled: boolean; sent: number; last_ok: number; last_error: string; created_at: number; key_hint: string }
 export type DemoAccount = { username: string; password: string; org: string }
 

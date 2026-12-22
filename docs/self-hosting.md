@@ -148,6 +148,9 @@ docker compose up -d --wait           # with Docker
 sudo systemctl restart timecodin      # without
 ```
 
+When a new version is out, you'll see a notice in the dashboard. That is the time
+to run the update command above.
+
 ## Keep a copy somewhere else
 
 The nightly copies are on the same server, so they don't help if you lose it.

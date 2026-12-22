@@ -31,7 +31,13 @@ func (s *Server) authRoutes(mux *http.ServeMux) {
 	s.orgRoutes(mux)
 	mux.HandleFunc("GET /api/auth/me", func(w http.ResponseWriter, r *http.Request) {
 		if u, ok := s.authenticate(w, r); ok {
-			writeJSON(w, http.StatusOK, map[string]any{"username": u.Username, "signup": s.signupOpen(r.Context()), "demo": s.isDemo(u), "admin": s.isAdmin(r.Context(), u)})
+			me := map[string]any{"username": u.Username, "signup": s.signupOpen(r.Context()), "demo": s.isDemo(u), "admin": s.isAdmin(r.Context(), u)}
+			// Only the admin can do something about it, and nobody else needs
+			// to know the server is behind.
+			if n := s.newer.Load(); n != nil && me["admin"] == true {
+				me["update"] = n.Tag
+			}
+			writeJSON(w, http.StatusOK, me)
 		}
 	})
 	// Lets the login page know whether to offer "create account".

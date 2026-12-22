@@ -12,10 +12,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/davidamunga/timecodin/internal/heartbeat"
 	"github.com/davidamunga/timecodin/internal/store"
+	"github.com/davidamunga/timecodin/internal/update"
 )
 
 const (
@@ -81,6 +83,13 @@ type Config struct {
 	// MaxDatabaseBytes stops new heartbeats once the database is this big, so
 	// it can't fill the disk. Zero means no limit.
 	MaxDatabaseBytes int64
+	// Version is this program's version, like 0.3.0.
+	Version string
+	// LatestRelease finds the newest release, to tell admins about it. Nil
+	// means this server doesn't look.
+	LatestRelease func(context.Context) (update.Release, error)
+	// UpdateCommand is what an admin runs to get a new version.
+	UpdateCommand string
 }
 
 type Server struct {
@@ -123,6 +132,7 @@ type Server struct {
 	touched     map[string]time.Time
 
 	passkeyCeremonies ceremonies
+	newer             atomic.Pointer[newRelease] // nil when up to date
 	digestFails       failCounter
 	metrics           *metrics
 }

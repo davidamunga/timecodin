@@ -34,6 +34,7 @@ type Source struct {
 type Release struct {
 	Tag    string  `json:"tag_name"`
 	Page   string  `json:"html_url"`
+	Notes  string  `json:"body"`
 	Assets []Asset `json:"assets"`
 }
 

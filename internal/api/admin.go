@@ -92,12 +92,16 @@ func (s *Server) getAdmin(w http.ResponseWriter, r *http.Request, me store.User)
 		rows = append(rows, row{UserStat: u, Admin: s.isAdmin(r.Context(), su), Demo: s.isDemo(su), You: u.ID == me.ID})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"users":       rows,
-		"heartbeats":  heartbeats,
-		"disk_bytes":  disk,
-		"signup":      s.signupOpen(r.Context()),
-		"signup_flag": s.cfg.AllowSignup,
-		"admins_flag": len(s.cfg.Admins) > 0,
+		"users":          rows,
+		"heartbeats":     heartbeats,
+		"disk_bytes":     disk,
+		"signup":         s.signupOpen(r.Context()),
+		"signup_flag":    s.cfg.AllowSignup,
+		"admins_flag":    len(s.cfg.Admins) > 0,
+		"version":        s.cfg.Version,
+		"update":         s.newer.Load(),
+		"update_check":   s.cfg.LatestRelease != nil,
+		"update_command": s.cfg.UpdateCommand,
 	})
 }
 
