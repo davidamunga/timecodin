@@ -3,6 +3,22 @@
 What changed in each version of the TimeCodin server and program, newest
 first. The VS Code extension has [its own](editors/vscode/CHANGELOG.md).
 
+## 0.7.0
+
+### Minor Changes
+
+- **Emails can go through Loops.** `timecodin loops` asks for your Loops API key,
+  makes the two templates TimeCodin needs, and prints the setting to start with.
+  Password resets, invites, security notices and weekly reports then go out
+  through your Loops account. Any mail server still works as before.
+- **Profiles, a leaderboard by country, groups, levels and achievements.** Add a name, an introduction and a country to your public page. Your picture comes from the account you sign in with, such as GitHub, or is drawn from your username. Join the new leaderboard to be ranked with everyone else on the server who joined, worldwide or in your country. Every country and language has its own page to share, such as `/leaderboard/kenya/go`. Links to leaderboards, public profiles, groups and invites show a preview with a picture in chat apps, and search engines find the public pages. Create private or public groups to compare coding time with friends. Their invites take someone new from signing up to joining and installing TimeCodin. Your overview now shows your level and achievements. All of it is off until you turn it on. If you had a public profile, you are not on the leaderboard until you join it, and that now also goes for the leaders list that WakaTime tools read.
+
+### Patch Changes
+
+- **The editor extension is easier to find.** Its page in the VS Code Marketplace
+  now says what it does, and links to timecodin.com and to where you can report a
+  problem.
+
 ## 0.6.0
 
 ### Minor Changes
