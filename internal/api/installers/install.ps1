@@ -38,7 +38,11 @@ function Install-TimeCodin {
       param($name)
       $path = Join-Path $tmp $name
       Invoke-WebRequest -UseBasicParsing "$releases/download/$tag/$name" -OutFile $path
-      if (-not $known[$name] -or (Get-FileHash -Algorithm SHA256 $path).Hash -ne $known[$name]) {
+      # Not Get-FileHash: Windows PowerShell can't find it when started from
+      # PowerShell 7.
+      $sha = [Security.Cryptography.SHA256]::Create()
+      $hash = [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($path))) -replace '-'
+      if (-not $known[$name] -or $hash -ne $known[$name]) {
         throw "$name isn't the file that was released, so it was not installed"
       }
       $path
