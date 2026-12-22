@@ -44,6 +44,8 @@ func main() {
 		err = user(os.Args[2:])
 	case "backup":
 		err = backup(os.Args[2:])
+	case "update":
+		err = updateCmd(os.Args[2:])
 	case "hook":
 		err = hook(os.Args[2:])
 	case "agent":
@@ -72,6 +74,7 @@ func usage() {
   timecodin user create <username> [-db path]
   timecodin user password <username> [-db path]
   timecodin backup [-db path] <file>
+  timecodin update [version] [-check]        get a release and restart the server
   timecodin login [-server url] [-paste]     connect this computer to a server
   timecodin heartbeat -entity <file> [-write] called by editor plugins
   timecodin today [-json]                    today's coding time
@@ -265,12 +268,16 @@ func serve(args []string) error {
 func backup(args []string) error {
 	fs := flag.NewFlagSet("backup", flag.ExitOnError)
 	dbPath := fs.String("db", defaultDB(), "SQLite file path")
+	keep := fs.Int("keep", 0, "after copying, keep only this many copies made before updates in the same folder")
 	fs.Parse(args)
 	if fs.NArg() != 1 {
 		usage()
 		return errors.New("expected: backup <file>")
 	}
 	out := fs.Arg(0)
+	if err := os.MkdirAll(filepath.Dir(out), 0o700); err != nil {
+		return err
+	}
 	if err := store.Backup(context.Background(), *dbPath, out); err != nil {
 		return err
 	}
@@ -279,6 +286,15 @@ func backup(args []string) error {
 		return err
 	}
 	fmt.Printf("Wrote %s (%.1f MB)\n", out, float64(info.Size())/1e6)
+	if *keep > 0 {
+		old, _ := filepath.Glob(filepath.Join(filepath.Dir(out), "before-update-*.db")) // by name, so by date
+		for len(old) > *keep {
+			if err := os.Remove(old[0]); err != nil {
+				return err
+			}
+			old = old[1:]
+		}
+	}
 	return nil
 }
 

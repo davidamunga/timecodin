@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -22,6 +23,9 @@ func TestBackup(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.Close()
+	if info, err := os.Stat(out); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("others could read the copy: %v %v", info.Mode(), err)
+	}
 	if err := Backup(ctx, src, out); err == nil {
 		t.Fatal("must refuse to overwrite an existing file")
 	}

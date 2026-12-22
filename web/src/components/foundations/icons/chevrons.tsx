@@ -6,7 +6,7 @@ import { cx } from "@/utils/cx";
  * not Remix icons). Paths are copied 1:1 from the Figma export.
  *
  * All icons render `currentColor` and size via Tailwind `size-*` utilities,
- * exactly like the Remix icon components.
+ * exactly like the Lucide icon components.
  */
 
 type IconProps = SVGProps<SVGSVGElement>;

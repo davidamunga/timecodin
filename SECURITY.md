@@ -27,7 +27,7 @@ talk about it in public.
 ## What's covered
 
 The server (`timecodin serve`), the web interface, the `timecodin` program
-(`login`, `heartbeat`, `today`, the agent hook) and the editor extension in
+(`login`, `heartbeat`, `today`, `update`, the agent hook) and the editor extension in
 `editors/vscode`.
 
 Fixes go into the newest release and `main`. Older releases don't get them,

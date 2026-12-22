@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { RiSearchLine } from '@remixicon/react'
+import { Search } from 'lucide-react'
 import {
   flexRender,
   getCoreRowModel,
@@ -111,6 +111,8 @@ export function ProjectsTable({ s, slug, lines }: { s: Summaries; slug: string; 
     onSortingChange: setSorting,
     onPaginationChange: setPagination,
     globalFilterFn: (row, _id, q: string) => row.original.name.toLowerCase().includes(q.trim().toLowerCase()),
+    // The table refuses a row whose id changes, so rows go by project, not position.
+    getRowId: (r) => r.name,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
@@ -126,7 +128,7 @@ export function ProjectsTable({ s, slug, lines }: { s: Summaries; slug: string; 
         <InputBase
           aria-label="Search projects"
           placeholder="Search projects"
-          leadingIcon={RiSearchLine}
+          leadingIcon={Search}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value)

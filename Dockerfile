@@ -20,11 +20,13 @@ COPY internal ./internal
 COPY web/embed.go ./web/
 COPY --from=web /src/web/dist ./web/dist
 # SQLite is pure Go here, so the binary needs no C libraries.
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/timecodin ./cmd/timecodin
+ARG VERSION=
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.release=$VERSION" -o /out/timecodin ./cmd/timecodin
 RUN mkdir -p /out/data
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=server /out/timecodin /timecodin
+COPY LICENSE web/public/licenses.txt /licenses/
 COPY --from=server --chown=65532:65532 /out/data /data
 ENV TIMECODIN_ADDR=:8080 \
     TIMECODIN_DB=/data/timecodin.db

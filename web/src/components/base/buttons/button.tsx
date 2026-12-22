@@ -35,11 +35,11 @@ import { directionalIconClass } from "@/utils/directional-icon";
  *
  * Icons are rendered by the component itself via the `leadingIcon` /
  * `trailingIcon` props so the consumer can't pass the wrong size. Pass
- * a Remix Icon component reference (`RiAddLine`, not `<RiAddLine />`).
+ * a Lucide icon component reference (`Plus`, not `<Plus />`).
  *
  * Icon-only buttons come in every variant and size, always square:
- *   <Button iconOnly leadingIcon={RiAddLine} aria-label="Add" />
- *   <Button variant="danger" size="small" iconOnly leadingIcon={RiDeleteBinLine} aria-label="Delete" />
+ *   <Button iconOnly leadingIcon={Plus} aria-label="Add" />
+ *   <Button variant="danger" size="small" iconOnly leadingIcon={Trash2} aria-label="Delete" />
  * There is no visible text, so `iconOnly` needs an accessible name:
  * `aria-label` or `aria-labelledby` is required whenever `iconOnly` is
  * written as a literal. A computed `iconOnly={isCompact}` (Pagination) is not

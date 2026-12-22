@@ -48,6 +48,11 @@ jobs:
       - run: pnpm build
       - name: Check the page shell was rendered
         run: test -f dist/client/_shell.html
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Check the list of licenses is up to date
+        run: node ../scripts/notices.mjs -check
 
   vscode:
     runs-on: ubuntu-latest

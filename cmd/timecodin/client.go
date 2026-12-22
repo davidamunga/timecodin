@@ -20,9 +20,6 @@ import (
 	"golang.org/x/term"
 )
 
-// version is the client's version, sent in the User-Agent.
-const version = "0.1.0"
-
 func sender(plugin string) client.Sender {
 	machine, _ := os.Hostname()
 	return client.Sender{

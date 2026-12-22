@@ -74,6 +74,7 @@ their `api_url` at `http://<server>/api/v1` to use them instead.
 | `timecodin user create <name>` | Creates a user and prints the API key. Use this on a private instance. |
 | `timecodin user password <name>` | Sets the password an account signs in to the dashboard with, and signs it out everywhere. |
 | `timecodin backup <file>` | Writes a copy of a SQLite database to a new file. You can do this while the server runs. |
+| `timecodin update` | Gets the newest release and restarts the server. See [Updates](#updates). |
 | `timecodin login` | Connects this computer to a server through the browser. `-paste` asks for a key instead. |
 | `timecodin heartbeat -entity <file>` | Sends one heartbeat. Editor extensions run this. |
 | `timecodin today` | Prints today's coding time. Add `-json` for status bars. |
@@ -161,6 +162,43 @@ pg_dump --format=custom --file=timecodin.dump "$TIMECODIN_DB"
 
 Each user can also export their own heartbeats as JSON from the **Account**
 page. They can import that file, or a WakaTime export, into any TimeCodin server.
+
+## Updates
+
+On a Linux server where systemd runs TimeCodin:
+
+```bash
+sudo timecodin update
+```
+
+This gets the newest [release](https://github.com/davidamunga/timecodin/releases)
+and checks it against the release's checksum. It copies the SQLite database to
+`backups` next to it and keeps the last three such copies. Then it swaps the
+program, restarts the service and waits for it to answer. If the new version
+doesn't start, the old one is put back and started again.
+
+| Option | What it does |
+| --- | --- |
+| `-check` | Only says whether there is a newer version. |
+| `v0.2.0` | Gets that version instead of the newest. |
+| `-service <name>` | The systemd service, if it isn't called `timecodin`. |
+| `-backup-dir <folder>` | Where the database copy goes. The server's own user must be able to write there. |
+| `-no-backup` | Skips the copy. Needed on Postgres, after your own `pg_dump`. |
+
+Without a service, such as on your laptop, it replaces only the program:
+`timecodin update`. In Docker, get the new image instead.
+
+Going back to an older version keeps the database as it is. If a version's
+notes say it changed the database, put the copy from before the update back too.
+
+For a private copy of the repository, make a fine-grained GitHub token that can
+only read that repository's contents, and save it once. It is typed in hidden:
+
+```bash
+sudo timecodin update -save-token
+```
+
+`-repo owner/name` gets releases from your own copy of TimeCodin.
 
 ## Teams
 
@@ -341,6 +379,21 @@ pnpm test        # unit tests
 pnpm package     # builds timecodin-<version>.vsix
 code --install-extension timecodin-0.1.0.vsix
 ```
+
+### Releasing
+
+Add a section for the version to `CHANGELOG.md`, commit it to `main`, then:
+
+```bash
+git tag -a v0.2.0 -m v0.2.0
+git push origin v0.2.0
+```
+
+GitHub runs every check, builds the program for Linux, macOS and Windows, and
+publishes the release with that section as its notes.
+
+After adding or updating a library, build the web app and run
+`node scripts/notices.mjs`, which lists the licenses that ship with TimeCodin.
 
 ## License
 

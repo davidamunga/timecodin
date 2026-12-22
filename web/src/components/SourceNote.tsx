@@ -16,6 +16,10 @@ export function SourceNote() {
       <a href={data.source} rel="noreferrer" target="_blank">
         Source code
       </a>
+      {' · '}
+      <a href="/licenses.txt" target="_blank">
+        Licenses
+      </a>
     </footer>
   )
 }

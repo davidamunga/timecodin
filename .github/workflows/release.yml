@@ -1,0 +1,73 @@
+name: Release
+
+# Push a version tag to publish a release:
+#   git tag -a v0.2.0 -m v0.2.0 && git push origin v0.2.0
+# CHANGELOG.md needs a section for the version first: it becomes the notes.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      BOARDUI_TELEMETRY_DISABLED: "1"
+      TAG: ${{ github.ref_name }}
+    steps:
+      # Pinned to exact commits: what runs here ends up on people's servers.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Only release what is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$TAG isn't on main"; exit 1; }
+      - run: scripts/release-notes.sh "$TAG" > "$RUNNER_TEMP/notes.md"
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - run: pnpm --dir web install --frozen-lockfile
+      - run: pnpm --dir web typecheck
+      - run: pnpm --dir web build
+      - run: node scripts/notices.mjs -check
+      - run: go vet ./...
+      - run: go test -count=1 ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - run: scripts/release.sh "$TAG" "$RUNNER_TEMP/files"
+      - name: Check the program says its version
+        run: |
+          tar -xzf "$RUNNER_TEMP/files/timecodin_${TAG#v}_linux_amd64.tar.gz" -C "$RUNNER_TEMP" timecodin
+          test "$("$RUNNER_TEMP/timecodin" version)" = "timecodin ${TAG#v}"
+      - run: mv "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/files/notes.md"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release
+          path: ${{ runner.temp }}/files
+          retention-days: 1
+
+  # Apart from the build, so no library's code runs where a release can be made.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release
+          path: files
+      - run: |
+          pre=(); [[ $TAG == *-* ]] && pre=(--prerelease)
+          gh release create "$TAG" files/timecodin_* files/SHA256SUMS --verify-tag --title "$TAG" --notes-file files/notes.md "${pre[@]}"

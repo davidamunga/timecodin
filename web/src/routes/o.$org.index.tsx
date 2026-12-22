@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { keepPreviousData, useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { useHotkey } from '@tanstack/react-hotkeys'
-import { RiArrowLeftSLine, RiArrowRightSLine } from '@remixicon/react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/base/buttons/button'
 import { DateRangePicker } from '@/components/base/date-picker/date-range-picker'
 import { parseDate } from '@internationalized/date'
@@ -125,7 +125,7 @@ function Overview() {
             variant="secondary"
             size="small"
             iconOnly
-            leadingIcon={RiArrowLeftSLine}
+            leadingIcon={ChevronLeft}
             onClick={() => setOffset((o) => o + 1)}
             aria-label="Earlier period"
             aria-keyshortcuts="["
@@ -151,7 +151,7 @@ function Overview() {
             variant="secondary"
             size="small"
             iconOnly
-            leadingIcon={RiArrowRightSLine}
+            leadingIcon={ChevronRight}
             onClick={() => setOffset((o) => Math.max(0, o - 1))}
             disabled={offset === 0 || range === 'custom'}
             aria-label="Later period"
