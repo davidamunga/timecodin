@@ -1,7 +1,7 @@
 {
   "name": "timecodin",
-  "displayName": "TimeCodin",
-  "description": "Track your coding time with TimeCodin, the time tracker you run yourself.",
+  "displayName": "TimeCodin: Coding Time Tracker",
+  "description": "Automatic coding time tracking by project, language and branch. Use timecodin.com or your own server.",
   "version": "0.1.0",
   "publisher": "damunga",
   "license": "AGPL-3.0-only",
@@ -10,6 +10,11 @@
     "url": "https://github.com/davidamunga/timecodin",
     "directory": "editors/vscode"
   },
+  "homepage": "https://timecodin.com",
+  "bugs": {
+    "url": "https://github.com/davidamunga/timecodin/issues"
+  },
+  "pricing": "Free",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -18,9 +23,15 @@
   ],
   "keywords": [
     "time tracking",
+    "time tracker",
+    "coding time",
+    "coding stats",
     "productivity",
-    "timecodin",
-    "coding time"
+    "statistics",
+    "dashboard",
+    "self-hosted",
+    "wakatime",
+    "timecodin"
   ],
   "icon": "icon.png",
   "activationEvents": [
