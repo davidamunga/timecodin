@@ -94,16 +94,16 @@ func (s *Server) daySummaries(ctx context.Context, userIDs []int64, rg dateRange
 // userSpans fetches a little before the range so a span that began just
 // before midnight still lands in the first day.
 func (s *Server) userSpans(ctx context.Context, userID int64, rg dateRange, timeout float64) ([]heartbeat.Span, error) {
-	spans, _, err := s.userActivity(ctx, userID, rg, timeout)
+	spans, _, err := s.userActivity(ctx, userID, rg, timeout, false)
 	return spans, err
 }
 
 // userActivity returns the spans and also the raw heartbeats, for callers
 // that need fields spans do not carry (such as line changes).
-func (s *Server) userActivity(ctx context.Context, userID int64, rg dateRange, timeout float64) ([]heartbeat.Span, []heartbeat.Heartbeat, error) {
+func (s *Server) userActivity(ctx context.Context, userID int64, rg dateRange, timeout float64, files bool) ([]heartbeat.Span, []heartbeat.Heartbeat, error) {
 	from := float64(rg.start.Unix()) - timeout
 	to := float64(rg.end.AddDate(0, 0, 1).Unix())
-	return s.activity(ctx, userID, from, to, timeout)
+	return s.activity(ctx, userID, from, to, timeout, files)
 }
 
 func rangeResponse(rg dateRange, days []heartbeat.DaySummary) map[string]any {
@@ -167,7 +167,7 @@ func (s *Server) getOrgSummaries(w http.ResponseWriter, r *http.Request, u store
 	standings := make([]memberTotal, 0, len(members))
 	before := make([]memberTotal, 0, len(members))
 	for _, m := range members {
-		spans, hbs, err := s.userActivity(r.Context(), m.UserID, both, timeout)
+		spans, hbs, err := s.userActivity(r.Context(), m.UserID, both, timeout, false)
 		if err != nil {
 			writeErr(w, http.StatusInternalServerError, "query failed")
 			return
@@ -182,6 +182,11 @@ func (s *Server) getOrgSummaries(w http.ResponseWriter, r *http.Request, u store
 		}
 		all = append(all, spans...) // their time still counts toward the org's total
 		beats = append(beats, hbs...)
+		if len(all)+len(beats) > maxSpans {
+			s.log.Warn("organization summaries: too much activity", "org", org.Slug)
+			writeErr(w, http.StatusUnprocessableEntity, "That’s too much activity to add up at once. Pick a shorter range.")
+			return
+		}
 		if optOut[m.UserID] {
 			if m.UserID != u.ID {
 				continue
@@ -301,7 +306,7 @@ func (s *Server) getOrgProject(w http.ResponseWriter, r *http.Request, u store.U
 	lives := map[string]*branchLife{}
 	people := make([]memberTotal, 0, len(members))
 	for _, m := range members {
-		all, err := s.userSpans(r.Context(), m.UserID, rg, timeout)
+		all, _, err := s.userActivity(r.Context(), m.UserID, rg, timeout, true)
 		if err != nil {
 			writeErr(w, http.StatusInternalServerError, "query failed")
 			return

@@ -127,6 +127,10 @@ func (s *Server) postDigestTest(w http.ResponseWriter, r *http.Request, u store.
 		writeErr(w, http.StatusBadRequest, "save a webhook address first")
 		return
 	}
+	if !s.hookTests.try(itoa64(u.ID)) {
+		writeErr(w, http.StatusTooManyRequests, "That’s a lot of tests. Try again in an hour.")
+		return
+	}
 	loc := zoneOf(prefs.Timezone)
 	if err := s.sendDigest(r.Context(), s.forwardClient(), u.ID, prefs.DigestURL, loc, weekStart(time.Now().In(loc))); err != nil {
 		writeErr(w, http.StatusBadGateway, "The webhook didn't accept it: "+err.Error())

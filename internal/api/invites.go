@@ -13,6 +13,7 @@ import (
 
 func (s *Server) inviteRoutes(mux *http.ServeMux) {
 	h := s.withOrg
+	s.requestRoutes(mux)
 	mux.HandleFunc("GET /api/orgs/{org}/invites", h(store.RoleAdmin, s.listInvites))
 	mux.HandleFunc("POST /api/orgs/{org}/invites", h(store.RoleAdmin, s.createInvite))
 	mux.HandleFunc("DELETE /api/orgs/{org}/invites/{id}", h(store.RoleAdmin, s.deleteInvite))
@@ -72,7 +73,7 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request, u store.Us
 			return
 		}
 		in.MaxUses = 1 // a link sent to one person is for that person
-		if !s.mayEmail("to:"+to, fmt.Sprint("org:", org.ID)) {
+		if !s.mayEmail("to:"+to, fmt.Sprint("org:", org.ID), fmt.Sprint("inviter:", u.ID)) {
 			writeErr(w, http.StatusTooManyRequests, "That’s a lot of invites at once. Try again in an hour.")
 			return
 		}

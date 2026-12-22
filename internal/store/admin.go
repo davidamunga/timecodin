@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strconv"
 )
 
 // UserStat is one row of the instance admin's user list.
@@ -44,12 +45,28 @@ func (o *sqlOrgs) UserStats(ctx context.Context) ([]UserStat, error) {
 	return out, rows.Err()
 }
 
-// FirstUserID is the oldest account, the instance admin when none is named.
+// FirstUserID is the first account made, the instance admin when none is
+// named. Once that account is deleted there is no such admin: the second
+// account must not become one (see keepFirstUser).
 func (o *sqlOrgs) FirstUserID(ctx context.Context) (int64, error) {
+	if v, ok, err := o.Setting(ctx, firstUserSetting); err != nil {
+		return 0, err
+	} else if ok {
+		return strconv.ParseInt(v, 10, 64)
+	}
 	var id sql.NullInt64
 	err := o.db.QueryRowContext(ctx, `SELECT MIN(id) FROM users`).Scan(&id)
 	return id.Int64, err
 }
+
+const firstUserSetting = "first_user"
+
+// keepFirstUser writes down who the first account is before one is deleted.
+// DeleteUser runs it. The last account on a server leaves no note: the server
+// then starts over.
+const keepFirstUser = `INSERT INTO instance_settings (key, value)
+	SELECT '` + firstUserSetting + `', CAST(MIN(id) AS TEXT) FROM users HAVING COUNT(*) > 1
+	ON CONFLICT (key) DO NOTHING`
 
 // Setting reads an instance-wide setting; ok is false when it was never set.
 func (o *sqlOrgs) Setting(ctx context.Context, key string) (value string, ok bool, err error) {

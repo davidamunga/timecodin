@@ -40,6 +40,10 @@ These are known and not treated as bugs:
   its own.
 - Limits on sign-ins and keys are counted in memory, per server. They reset
   when the server restarts, and two servers count apart.
+- Members of an organization see each other's coding time. Nobody is added
+  without saying yes, by accepting an invitation or opening an invite link.
+- With open sign-up, one account can use up to its share of the storage
+  (`-max-stored`), and many accounts together can reach `-max-db-mb`.
 - Problems that need someone to already control the server, its database or
   the computer the editor runs on.
 

@@ -160,6 +160,8 @@ func TestOrgAgents(t *testing.T) {
 	ana.must(201, "POST", "/api/orgs", `{"slug":"crew","name":"Crew"}`)
 	ana.must(201, "POST", "/api/orgs/crew/members", `{"username":"bob"}`)
 	ana.must(201, "POST", "/api/orgs/crew/members", `{"username":"cyd"}`)
+	people["bob"].must(200, "POST", "/api/account/requests/crew/accept", `{}`)
+	people["cyd"].must(200, "POST", "/api/account/requests/crew/accept", `{}`)
 	people["cyd"].must(200, "PUT", "/api/orgs/crew/me", `{"on_leaderboard":false}`)
 
 	type report struct {

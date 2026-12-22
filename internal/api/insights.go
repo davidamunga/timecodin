@@ -101,7 +101,7 @@ func (s *Server) computeInsights(ctx context.Context, userID int64, loc *time.Lo
 	if err != nil {
 		return heartbeat.Insights{}, err
 	}
-	spans, _, err := s.activity(ctx, userID, 0, float64(now.Unix())+1, s.timeout)
+	spans, _, err := s.activity(ctx, userID, 0, float64(now.Unix())+1, s.timeout, false)
 	if err != nil {
 		return heartbeat.Insights{}, err
 	}

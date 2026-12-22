@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
+import { JoinRequests } from '../components/JoinRequests'
 import { Shell } from '../components/Shell'
 import { queryClient } from '../lib/query'
 import { meQuery, orgsQuery, requireUser } from '../lib/session'
@@ -27,6 +28,7 @@ function OrgLayout() {
   if (!org) return null
   return (
     <Shell username={me.username} demo={me.demo} org={org} orgs={orgs}>
+      {!me.demo && <JoinRequests />}
       <Outlet />
     </Shell>
   )

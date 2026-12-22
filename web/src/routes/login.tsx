@@ -12,8 +12,8 @@ import { SourceNote } from '../components/SourceNote'
 import { Wordmark } from '../components/Logo'
 import { CopyLine } from '../components/CopyLine'
 
-/** Only same-site paths, so a crafted link cannot bounce people elsewhere. */
-const safeNext = (v: unknown) => (typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') ? v : undefined)
+/** Only same-site paths, so a crafted link cannot bounce people elsewhere. Browsers read \ as / and skip tabs and line breaks. */
+const safeNext = (v: unknown) => (typeof v === 'string' && /^\/(?![/\\])[^\\\x00-\x1f]*$/.test(v) ? v : undefined)
 
 export const Route = createFileRoute('/login')({
   validateSearch: (s: Record<string, unknown>): { next?: string; error?: string; challenge?: string; reset?: boolean } => ({

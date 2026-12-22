@@ -53,7 +53,7 @@ func (s *Server) startDevice(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	ip := s.clientIP(r)
+	ip := s.visitor(r)
 	if s.deviceStarts.blocked(ip) {
 		writeErr(w, http.StatusTooManyRequests, "Too many sign-ins started from your network. Try again in an hour.")
 		return
@@ -67,7 +67,7 @@ func (s *Server) startDevice(w http.ResponseWriter, r *http.Request) {
 		_, size := utf8.DecodeLastRuneInString(name)
 		name = name[:len(name)-size]
 	}
-	device, code, err := s.store.StartDeviceLogin(r.Context(), name, ip, deviceTTL)
+	device, code, err := s.store.StartDeviceLogin(r.Context(), name, s.clientIP(r), deviceTTL)
 	if err != nil {
 		s.fail(w, err, "device")
 		return

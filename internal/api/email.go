@@ -215,7 +215,7 @@ func (s *Server) forgotPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	login := strings.TrimSpace(in.Login)
-	ip := s.clientIP(r)
+	ip := s.visitor(r)
 	if s.emailSends.blocked("ip:" + ip) {
 		writeErr(w, http.StatusTooManyRequests, "That’s a lot of resets. Try again in an hour.")
 		return
@@ -298,7 +298,15 @@ func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	// Hash first: the link is spent only when the new password can be set.
+	// A made-up link is turned away before the slow part.
+	if _, err := s.store.EmailTokenUser(ctx, in.Token, store.PurposeReset); errors.Is(err, store.ErrNotFound) {
+		writeErr(w, http.StatusNotFound, "This link has expired or was already used. Ask for a new one.")
+		return
+	} else if err != nil {
+		s.fail(w, err, "reset")
+		return
+	}
+	// Then hash: the link is spent only when the new password can be set.
 	hash, err := s.hashPassword(ctx, in.Password)
 	if errors.Is(err, errBusy) {
 		writeBusy(w)

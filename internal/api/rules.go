@@ -18,20 +18,64 @@ const (
 	maxManualMinutes = 12 * 60
 )
 
+const (
+	activityPage = 2000
+	activityTime = 45 * time.Second
+	longActivity = 32 * 24 * 3600.0
+	// maxSpans is far more than years of real work makes: it stops an account
+	// stuffed with made-up heartbeats from using up the server's memory.
+	maxSpans = 300_000
+)
+
+var errTooMuch = errors.New("too much activity to add up at once")
+
 // activity is the one place a user's time is read: heartbeats with their
 // rules applied, turned into spans, with manual entries laid over the top.
-// The heartbeats are returned too (renamed and filtered) for line counts.
-func (s *Server) activity(ctx context.Context, userID int64, from, to, timeout float64) ([]heartbeat.Span, []heartbeat.Heartbeat, error) {
+// Heartbeats that carry line changes are returned too (renamed and filtered),
+// for line counts. Spans name their file and branch only when files is set.
+//
+// It reads a page at a time and keeps only the spans, so years of history fit
+// in a small server's memory, and other requests get a turn at the database
+// between pages.
+func (s *Server) activity(ctx context.Context, userID int64, from, to, timeout float64, files bool) ([]heartbeat.Span, []heartbeat.Heartbeat, error) {
 	rules, err := s.userRules(ctx, userID)
 	if err != nil {
 		return nil, nil, err
 	}
-	hbs, err := s.store.Heartbeats(ctx, userID, from, to)
-	if err != nil {
-		return nil, nil, err
+	ctx, cancel := context.WithTimeout(ctx, activityTime)
+	defer cancel()
+	if to-from > longActivity {
+		select {
+		case s.historySlots <- struct{}{}:
+			defer func() { <-s.historySlots }()
+		case <-ctx.Done():
+			return nil, nil, errBusy
+		}
 	}
-	hbs = rules.Apply(hbs)
-	spans := heartbeat.ComputeSpans(hbs, timeout)
+	build := heartbeat.NewSpanBuilder(timeout)
+	build.Files = files
+	var hbs []heartbeat.Heartbeat // only the ones with line changes
+	for at, after := from, int64(-1); ; {
+		page, err := s.store.HeartbeatsPage(ctx, userID, at, after, to, activityPage)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, h := range rules.Apply(page) {
+			build.Add(h)
+			if h.AILineChange != nil || h.HumanLineChg != nil {
+				hbs = append(hbs, heartbeat.Heartbeat{Time: h.Time, Project: h.Project, Language: h.Language, AILineChange: h.AILineChange, HumanLineChg: h.HumanLineChg})
+			}
+		}
+		if len(page) < activityPage {
+			break
+		}
+		if build.Len()+len(hbs) > maxSpans {
+			return nil, nil, errTooMuch
+		}
+		last := page[len(page)-1]
+		at, after = last.Time, last.ID
+	}
+	spans := build.Spans()
 	entries, err := s.store.ManualEntries(ctx, userID, from, to)
 	if err != nil {
 		return nil, nil, err

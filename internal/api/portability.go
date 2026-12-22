@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -20,7 +21,9 @@ const (
 	longTransfer   = 30 * time.Minute // for imports and exports, past the server's usual timeouts
 	maxImportBytes = 1 << 30          // a WakaTime export of several years can run to hundreds of MB
 	importBatch    = 1000
-	exportWindow   = 30 * 24 * 3600.0
+	exportPage     = 2000
+	maxImportItem  = 2 << 20 // one heartbeat, rule or name in the file
+	maxImportDepth = 100
 )
 
 func (s *Server) portabilityRoutes(mux *http.ServeMux) {
@@ -38,7 +41,7 @@ func (s *Server) dataStats(w http.ResponseWriter, r *http.Request, u store.User)
 	writeJSON(w, http.StatusOK, map[string]any{"heartbeats": n, "first": first, "last": last})
 }
 
-// exportData streams every heartbeat as one JSON document, a month at a time,
+// exportData streams every heartbeat as one JSON document, a page at a time,
 // so a large history never sits in memory.
 func (s *Server) exportData(w http.ResponseWriter, r *http.Request, u store.User) {
 	// Years of data can take longer to send than the server's usual limit.
@@ -91,22 +94,24 @@ func (s *Server) exportData(w http.ResponseWriter, r *http.Request, u store.User
 	bw.WriteString(`,"heartbeats":[`)
 	enc := json.NewEncoder(bw)
 	wrote := false
-	if last > 0 {
-		for from := first; from <= last; from += exportWindow {
-			hbs, err := s.store.Heartbeats(r.Context(), u.ID, from, from+exportWindow)
-			if err != nil {
-				// Headers are gone; end the document so a truncated file fails to parse.
-				s.log.Error("export", "err", err)
-				return
+	for from, after := first, int64(-1); last > 0; {
+		hbs, err := s.store.HeartbeatsPage(r.Context(), u.ID, from, after, last+1, exportPage)
+		if err != nil {
+			// Headers are gone; end the document so a truncated file fails to parse.
+			s.log.Error("export", "err", err)
+			return
+		}
+		for i := range hbs {
+			from, after = hbs[i].Time, hbs[i].ID
+			hbs[i].ID = 0
+			if wrote {
+				bw.WriteByte(',')
 			}
-			for i := range hbs {
-				hbs[i].ID = 0
-				if wrote {
-					bw.WriteByte(',')
-				}
-				enc.Encode(&hbs[i])
-				wrote = true
-			}
+			enc.Encode(&hbs[i])
+			wrote = true
+		}
+		if len(hbs) < exportPage {
+			break
 		}
 	}
 	bw.WriteString("]}\n")
@@ -150,17 +155,33 @@ func (s *Server) importData(w http.ResponseWriter, r *http.Request, u store.User
 		writeErr(w, http.StatusUnsupportedMediaType, "content-type must be application/json")
 		return
 	}
+	done, ok := s.startImport(u.ID)
+	if !ok {
+		w.Header().Set("Retry-After", "60")
+		writeErr(w, http.StatusConflict, "An import is already running. Try again when it’s done.")
+		return
+	}
+	defer done()
+	if !s.hasRoom(w, r, u.ID) {
+		return
+	}
 	var res importResult
 	var batch []heartbeat.Heartbeat
 	flush := func() error {
 		if len(batch) == 0 {
 			return nil
 		}
+		if err := s.hasSpace(r.Context(), u.ID); errors.Is(err, errFull) {
+			return err
+		} else if err != nil {
+			return storeError{err}
+		}
 		_, added, err := s.store.InsertHeartbeats(r.Context(), u.ID, batch)
 		if err != nil {
 			return storeError{err}
 		}
 		res.Stored += added
+		s.addStored(u.ID, added)
 		res.Duplicates += len(batch) - added
 		res.Skipped += len(batch) - added
 		batch = batch[:0]
@@ -228,11 +249,14 @@ func (s *Server) importData(w http.ResponseWriter, r *http.Request, u store.User
 		if _, err := s.store.AddManualEntry(r.Context(), u.ID, store.ManualEntry{Start: m.Start, Duration: m.Duration, Project: m.Project, Note: m.Note}); err != nil {
 			return storeError{err}
 		}
-		res.Entries.Added++
+		s.addStored(u.ID, 1)
+		if res.Entries.Added++; res.Entries.Added%importBatch == 0 {
+			return s.hasSpace(r.Context(), u.ID)
+		}
 		return nil
 	}
 
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxImportBytes))
+	dec := newImportDecoder(http.MaxBytesReader(w, r.Body, maxImportBytes))
 	addAgent := func(e store.AgentEvent) error {
 		in := agentEventIn{Agent: e.Agent, Session: e.Session, Event: e.Kind, Time: e.Time, Project: e.Project, Branch: e.Branch, Usage: e.Usage}
 		if e.Time == 0 || !in.check(now) {
@@ -245,7 +269,10 @@ func (s *Server) importData(w http.ResponseWriter, r *http.Request, u store.User
 			return storeError{err}
 		}
 		if added {
-			res.Agents.Added++
+			s.addStored(u.ID, 1)
+			if res.Agents.Added++; res.Agents.Added%importBatch == 0 {
+				return s.hasSpace(r.Context(), u.ID)
+			}
 		} else {
 			res.Agents.Skipped++
 		}
@@ -263,6 +290,10 @@ func (s *Server) importData(w http.ResponseWriter, r *http.Request, u store.User
 		switch {
 		case errors.As(err, &tooBig):
 			writeErr(w, http.StatusRequestEntityTooLarge, "file is larger than 1 GB")
+		case errors.Is(err, errFull):
+			writeErr(w, http.StatusInsufficientStorage, fmt.Sprintf("%s %d heartbeats from this file were saved.", fullMessage, res.Stored))
+		case errors.Is(err, errBigItem):
+			writeErr(w, http.StatusBadRequest, fmt.Sprintf("the file has an entry that is too large (%d heartbeats were saved before it)", res.Stored))
 		case errors.Is(err, errNotExport):
 			writeErr(w, http.StatusBadRequest, err.Error())
 		case errors.As(err, new(storeError)):
@@ -292,6 +323,102 @@ type exportSinks struct {
 	rule      func(heartbeat.Rule) error
 	entry     func(exportedEntry) error
 	agent     func(store.AgentEvent) error
+}
+
+var errBigItem = errors.New("an entry in the file is too large")
+
+// itemReader stops a file whose next entry doesn't end within maxImportItem.
+// The decoder keeps an entry in memory until it has read all of it, so one
+// endless entry would otherwise use up the server's memory.
+type itemReader struct {
+	r    io.Reader
+	dec  *json.Decoder
+	read int64
+}
+
+func newImportDecoder(r io.Reader) *json.Decoder {
+	ir := &itemReader{r: r}
+	ir.dec = json.NewDecoder(ir)
+	return ir.dec
+}
+
+func (i *itemReader) Read(p []byte) (int, error) {
+	if i.read-i.dec.InputOffset() > maxImportItem {
+		return 0, errBigItem
+	}
+	n, err := i.r.Read(p)
+	i.read += int64(n)
+	return n, err
+}
+
+// skipValue passes over the next value of any kind without keeping it.
+func skipValue(dec *json.Decoder) error {
+	tok, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	if d, ok := tok.(json.Delim); ok && (d == '{' || d == '[') {
+		return skipRest(dec)
+	}
+	return nil
+}
+
+// skipRest passes over the rest of an object or array already begun.
+func skipRest(dec *json.Decoder) error {
+	for depth := 1; depth > 0; {
+		tok, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		switch tok {
+		case json.Delim('{'), json.Delim('['):
+			depth++
+		case json.Delim('}'), json.Delim(']'):
+			depth--
+		}
+		if depth > maxImportDepth {
+			return errBigItem
+		}
+	}
+	return nil
+}
+
+// walkDay reads one day of a WakaTime export. A day can hold thousands of
+// heartbeats, so they are read one by one too.
+func walkDay(dec *json.Decoder, add func(heartbeat.Heartbeat) error) error {
+	tok, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	if tok != json.Delim('{') {
+		if tok == json.Delim('[') {
+			return skipRest(dec)
+		}
+		return nil
+	}
+	for dec.More() {
+		key, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		if key != "heartbeats" {
+			if err := skipValue(dec); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := expectArray(dec, func() error {
+			var h heartbeat.Heartbeat
+			if err := dec.Decode(&h); err != nil {
+				return err
+			}
+			return add(h)
+		}); err != nil {
+			return err
+		}
+	}
+	_, err = dec.Token() // closing }
+	return err
 }
 
 // walkExport reads the top level of an export and hands each item to sinks.
@@ -361,25 +488,11 @@ func walkExport(dec *json.Decoder, sinks exportSinks) error {
 					return err
 				}
 			case "days":
-				if err := expectArray(dec, func() error {
-					var day struct {
-						Heartbeats []heartbeat.Heartbeat `json:"heartbeats"`
-					}
-					if err := dec.Decode(&day); err != nil {
-						return err
-					}
-					for _, h := range day.Heartbeats {
-						if err := add(h); err != nil {
-							return err
-						}
-					}
-					return nil
-				}); err != nil {
+				if err := expectArray(dec, func() error { return walkDay(dec, add) }); err != nil {
 					return err
 				}
 			default:
-				var skip json.RawMessage
-				if err := dec.Decode(&skip); err != nil {
+				if err := skipValue(dec); err != nil {
 					return err
 				}
 			}
@@ -399,18 +512,7 @@ func expectArray(dec *json.Decoder, each func() error) error {
 	}
 	if tok != json.Delim('[') {
 		if d, ok := tok.(json.Delim); ok && d == '{' {
-			var skip json.RawMessage
-			// Consume the rest of the object.
-			for dec.More() {
-				if _, err := dec.Token(); err != nil {
-					return err
-				}
-				if err := dec.Decode(&skip); err != nil {
-					return err
-				}
-			}
-			_, err := dec.Token()
-			return err
+			return skipRest(dec)
 		}
 		return nil
 	}

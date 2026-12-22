@@ -6,6 +6,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -26,6 +27,8 @@ import (
 	"github.com/davidamunga/timecodin/internal/demo"
 	"github.com/davidamunga/timecodin/internal/store"
 	"github.com/davidamunga/timecodin/web"
+	"golang.org/x/crypto/bcrypt"
+	"golang.org/x/term"
 )
 
 func main() {
@@ -67,6 +70,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, `usage:
   timecodin serve [-addr :8080] [-db path|postgres://...] [-signup] [-demo]
   timecodin user create <username> [-db path]
+  timecodin user password <username> [-db path]
   timecodin backup [-db path] <file>
   timecodin login [-server url] [-paste]     connect this computer to a server
   timecodin heartbeat -entity <file> [-write] called by editor plugins
@@ -109,7 +113,22 @@ func serve(args []string) error {
 	oidcID := fs.String("oidc-client-id", os.Getenv("TIMECODIN_OIDC_CLIENT_ID"), "OIDC client ID")
 	oidcSecret := fs.String("oidc-client-secret", os.Getenv("TIMECODIN_OIDC_CLIENT_SECRET"), "OIDC client secret (prefer the env var)")
 	oidcName := fs.String("oidc-name", envOr("TIMECODIN_OIDC_NAME", "SSO"), "label for the OIDC sign-in button")
+	maxStored := fs.Int("max-stored", envInt("TIMECODIN_MAX_STORED", -1), "most heartbeats one account may keep (0: no limit; default: 2000000 with -signup, else no limit)")
+	maxDB := fs.Int("max-db-mb", envInt("TIMECODIN_MAX_DB_MB", -1), "stop taking heartbeats when the database reaches this many MB, so it can't fill the disk (0: no limit; default: 2048 with -signup, else no limit)")
 	fs.Parse(args)
+	// Anyone can fill a server with open sign-up, so it starts with limits.
+	if *maxStored < 0 {
+		*maxStored = 0
+		if *signup {
+			*maxStored = 2_000_000
+		}
+	}
+	if *maxDB < 0 {
+		*maxDB = 0
+		if *signup {
+			*maxDB = 2048
+		}
+	}
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	st, err := store.Open(context.Background(), *dbPath)
@@ -118,27 +137,33 @@ func serve(args []string) error {
 	}
 	defer st.Close()
 
-	// Local-first: on a fresh database, create a default user and print the
-	// key so a single-user install works immediately.
-	// A demo instance is for visitors, so it skips this.
-	if n, err := st.UserCount(context.Background()); err == nil && n == 0 && !*demoMode {
-		u, key, err := st.CreateUser(context.Background(), defaultUsername())
-		if err != nil {
-			return err
-		}
-		fmt.Printf("\nCreated user %q. API key: %s\n", u.Username, key)
-		fmt.Printf("Connect this computer with the command below, and paste the key when it asks:\n\n  timecodin login -server http://%s -paste\n\n", publicAddr(*addr))
-	}
-
-	// A private instance (no open signup) may forward to its own network, such
-	// as a team server on the LAN; a public one may not.
 	var adminList []string
 	for _, a := range strings.Split(*admins, ",") {
 		if a = strings.TrimSpace(strings.ToLower(a)); a != "" {
 			adminList = append(adminList, a)
 		}
 	}
-	cfg := api.Config{Metrics: *metricsOn || *metricsToken != "", MetricsToken: *metricsToken, Admins: adminList, AllowSignup: *signup, UI: web.UI(), ForwardPrivate: !*signup, PublicURL: *publicURL, SourceURL: *sourceURL, MaxInFlight: *maxRequests}
+
+	// Local-first: on a fresh database, create a default user and print the
+	// key so a single-user install works immediately.
+	// A demo instance is for visitors, so it skips this.
+	if n, err := st.UserCount(context.Background()); err == nil && n == 0 && !*demoMode {
+		name := defaultUsername()
+		if len(adminList) > 0 && store.ValidSlug(adminList[0]) {
+			name = adminList[0]
+		}
+		u, key, err := st.CreateUser(context.Background(), name)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("\nCreated user %q. API key: %s\n", u.Username, key)
+		fmt.Printf("To sign in to the dashboard with a password, set one on this machine:\n\n  timecodin user password %s\n\n", u.Username)
+		fmt.Printf("Connect this computer with the command below, and paste the key when it asks:\n\n  timecodin login -server http://%s -paste\n\n", publicAddr(*addr))
+	}
+
+	// A private instance (no open signup) may forward to its own network, such
+	// as a team server on the LAN; a public one may not.
+	cfg := api.Config{Metrics: *metricsOn || *metricsToken != "", MetricsToken: *metricsToken, Admins: adminList, AllowSignup: *signup, UI: web.UI(), ForwardPrivate: !*signup, PublicURL: *publicURL, SourceURL: *sourceURL, MaxInFlight: *maxRequests, MaxStored: *maxStored, MaxDatabaseBytes: int64(*maxDB) << 20}
 	if cfg.ProxyHeader, err = api.ProxyHeader(*proxyHeader); err != nil {
 		return err
 	}
@@ -258,9 +283,9 @@ func backup(args []string) error {
 }
 
 func user(args []string) error {
-	if len(args) < 2 || args[0] != "create" {
+	if len(args) < 2 || (args[0] != "create" && args[0] != "password") || strings.HasPrefix(args[1], "-") {
 		usage()
-		return errors.New("expected: user create <username>")
+		return errors.New("expected: user create <username>, or user password <username>")
 	}
 	fs := flag.NewFlagSet("user", flag.ExitOnError)
 	dbPath := fs.String("db", defaultDB(), "SQLite file path, or a postgres:// URL")
@@ -270,12 +295,77 @@ func user(args []string) error {
 		return err
 	}
 	defer st.Close()
-	u, key, err := st.CreateUser(context.Background(), args[1])
+	name := strings.ToLower(args[1])
+	if args[0] == "password" {
+		return setPassword(context.Background(), st, name)
+	}
+	if !store.ValidSlug(name) {
+		return errors.New("a username is 3-32 characters: lowercase letters, digits, - or _")
+	}
+	u, key, err := st.CreateUser(context.Background(), name)
 	if err != nil {
 		return err
 	}
 	fmt.Printf("user: %s\napi key: %s\n", u.Username, key)
 	return nil
+}
+
+// setPassword sets the password an account signs in to the dashboard with, and
+// signs it out everywhere. Names given with -admin can't be taken by signing
+// up, so this is also how the admin's account gets its first password.
+func setPassword(ctx context.Context, st store.Store, name string) error {
+	u, _, err := st.UserForLogin(ctx, name)
+	if errors.Is(err, store.ErrNotFound) {
+		return fmt.Errorf("there is no account named %q; make it with: timecodin user create %s", name, name)
+	}
+	if err != nil {
+		return err
+	}
+	pw, err := readPassword()
+	if err != nil {
+		return err
+	}
+	if len(pw) < 8 || len(pw) > 72 { // bcrypt ignores bytes past 72
+		return errors.New("a password is 8-72 characters")
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	if err := st.SetPassword(ctx, u.ID, string(hash)); err != nil {
+		return err
+	}
+	if err := st.DeleteOtherSessions(ctx, u.ID, ""); err != nil {
+		return err
+	}
+	fmt.Printf("Password set for %s.\n", u.Username)
+	return nil
+}
+
+// readPassword asks twice without showing it, or takes one line from a pipe.
+func readPassword() (string, error) {
+	fd := int(os.Stdin.Fd())
+	if !term.IsTerminal(fd) {
+		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		if err != nil && line == "" {
+			return "", err
+		}
+		return strings.TrimRight(line, "\r\n"), nil
+	}
+	var typed [2]string
+	for i, ask := range []string{"New password (hidden as you type): ", "Same again: "} {
+		fmt.Print(ask)
+		b, err := term.ReadPassword(fd)
+		fmt.Println()
+		if err != nil {
+			return "", err
+		}
+		typed[i] = string(b)
+	}
+	if typed[0] != typed[1] {
+		return "", errors.New("those two don't match; nothing was changed")
+	}
+	return typed[0], nil
 }
 
 func envOr(k, def string) string {

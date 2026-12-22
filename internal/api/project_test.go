@@ -19,6 +19,7 @@ func TestProjectBreakdown(t *testing.T) {
 	json.Unmarshal([]byte(b.must(201, "POST", "/api/auth/register", `{"username":"ben","password":"ben-password"}`)), &reg)
 	a.must(201, "POST", "/api/orgs", `{"slug":"team","name":"Team"}`)
 	a.must(201, "POST", "/api/orgs/team/members", `{"username":"ben","role":"member"}`)
+	b.must(200, "POST", "/api/account/requests/team/accept", `{}`)
 
 	// Ben: 20 minutes on app (feature branch, two files), then 10 on other.
 	start := float64(time.Now().Add(-2 * time.Hour).Unix())

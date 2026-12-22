@@ -66,6 +66,7 @@ func TestLeaderboardOptOut(t *testing.T) {
 	b.must(201, "POST", "/api/auth/register", `{"username":"bob","password":"bob-password"}`)
 	a.must(201, "POST", "/api/orgs", `{"slug":"club","name":"Club"}`)
 	a.must(201, "POST", "/api/orgs/club/members", `{"username":"bob"}`)
+	b.must(200, "POST", "/api/account/requests/club/accept", `{}`)
 
 	b.must(200, "PUT", "/api/orgs/club/me", `{"on_leaderboard":false}`)
 	day := time.Now().Format(time.DateOnly)

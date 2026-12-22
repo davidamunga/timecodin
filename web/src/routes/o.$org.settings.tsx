@@ -392,6 +392,8 @@ function DeleteOrg({ org }: { org: OrgListItem }) {
 
 const VERBS: Record<string, string> = {
   'member.add': 'added',
+  'member.ask': 'invited',
+  'member.unask': 'took back the invitation to',
   'member.join': 'joined',
   'member.leave': 'left',
   'member.remove': 'removed',
@@ -407,7 +409,7 @@ const VERBS: Record<string, string> = {
 function auditLine(e: AuditEntry) {
   const verb = VERBS[e.action] ?? e.action
   const detail =
-    e.action === 'member.add' || e.action === 'member.join'
+    e.action === 'member.add' || e.action === 'member.ask' || e.action === 'member.join'
       ? `as ${e.detail}`
       : e.action === 'member.remove' || e.action === 'member.leave'
         ? ''

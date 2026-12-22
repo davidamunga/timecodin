@@ -72,15 +72,28 @@ func (s *Server) clientIP(r *http.Request) string {
 	return peer
 }
 
+// visitor is the address limits are counted by. One IPv6 customer usually
+// holds a whole /64 network and can use any address in it, so those count as
+// one.
+func (s *Server) visitor(r *http.Request) string { return addressGroup(s.clientIP(r)) }
+
+func addressGroup(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	if a = a.Unmap().WithZone(""); a.Is6() {
+		if p, err := a.Prefix(64); err == nil {
+			return p.String()
+		}
+	}
+	return a.String()
+}
+
 // signupAllowed counts a sign-up from the visitor's address and says
 // whether it is within signupMax an hour.
 func (s *Server) signupAllowed(r *http.Request) bool {
-	ip := s.clientIP(r)
-	if s.signups.blocked(ip) {
-		return false
-	}
-	s.signups.fail(ip)
-	return true
+	return s.signups.try(s.visitor(r))
 }
 
 // limitInFlight answers 503 at once when MaxInFlight requests are already
@@ -227,6 +240,7 @@ func contentPolicy(shell []byte) string {
 		"connect-src 'self'",
 		"object-src 'none'",
 		"base-uri 'self'",
+		"form-action 'self'",
 		"frame-ancestors 'none'",
 	}, "; ")
 }

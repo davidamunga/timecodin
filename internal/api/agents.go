@@ -119,6 +119,7 @@ func (s *Server) postAgentEvents(w http.ResponseWriter, r *http.Request, u store
 			return
 		}
 		if added {
+			s.addStored(u.ID, 1)
 			res.Stored++
 		} else {
 			res.Duplicates++
@@ -401,7 +402,7 @@ func (s *Server) userAgentData(ctx context.Context, userID int64, rg dateRange, 
 	if err != nil {
 		return nil, nil, err
 	}
-	spans, _, err := s.userActivity(ctx, userID, rg, timeout)
+	spans, _, err := s.userActivity(ctx, userID, rg, timeout, false)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -46,6 +46,11 @@ type Store interface {
 	// Heartbeats returns heartbeats with from <= time < to, ordered by time.
 	Heartbeats(ctx context.Context, userID int64, from, to float64) ([]heartbeat.Heartbeat, error)
 
+	// HeartbeatsPage returns up to limit heartbeats before to, in order of time
+	// and then id, starting after the one at (from, afterID). Pass -1 for
+	// afterID to start at from itself.
+	HeartbeatsPage(ctx context.Context, userID int64, from float64, afterID int64, to float64, limit int) ([]heartbeat.Heartbeat, error)
+
 	// UserProjects lists the distinct project names in the user's heartbeats.
 	UserProjects(ctx context.Context, userID int64) ([]string, error)
 	DeleteUser(ctx context.Context, userID int64) error
@@ -71,6 +76,16 @@ type Store interface {
 	DeleteInvite(ctx context.Context, orgID, id int64) error
 	InviteByToken(ctx context.Context, token string) (Invite, error)
 	AcceptInvite(ctx context.Context, token string, userID int64) (Invite, bool, error)
+
+	// Asking people to join by username (see JoinRequest).
+	AskToJoin(ctx context.Context, orgID, userID, by int64, role Role) error
+	OrgJoinRequests(ctx context.Context, orgID int64) ([]JoinRequest, error)
+	UserJoinRequests(ctx context.Context, userID int64) ([]JoinRequest, error)
+	DropJoinRequest(ctx context.Context, orgID, userID int64) error
+	AcceptJoinRequest(ctx context.Context, orgID, userID int64) (Role, error)
+
+	// StoredItems counts an account's heartbeats, agent events and entries.
+	StoredItems(ctx context.Context, userID int64) (int64, error)
 
 	// Members who keep their name off the organization's leaderboard.
 	LeaderboardOptOuts(ctx context.Context, orgID int64) (map[int64]bool, error)

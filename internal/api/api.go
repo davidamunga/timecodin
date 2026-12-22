@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,8 +19,9 @@ import (
 )
 
 const (
-	maxBodyBytes = 4 << 20
-	maxBulk      = 500 // wakatime.com documents 25; be lenient for offline queues
+	maxBodyBytes = 1 << 20
+	maxBulk      = 500    // wakatime.com documents 25; be lenient for offline queues
+	maxDayBeats  = 50_000 // most heartbeats one day's list returns
 )
 
 // Config holds server behaviour switches.
@@ -73,6 +75,12 @@ type Config struct {
 	// The key is handy on your own computer; on a public server it is one more
 	// way in for whoever copies it. Editors keep sending with it either way.
 	NoKeySignIn bool
+	// MaxStored is how many heartbeats, agent events and manual entries one
+	// account may keep. Zero means no limit.
+	MaxStored int
+	// MaxDatabaseBytes stops new heartbeats once the database is this big, so
+	// it can't fill the disk. Zero means no limit.
+	MaxDatabaseBytes int64
 }
 
 type Server struct {
@@ -80,8 +88,13 @@ type Server struct {
 	log     *slog.Logger
 	cfg     Config
 	timeout float64
-	limiter *failureLimiter
-	signups *failureLimiter
+	// limiter counts wrong passwords, codes and passkeys per address;
+	// passwordGuesses and codeGuesses count them per account (see guess).
+	limiter         *failureLimiter
+	passwordGuesses *failureLimiter
+	codeGuesses     *failureLimiter
+	passkeyStarts   *failureLimiter
+	signups         *failureLimiter
 	// keyFails counts wrong API keys and tokens, apart from wrong passwords.
 	keyFails *failureLimiter
 	ingest   *ingestLimiter
@@ -89,6 +102,12 @@ type Server struct {
 	hashSlots chan struct{}
 
 	insightCache insightsCache
+	usage        *usage
+	// historySlots limits how many long histories are worked out at once.
+	historySlots chan struct{}
+	asks         *failureLimiter // people one account asks to join
+	hookTests    *failureLimiter // test messages one account sends
+	profileViews *failureLimiter // public profiles opened from one address
 
 	forwardKick chan struct{}
 	mailKick    chan struct{}
@@ -109,7 +128,7 @@ type Server struct {
 }
 
 func New(s store.Store, log *slog.Logger, cfg Config) *Server {
-	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), signups: newWindowLimiter(signupMax, signupWindow), keyFails: newWindowLimiter(keyFailures, keyWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), mailKick: make(chan struct{}, 1), deviceStarts: newWindowLimiter(deviceStarts, time.Hour), deviceGuess: newWindowLimiter(deviceGuesses, 15*time.Minute), touched: map[string]time.Time{}, emailSends: newWindowLimiter(emailSendMax, emailSendWindow), metrics: newMetrics()}
+	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), passwordGuesses: newWindowLimiter(accountPasswords, failureWindow), codeGuesses: newWindowLimiter(accountCodes, codeWindow), passkeyStarts: newWindowLimiter(passkeyStartMax, failureWindow), signups: newWindowLimiter(signupMax, signupWindow), keyFails: newWindowLimiter(keyFailures, keyWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), mailKick: make(chan struct{}, 1), deviceStarts: newWindowLimiter(deviceStarts, time.Hour), deviceGuess: newWindowLimiter(deviceGuesses, 15*time.Minute), touched: map[string]time.Time{}, emailSends: newWindowLimiter(emailSendMax, emailSendWindow), metrics: newMetrics(), usage: newUsage(), historySlots: make(chan struct{}, 2), asks: newWindowLimiter(asksMax, asksWindow), hookTests: newWindowLimiter(10, time.Hour), profileViews: newWindowLimiter(60, time.Minute)}
 }
 
 type ctxKey struct{}
@@ -230,10 +249,10 @@ func (s *Server) postHeartbeats(w http.ResponseWriter, r *http.Request, u store.
 			continue
 		}
 		if h.UserAgent == "" {
-			h.UserAgent = ua
+			h.UserAgent = heartbeat.Cut(ua, heartbeat.MaxUserAgent)
 		}
 		if h.Machine == "" {
-			h.Machine = machine
+			h.Machine = heartbeat.Cut(machine, heartbeat.MaxMachine)
 		}
 		h.Editor, h.OS = heartbeat.ParseUserAgent(h.UserAgent)
 		valid = append(valid, *h)
@@ -245,6 +264,7 @@ func (s *Server) postHeartbeats(w http.ResponseWriter, r *http.Request, u store.
 		var added int
 		ids, added, err = s.store.InsertHeartbeats(r.Context(), u.ID, valid)
 		s.metrics.heartbeats.Add(int64(added))
+		s.addStored(u.ID, added)
 		if err != nil {
 			s.log.Error("insert heartbeats", "err", err)
 			writeErr(w, http.StatusInternalServerError, "could not store heartbeats")
@@ -280,7 +300,7 @@ func (s *Server) getHeartbeats(w http.ResponseWriter, r *http.Request, u store.U
 	if !ok {
 		return
 	}
-	hbs, err := s.store.Heartbeats(r.Context(), u.ID, from, to)
+	hbs, err := s.store.HeartbeatsPage(r.Context(), u.ID, from, -1, to, maxDayBeats)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "query failed")
 		return
@@ -293,12 +313,17 @@ func (s *Server) getDurations(w http.ResponseWriter, r *http.Request, u store.Us
 	if !ok {
 		return
 	}
-	_, hbs, err := s.activity(r.Context(), u.ID, from, to, s.timeout)
+	rules, err := s.userRules(r.Context(), u.ID)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "query failed")
 		return
 	}
-	ds := heartbeat.ComputeDurations(hbs, s.timeout)
+	hbs, err := s.store.HeartbeatsPage(r.Context(), u.ID, from, -1, to, maxDayBeats)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "query failed")
+		return
+	}
+	ds := heartbeat.ComputeDurations(rules.Apply(hbs), s.timeout)
 	if ds == nil {
 		ds = []heartbeat.Duration{}
 	}
@@ -312,7 +337,7 @@ func (s *Server) getDurations(w http.ResponseWriter, r *http.Request, u store.Us
 func (s *Server) getStatusBar(w http.ResponseWriter, r *http.Request, u store.User) {
 	now := time.Now()
 	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	spans, _, err := s.activity(r.Context(), u.ID, float64(start.Unix()), float64(start.AddDate(0, 0, 1).Unix()), s.timeout)
+	spans, _, err := s.activity(r.Context(), u.ID, float64(start.Unix()), float64(start.AddDate(0, 0, 1).Unix()), s.timeout, false)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "query failed")
 		return
@@ -367,8 +392,23 @@ func (s *Server) logging(next http.Handler) http.Handler {
 		req := r.WithContext(context.WithValue(r.Context(), ctxKey{}, start))
 		next.ServeHTTP(sw, req)
 		s.metrics.observe(r.Method, req.Pattern, sw.status, time.Since(start))
-		s.log.Info("request", "method", r.Method, "path", r.URL.Path, "status", sw.status, "dur", time.Since(start).Round(time.Microsecond))
+		s.log.Info("request", "method", r.Method, "path", logPath(r.URL.Path), "status", sw.status, "dur", time.Since(start).Round(time.Microsecond))
 	})
+}
+
+// logPath leaves the secret part of an invite link out of the log: whoever
+// holds it can join.
+func logPath(p string) string {
+	for _, pre := range []string{"/api/invites/", "/join/"} {
+		if rest, ok := strings.CutPrefix(p, pre); ok && rest != "" {
+			_, after, more := strings.Cut(rest, "/")
+			if more {
+				after = "/" + after
+			}
+			return pre + "…" + after
+		}
+	}
+	return p
 }
 
 type statusWriter struct {

@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -39,7 +40,7 @@ const (
 // itself when it cannot.
 func (s *Server) identify(w http.ResponseWriter, r *http.Request) (store.User, via, bool) {
 	if key := apiKeyFrom(r); key != "" {
-		ip := s.clientIP(r)
+		ip := s.visitor(r)
 		if s.keyFails.blocked(ip) {
 			writeErr(w, http.StatusTooManyRequests, "too many wrong keys from this address, try again later")
 			return store.User{}, 0, false
@@ -175,21 +176,22 @@ func (s *Server) confirmPassword(w http.ResponseWriter, r *http.Request, u store
 	if hash == "" {
 		return s.confirmed(w, r, u, "")
 	}
-	ip := s.clientIP(r)
-	if s.limiter.blocked(ip) {
-		writeErr(w, http.StatusTooManyRequests, "too many failed attempts, try again later")
+	right, allowed := s.guess(r, s.passwordGuesses, "account:"+strconv.FormatInt(u.ID, 10), 0)
+	if !allowed {
+		writeGuesses(w)
 		return false
 	}
 	ok, err := s.checkPassword(r.Context(), hash, password)
 	if err != nil {
+		right()
 		writeBusy(w)
 		return false
 	}
 	if !ok {
-		s.limiter.fail(ip)
 		writeErr(w, http.StatusForbidden, "current password is incorrect")
 		return false
 	}
+	right()
 	if tok := sessionToken(r); tok != "" {
 		_ = s.store.ConfirmSession(r.Context(), tok, clock())
 	}
@@ -272,11 +274,6 @@ func (s *Server) postConfirm(w http.ResponseWriter, r *http.Request, u store.Use
 			return
 		}
 	case in.Code != "":
-		ip := s.clientIP(r)
-		if s.limiter.blocked(ip) {
-			writeErr(w, http.StatusTooManyRequests, "too many failed attempts, try again later")
-			return
-		}
 		on, err := s.needsTwoFactor(r, u)
 		if err != nil {
 			s.fail(w, err, "confirm")
@@ -286,16 +283,21 @@ func (s *Server) postConfirm(w http.ResponseWriter, r *http.Request, u store.Use
 			writeErr(w, http.StatusBadRequest, "Two-factor sign-in is not on for this account.")
 			return
 		}
+		right, allowed := s.guess(r, s.codeGuesses, "account:"+strconv.FormatInt(u.ID, 10), 0)
+		if !allowed {
+			writeGuesses(w)
+			return
+		}
 		ok, err := s.checkCode(r, u.ID, in.Code)
 		if err != nil {
 			s.fail(w, err, "confirm")
 			return
 		}
 		if !ok {
-			s.limiter.fail(ip)
 			writeErr(w, http.StatusForbidden, "That code didn’t work. Try the newest one.")
 			return
 		}
+		right()
 		if err := s.store.ConfirmSession(r.Context(), tok, clock()); err != nil {
 			s.fail(w, err, "confirm")
 			return

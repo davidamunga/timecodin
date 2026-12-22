@@ -187,6 +187,9 @@ export type Org = { id: number; slug: string; name: string; personal: boolean; s
 export type OrgListItem = Org & { role: Role; member_count: number }
 export type Member = { username: string; role: Role; joined_at: number }
 
+/** An organization asking someone, by username, to join. */
+export type JoinRequest = { org: string; org_name: string; username: string; role: Role; invited_by: string; created_at: number }
+
 export type Team = {
   id: number
   slug: string
@@ -416,7 +419,12 @@ export const api = {
 
   // members
   members: (slug: string) => request<{ data: Member[] }>(`${org(slug)}/members`).then((r) => r.data),
-  addMember: (slug: string, username: string, role: Role) => send('POST', `${org(slug)}/members`, { username, role }),
+  askMember: (slug: string, username: string, role: Role) => send('POST', `${org(slug)}/members`, { username, role }),
+  orgRequests: (slug: string) => request<{ data: JoinRequest[] }>(`${org(slug)}/requests`).then((r) => r.data),
+  withdrawRequest: (slug: string, username: string) => send('DELETE', `${org(slug)}/requests/${username}`),
+  myRequests: () => request<{ data: JoinRequest[] }>('/api/account/requests').then((r) => r.data),
+  acceptRequest: (slug: string) => send('POST', `/api/account/requests/${encodeURIComponent(slug)}/accept`),
+  declineRequest: (slug: string) => send('DELETE', `/api/account/requests/${encodeURIComponent(slug)}`),
   setMemberRole: (slug: string, username: string, role: Role) => send('PATCH', `${org(slug)}/members/${username}`, { role }),
   removeMember: (slug: string, username: string) => send('DELETE', `${org(slug)}/members/${username}`),
 

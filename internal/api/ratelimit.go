@@ -76,6 +76,8 @@ func (s *Server) limitIngest(h func(http.ResponseWriter, *http.Request, store.Us
 			writeErr(w, http.StatusTooManyRequests, "too many heartbeat requests; try again shortly")
 			return
 		}
-		h(w, r, u)
+		if s.hasRoom(w, r, u.ID) {
+			s.oneOfFew(w, r, u, h)
+		}
 	}
 }

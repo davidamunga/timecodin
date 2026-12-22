@@ -23,6 +23,7 @@ func TestOrgAuditLog(t *testing.T) {
 	}
 	must(201, "POST", srv.URL+"/api/orgs", alice, `{"name":"Acme","slug":"acme"}`)
 	must(201, "POST", u+"/members", alice, `{"username":"bob","role":"member"}`)
+	must(200, "POST", srv.URL+"/api/account/requests/acme/accept", bob, `{}`)
 	must(204, "PATCH", u+"/members/bob", alice, `{"role":"admin"}`)
 	must(204, "PATCH", u+"/members/bob", alice, `{"role":"admin"}`) // no change, no entry
 	must(200, "PATCH", u, alice, `{"name":"Acme Inc","settings":{"timeout_minutes":20,"hide_file_names":true,"member_stats":"everyone"}}`)
@@ -44,13 +45,15 @@ func TestOrgAuditLog(t *testing.T) {
 		"alice org.settings  idle timeout 15 → 20 min; file names hidden",
 		"alice org.rename  Acme → Acme Inc",
 		"alice member.role bob member → admin",
-		"alice member.add bob member",
+		"bob member.join  member",
+		"alice member.ask bob member",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") || log.More {
 		t.Fatalf("audit log:\n%s", strings.Join(got, "\n"))
 	}
 	// Members can't read it.
 	must(201, "POST", u+"/members", alice, `{"username":"bob","role":"member"}`)
+	must(200, "POST", srv.URL+"/api/account/requests/acme/accept", bob, `{}`)
 	must(403, "GET", u+"/audit", bob, "")
 }
 

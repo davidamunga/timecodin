@@ -91,6 +91,7 @@ func TestLeaderboardRanksConsistency(t *testing.T) {
 	marathon, steady := join("marathon"), join("steady")
 	marathon.c.must(201, "POST", "/api/orgs", `{"slug":"crew","name":"Crew"}`)
 	marathon.c.must(201, "POST", "/api/orgs/crew/members", `{"username":"steady","role":"member"}`)
+	steady.c.must(200, "POST", "/api/account/requests/crew/accept", `{}`)
 
 	today := time.Now().UTC().Truncate(24 * time.Hour)
 	send := func(p person, day time.Time, mins int) {

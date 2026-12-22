@@ -96,6 +96,8 @@ func TestOrgRolesTeamsAndFolders(t *testing.T) {
 	// Members: add, and role limits.
 	code, body = call(t, "POST", u+"/members", alice, `{"username":"bob"}`)
 	want(t, code, 201, body, "add bob")
+	code, body = call(t, "POST", srv.URL+"/api/account/requests/acme/accept", bob, `{}`)
+	want(t, code, 200, body, "bob says yes")
 	code, body = call(t, "POST", u+"/members", alice, `{"username":"nobody"}`)
 	want(t, code, 404, body, "unknown user")
 	code, body = call(t, "POST", u+"/members", alice, `{"username":"bob"}`)
@@ -156,6 +158,8 @@ func TestOrgRolesTeamsAndFolders(t *testing.T) {
 	want(t, code, 403, body, "admin cannot grant admin")
 	code, body = call(t, "POST", u+"/members", bob, `{"username":"carol"}`)
 	want(t, code, 201, body, "admin adds member")
+	code, body = call(t, "POST", srv.URL+"/api/account/requests/acme/accept", carol, `{}`)
+	want(t, code, 200, body, "carol says yes")
 
 	// Sole owner cannot leave or step down.
 	code, body = call(t, "PATCH", u+"/members/alice", alice, `{"role":"member"}`)
@@ -228,6 +232,7 @@ func TestOrgSummariesStandingsAndPrivacy(t *testing.T) {
 	u := srv.URL + "/api/orgs/acme"
 	call(t, "POST", srv.URL+"/api/orgs", aliceKey, `{"name":"Acme","slug":"acme"}`)
 	call(t, "POST", u+"/members", aliceKey, `{"username":"bob"}`)
+	call(t, "POST", srv.URL+"/api/account/requests/acme/accept", bobKey, `{}`)
 
 	// Alice codes 4 minutes, bob 2 minutes, today at noon UTC.
 	day := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC).Unix()

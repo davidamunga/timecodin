@@ -10,14 +10,17 @@ import (
 	"strconv"
 	"strings"
 
-	"golang.org/x/crypto/bcrypt"
-
 	"github.com/davidamunga/timecodin/internal/store"
 )
 
 // The instance admin runs the server: they see every account and can turn
 // signups off, reset a password or remove an account. They are the users
 // named with -admin, or else the first account made.
+
+// adminName says whether a username belongs to a server admin. Nobody can sign
+// up with one: whoever runs the server makes the account on the server itself,
+// with "timecodin user create".
+func (s *Server) adminName(name string) bool { return slices.Contains(s.cfg.Admins, name) }
 
 func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/admin", s.admin(s.getAdmin))
@@ -32,7 +35,7 @@ func (s *Server) isAdmin(ctx context.Context, u store.User) bool {
 		return false
 	}
 	if len(s.cfg.Admins) > 0 {
-		return slices.Contains(s.cfg.Admins, u.Username)
+		return s.adminName(u.Username)
 	}
 	first, err := s.store.FirstUserID(ctx)
 	return err == nil && first == u.ID
@@ -155,12 +158,16 @@ func (s *Server) adminResetPassword(w http.ResponseWriter, r *http.Request, me s
 	rand.Read(b)
 	pw := passwordAlphabet.EncodeToString(b)[:16]
 	pw = strings.Join([]string{pw[:4], pw[4:8], pw[8:12], pw[12:]}, "-")
-	hash, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.DefaultCost)
+	hash, err := s.hashPassword(r.Context(), pw)
+	if errors.Is(err, errBusy) {
+		writeBusy(w)
+		return
+	}
 	if err != nil {
 		s.fail(w, err, "admin password")
 		return
 	}
-	if err := s.store.SetPassword(r.Context(), u.ID, string(hash)); err != nil {
+	if err := s.store.SetPassword(r.Context(), u.ID, hash); err != nil {
 		s.fail(w, err, "admin password")
 		return
 	}

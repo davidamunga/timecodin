@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 
 	"github.com/davidamunga/timecodin/internal/heartbeat"
 	"github.com/jackc/pgx/v5"
@@ -198,12 +199,16 @@ func (s *pgStore) InsertHeartbeats(ctx context.Context, userID int64, hbs []hear
 }
 
 func (s *pgStore) Heartbeats(ctx context.Context, userID int64, from, to float64) ([]heartbeat.Heartbeat, error) {
+	return s.HeartbeatsPage(ctx, userID, from, -1, to, math.MaxInt32)
+}
+
+func (s *pgStore) HeartbeatsPage(ctx context.Context, userID int64, from float64, afterID int64, to float64, limit int) ([]heartbeat.Heartbeat, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, time, entity, type, category, project, branch, language, dependencies,
 		       lines, lineno, cursorpos, is_write, machine, user_agent, editor, os,
 		       ai_line_changes, human_line_changes
-		FROM heartbeats WHERE user_id = $1 AND time >= $2 AND time < $3 ORDER BY time`,
-		userID, from, to)
+		FROM heartbeats WHERE user_id = $1 AND (time, id) > ($2, $3) AND time < $4 ORDER BY time, id LIMIT $5`,
+		userID, from, afterID, to, limit)
 	if err != nil {
 		return nil, err
 	}

@@ -28,6 +28,10 @@ const (
 	maxPasskeys  = 20
 	ceremonyTTL  = 5 * time.Minute
 	maxCeremonys = 10_000
+
+	// passkeyStartMax is how many passkey sign-ins one address may start in
+	// failureWindow. An office behind one address stays well under it.
+	passkeyStartMax = 60
 )
 
 // ceremony is one passkey request in progress: the challenge the browser must
@@ -62,8 +66,13 @@ func (c *ceremonies) start(kind string, uid int64, data *webauthn.SessionData) (
 				delete(c.byID, k)
 			}
 		}
-		if len(c.byID) >= maxCeremonys {
-			return "", errors.New("too many passkey requests")
+		// Still full, so someone is starting them in bulk. Dropping one keeps
+		// passkeys working for everyone else.
+		for k := range c.byID {
+			if len(c.byID) < maxCeremonys {
+				break
+			}
+			delete(c.byID, k)
 		}
 	}
 	c.byID[id] = ceremony{kind: kind, userID: uid, data: *data, expires: now.Add(ceremonyTTL)}
@@ -313,7 +322,7 @@ func (s *Server) deletePasskey(w http.ResponseWriter, r *http.Request, u store.U
 // beginPasskeyLogin asks the browser for any passkey of this site, so nobody
 // types a username. The passkey says whose it is.
 func (s *Server) beginPasskeyLogin(w http.ResponseWriter, r *http.Request) {
-	if s.limiter.blocked(s.clientIP(r)) {
+	if addr := s.visitor(r); s.limiter.blocked(addr) || !s.passkeyStarts.try(addr) {
 		writeErr(w, http.StatusTooManyRequests, "too many failed attempts, try again later")
 		return
 	}
@@ -378,9 +387,9 @@ func (s *Server) finishPasskeyLogin(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	ip := s.clientIP(r)
-	if s.limiter.blocked(ip) {
-		writeErr(w, http.StatusTooManyRequests, "too many failed attempts, try again later")
+	right, allowed := s.guess(r, nil, "", 0)
+	if !allowed {
+		writeGuesses(w)
 		return
 	}
 	cr, ok := s.passkeyCeremonies.take(in.Ceremony, "login")
@@ -395,11 +404,10 @@ func (s *Server) finishPasskeyLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	u, ok := s.checkAssertion(r, wa, cr, in.Credential, store.User{})
 	if !ok {
-		s.limiter.fail(ip)
 		writeErr(w, http.StatusUnauthorized, "That passkey didn’t sign you in. It may have been removed from your account.")
 		return
 	}
-	s.limiter.reset(ip)
+	right()
 	if s.startSession(w, r, u) {
 		writeJSON(w, http.StatusOK, map[string]any{"username": u.Username})
 	}

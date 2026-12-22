@@ -5,6 +5,7 @@ import (
 	"encoding/base32"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -66,11 +67,6 @@ func (s *Server) completeTwoFactor(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	ip := s.clientIP(r)
-	if s.limiter.blocked(ip) {
-		writeErr(w, http.StatusTooManyRequests, "Too many attempts. Try again later.")
-		return
-	}
 	userID, err := s.store.LoginChallenge(r.Context(), in.Challenge, challengeAttempts)
 	if errors.Is(err, store.ErrNotFound) {
 		writeErr(w, http.StatusUnauthorized, "This sign-in expired. Start again.")
@@ -80,17 +76,21 @@ func (s *Server) completeTwoFactor(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err, "2fa challenge")
 		return
 	}
+	right, allowed := s.guess(r, s.codeGuesses, "sign-in:"+strconv.FormatInt(userID, 10), userID)
+	if !allowed {
+		writeErr(w, http.StatusTooManyRequests, "Too many attempts. Try again later.")
+		return
+	}
 	ok, err := s.checkCode(r, userID, in.Code)
 	if err != nil {
 		s.fail(w, err, "2fa check")
 		return
 	}
 	if !ok {
-		s.limiter.fail(ip)
 		writeErr(w, http.StatusUnauthorized, "That code didn’t work.")
 		return
 	}
-	s.limiter.reset(ip)
+	right()
 	s.store.DeleteLoginChallenge(r.Context(), in.Challenge)
 	u, err := s.store.UserByID(r.Context(), userID)
 	if err != nil {
@@ -157,11 +157,17 @@ func (s *Server) enableTwoFactor(w http.ResponseWriter, r *http.Request, u store
 		s.fail(w, err, "2fa")
 		return
 	}
+	right, allowed := s.guess(r, s.codeGuesses, "account:"+strconv.FormatInt(u.ID, 10), 0)
+	if !allowed {
+		writeErr(w, http.StatusTooManyRequests, "Too many attempts. Try again later.")
+		return
+	}
 	step, ok := totp.Verify(t.Secret, in.Code, time.Now(), 0)
 	if !ok {
 		writeErr(w, http.StatusBadRequest, "That code didn’t match. Check the time on your phone and try the newest code.")
 		return
 	}
+	right()
 	codes, hashes := recoveryCodes()
 	if err := s.store.SetTwoFactor(r.Context(), u.ID, store.TwoFactor{Secret: t.Secret, Enabled: true, LastStep: step, Recovery: hashes}); err != nil {
 		s.fail(w, err, "2fa enable")
@@ -220,8 +226,8 @@ func (s *Server) requireCode(w http.ResponseWriter, r *http.Request, u store.Use
 		writeErr(w, http.StatusConflict, "Two-factor sign-in is off")
 		return false
 	}
-	ip := s.clientIP(r)
-	if s.limiter.blocked(ip) {
+	right, allowed := s.guess(r, s.codeGuesses, "account:"+strconv.FormatInt(u.ID, 10), 0)
+	if !allowed {
 		writeErr(w, http.StatusTooManyRequests, "Too many attempts. Try again later.")
 		return false
 	}
@@ -231,10 +237,10 @@ func (s *Server) requireCode(w http.ResponseWriter, r *http.Request, u store.Use
 		return false
 	}
 	if !ok {
-		s.limiter.fail(ip)
 		writeErr(w, http.StatusBadRequest, "That code didn’t work.")
 		return false
 	}
+	right()
 	return true
 }
 

@@ -11,7 +11,7 @@ import (
 )
 
 func TestTwoFactor(t *testing.T) {
-	srv := accountServer(t)
+	srv, app, _ := reviewServer(t, Config{AllowSignup: true})
 	a := newClient(t, srv)
 	var reg struct {
 		APIKey string `json:"api_key"`
@@ -86,6 +86,9 @@ func TestTwoFactor(t *testing.T) {
 	if code, _ := do(t, "GET", srv.URL+"/api/v1/users/current/status_bar/today", reg.APIKey, ""); code != 200 {
 		t.Fatalf("api key blocked by 2fa: %d", code)
 	}
+
+	// Ten wrong tries from this address by now, which locks it: start over.
+	app.limiter = newLimiter()
 
 	// Turning it off needs a code.
 	a.must(400, "POST", "/api/account/2fa/disable", `{"code":"000000"}`)

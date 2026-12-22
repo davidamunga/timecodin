@@ -280,6 +280,9 @@ func TestOrgsCanAskAdminsForTwoSteps(t *testing.T) {
 	if code, body := sendJSON(t, ada, "POST", srv.URL+"/api/orgs/crew/members", `{"username":"bob","role":"admin"}`); code != 201 {
 		t.Fatalf("add bob: %d %v", code, body)
 	}
+	if code, body := sendJSON(t, bob, "POST", srv.URL+"/api/account/requests/crew/accept", `{}`); code != 200 {
+		t.Fatalf("bob says yes: %d %v", code, body)
+	}
 	on := `{"settings":{"timeout_minutes":15,"member_stats":"everyone","admins_need_2fa":true}}`
 
 	// Ada can't turn it on before she meets it herself.

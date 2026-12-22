@@ -93,6 +93,12 @@ func publicRange(r *http.Request, def int) (dateRange, int) {
 }
 
 func (s *Server) publicProfile(w http.ResponseWriter, r *http.Request) {
+	// Open to anyone, and a year of time takes some adding up.
+	if !s.profileViews.try(s.visitor(r)) {
+		w.Header().Set("Retry-After", "60")
+		writeErr(w, http.StatusTooManyRequests, "too many requests, try again in a minute")
+		return
+	}
 	u, p, err := s.publicUser(r)
 	if err != nil {
 		if errors.Is(err, errNotPublic) {

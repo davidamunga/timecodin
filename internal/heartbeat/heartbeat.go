@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 )
 
 // Heartbeat is a single activity signal. The JSON shape follows the WakaTime
@@ -57,7 +58,27 @@ func (d *Deps) UnmarshalJSON(b []byte) error {
 
 var validTypes = map[string]bool{"file": true, "app": true, "domain": true, "url": true}
 
-// Validate checks the fields every heartbeat must have.
+// Limits, in bytes, on what one heartbeat may hold. Real ones stay far below.
+const (
+	maxEntity    = 4096 // the longest path most systems allow
+	maxName      = 512
+	maxLabel     = 200
+	maxDeps      = 200
+	MaxUserAgent = 512
+	MaxMachine   = 255
+
+	earliest = 946684800 // 1 January 2000
+)
+
+// Cut shortens s to at most n bytes, without splitting a character.
+func Cut(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return strings.ToValidUTF8(s[:n], "")
+}
+
+// Validate checks the fields every heartbeat must have, and their sizes.
 func (h *Heartbeat) Validate() error {
 	if strings.TrimSpace(h.Entity) == "" {
 		return errors.New("entity is required")
@@ -70,6 +91,25 @@ func (h *Heartbeat) Validate() error {
 	}
 	if h.Time <= 0 {
 		return errors.New("time is required")
+	}
+	if h.Time < earliest || h.Time > float64(time.Now().Unix())+86400 {
+		return errors.New("time is too far in the past or future")
+	}
+	for _, f := range []struct {
+		name, v string
+		max     int
+	}{{"entity", h.Entity, maxEntity}, {"project", h.Project, maxName}, {"branch", h.Branch, maxName}, {"language", h.Language, maxLabel},
+		{"category", h.Category, maxLabel}, {"editor", h.Editor, maxLabel}, {"operating_system", h.OS, maxLabel}} {
+		if len(f.v) > f.max {
+			return errors.New(f.name + " is too long")
+		}
+	}
+	h.UserAgent, h.Machine = Cut(h.UserAgent, MaxUserAgent), Cut(h.Machine, MaxMachine)
+	if len(h.Dependencies) > maxDeps {
+		h.Dependencies = h.Dependencies[:maxDeps]
+	}
+	for i, d := range h.Dependencies {
+		h.Dependencies[i] = Cut(d, maxLabel)
 	}
 	if h.Category == "" {
 		h.Category = "coding"

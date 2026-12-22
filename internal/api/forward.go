@@ -10,8 +10,11 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -182,6 +185,23 @@ type errBlockedAddr struct{ ip net.IP }
 
 func (e errBlockedAddr) Error() string { return "blocked address " + e.ip.String() }
 
+// specialNets are ranges no public server lives in, beyond the ones package
+// net knows: shared provider and lab networks, and IPv6 ranges that wrap an
+// IPv4 address, which could be a private one.
+var specialNets = func() (out []netip.Prefix) {
+	for _, p := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24",
+		"203.0.113.0/24", "240.0.0.0/4", "::/96", "64:ff9b::/96", "64:ff9b:1::/48", "100::/64", "2001::/32", "2001:db8::/32", "2002::/16", "fec0::/10"} {
+		out = append(out, netip.MustParsePrefix(p))
+	}
+	return out
+}()
+
+func specialAddr(ip net.IP) bool {
+	a, ok := netip.AddrFromSlice(ip)
+	a = a.Unmap()
+	return !ok || slices.ContainsFunc(specialNets, func(p netip.Prefix) bool { return p.Contains(a) })
+}
+
 // forwardClient refuses private and loopback addresses unless the server
 // allows them, so a public instance cannot be used to probe its own network.
 func (s *Server) forwardClient() *http.Client {
@@ -191,7 +211,7 @@ func (s *Server) forwardClient() *http.Client {
 			host, _, _ := net.SplitHostPort(address)
 			ip := net.ParseIP(host)
 			if ip == nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
-				ip.IsUnspecified() || ip.IsMulticast() || ip.IsInterfaceLocalMulticast() {
+				ip.IsUnspecified() || ip.IsMulticast() || ip.IsInterfaceLocalMulticast() || specialAddr(ip) {
 				return errBlockedAddr{ip}
 			}
 			return nil
@@ -238,19 +258,33 @@ func (s *Server) ForwardOnce(ctx context.Context) {
 		return
 	}
 	client := s.forwardClient()
+	// A few at a time, so one slow server doesn't hold up everyone else's.
+	slots := make(chan struct{}, forwardsAtOnce)
+	var wg sync.WaitGroup
 	for _, f := range fs {
-		for range forwardPerTick {
-			hbs, err := s.store.HeartbeatsAfterID(ctx, f.UserID, f.LastID, forwardBatch)
-			if err != nil || len(hbs) == 0 {
-				break
-			}
-			if err := sendBatch(ctx, client, f, hbs); err != nil {
-				_ = s.store.ForwardProgress(ctx, f.UserID, 0, 0, err.Error())
-				break
-			}
-			f.LastID = hbs[len(hbs)-1].ID
-			_ = s.store.ForwardProgress(ctx, f.UserID, f.LastID, len(hbs), "")
+		slots <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-slots }()
+			s.forwardUser(ctx, client, f)
+		})
+	}
+	wg.Wait()
+}
+
+const forwardsAtOnce = 8
+
+func (s *Server) forwardUser(ctx context.Context, client *http.Client, f store.Forward) {
+	for range forwardPerTick {
+		hbs, err := s.store.HeartbeatsAfterID(ctx, f.UserID, f.LastID, forwardBatch)
+		if err != nil || len(hbs) == 0 {
+			break
 		}
+		if err := sendBatch(ctx, client, f, hbs); err != nil {
+			_ = s.store.ForwardProgress(ctx, f.UserID, 0, 0, err.Error())
+			break
+		}
+		f.LastID = hbs[len(hbs)-1].ID
+		_ = s.store.ForwardProgress(ctx, f.UserID, f.LastID, len(hbs), "")
 	}
 }
 

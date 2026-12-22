@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"golang.org/x/crypto/bcrypt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -142,9 +143,13 @@ func sendJSON(t *testing.T, c *http.Client, method, url, body string) (int, map[
 // browser: an admin's editor key cannot reset anyone's password.
 func TestRiskyChangesAskAgain(t *testing.T) {
 	srv, st := newServer(t, Config{AllowSignup: true, Admins: []string{"root"}})
-	if code, _ := sendJSON(t, srv.Client(), "POST", srv.URL+"/api/auth/register", `{"username":"root","password":"correct horse"}`); code != 201 {
-		t.Fatalf("register: %d", code)
+	// The admin's name can't be taken by signing up: it is made on the server.
+	made, _, err := st.CreateUser(context.Background(), "root")
+	if err != nil {
+		t.Fatal(err)
 	}
+	hash, _ := bcrypt.GenerateFromPassword([]byte("correct horse"), bcrypt.MinCost)
+	st.SetPassword(context.Background(), made.ID, string(hash))
 	_, victimKey, _ := st.CreateUser(context.Background(), "victim")
 	victim, _ := st.UserByAPIKey(context.Background(), victimKey)
 	root, _, _ := st.UserForLogin(context.Background(), "root")

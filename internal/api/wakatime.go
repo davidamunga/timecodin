@@ -92,7 +92,7 @@ func (s *Server) getStats(w http.ResponseWriter, r *http.Request, u store.User) 
 		start = time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, loc)
 	}
 	from, to := float64(start.Unix()), float64(end.AddDate(0, 0, 1).Unix())
-	spans, _, err := s.activity(r.Context(), u.ID, from-s.timeout, to, s.timeout)
+	spans, _, err := s.activity(r.Context(), u.ID, from-s.timeout, to, s.timeout, false)
 	if err != nil {
 		s.fail(w, err, "stats")
 		return
@@ -145,7 +145,7 @@ func (s *Server) getStats(w http.ResponseWriter, r *http.Request, u store.User) 
 
 func (s *Server) getAllTime(w http.ResponseWriter, r *http.Request, u store.User) {
 	now := time.Now()
-	spans, _, err := s.activity(r.Context(), u.ID, 0, float64(now.Unix())+1, s.timeout)
+	spans, _, err := s.activity(r.Context(), u.ID, 0, float64(now.Unix())+1, s.timeout, false)
 	if err != nil {
 		s.fail(w, err, "all time")
 		return
@@ -249,7 +249,7 @@ func (s *Server) getLeaders(w http.ResponseWriter, r *http.Request) {
 	}
 	var rows []row
 	for _, pu := range users {
-		spans, _, err := s.activity(r.Context(), pu.ID, from, float64(end.Unix()), s.timeout)
+		spans, _, err := s.activity(r.Context(), pu.ID, from, float64(end.Unix()), s.timeout, false)
 		if err != nil {
 			s.fail(w, err, "leaders spans")
 			return

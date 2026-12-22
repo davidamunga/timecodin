@@ -200,7 +200,7 @@ func globBody(pattern, star, one string) string {
 
 // Overlay adds manual spans to tracked spans. Where they overlap, the manual
 // entry wins and the tracked time under it is cut away, so nothing counts
-// twice. The result is sorted by start.
+// twice. tracked must be sorted by start, and the result is too.
 func Overlay(tracked, manual []Span) []Span {
 	if len(manual) == 0 {
 		return tracked
@@ -208,9 +208,20 @@ func Overlay(tracked, manual []Span) []Span {
 	ms := append([]Span(nil), manual...)
 	sort.Slice(ms, func(i, j int) bool { return ms[i].Start < ms[j].Start })
 	out := make([]Span, 0, len(tracked)+len(ms))
+	past := 0 // entries that ended before this span, and so before every later one
 	for _, sp := range tracked {
+		for past < len(ms) && ms[past].Start+ms[past].Duration <= sp.Start {
+			past++
+		}
+		if past == len(ms) || ms[past].Start >= sp.Start+sp.Duration {
+			out = append(out, sp)
+			continue
+		}
 		pieces := []Span{sp}
-		for _, m := range ms {
+		for _, m := range ms[past:] {
+			if m.Start >= sp.Start+sp.Duration {
+				break
+			}
 			mEnd := m.Start + m.Duration
 			var next []Span
 			for _, p := range pieces {

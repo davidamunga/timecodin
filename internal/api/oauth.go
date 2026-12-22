@@ -252,6 +252,12 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 			loginError(w, r, "expired")
 			return
 		}
+		// oauthStart checked for a recent confirmation, but the cookie that says
+		// "connect" is kept by the browser, so check again here.
+		if ok, err := s.fresh(r); err != nil || !ok {
+			http.Redirect(w, r, "/o/"+url.PathEscape(u.Username)+"/account?link_error=confirm", http.StatusFound)
+			return
+		}
 		dest := "/o/" + url.PathEscape(u.Username) + "/account?linked=" + url.QueryEscape(p.ID)
 		if err := s.store.LinkIdentity(r.Context(), u.ID, id); err != nil {
 			if !errors.Is(err, store.ErrConflict) {
@@ -384,7 +390,7 @@ func (s *Server) createFromIdentity(ctx context.Context, who outsideUser) (store
 		if i > 0 {
 			name = base + strconv.Itoa(i+1)
 		}
-		if !store.ValidSlug(name) {
+		if !store.ValidSlug(name) || s.adminName(name) {
 			continue
 		}
 		u, _, err := s.store.CreateUser(ctx, name)

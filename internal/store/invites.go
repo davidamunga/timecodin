@@ -137,6 +137,9 @@ func (o *sqlOrgs) AcceptInvite(ctx context.Context, token string, userID int64) 
 		inv.OrgID, userID, string(inv.Role), time.Now().Unix()); err != nil {
 		return inv, false, err
 	}
+	if _, err := tx.ExecContext(ctx, o.q(`DELETE FROM join_requests WHERE org_id = ? AND user_id = ?`), inv.OrgID, userID); err != nil {
+		return inv, false, err
+	}
 	return inv, true, tx.Commit()
 }
 

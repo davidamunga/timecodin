@@ -76,21 +76,34 @@ func (s *Server) withOrg(min store.Role, next orgHandler) http.HandlerFunc {
 			writeErr(w, http.StatusForbidden, "you need the "+string(min)+" role for this")
 			return
 		}
-		if org.Settings.AdminsNeed2FA && min.Rank() >= store.RoleAdmin.Rank() {
-			on, err := s.hasSecondStep(r, u.ID)
-			if err != nil {
-				s.fail(w, err, "2fa")
-				return
-			}
-			if !on {
-				writeJSON(w, http.StatusForbidden, map[string]any{"need_2fa": true,
-					"error": org.Name + " asks admins to sign in with two steps. Turn on two-step sign-in or add a passkey on your account page first."})
-				return
-			}
+		if min.Rank() >= store.RoleAdmin.Rank() && !s.adminReady(w, r, u, org) {
+			return
 		}
 		next(w, r, u, org, role)
 	}
 }
+
+// adminReady holds admins to the organization's two-step rule. Routes open to
+// members call it too, before doing something there that only an admin may. It
+// writes the error itself.
+func (s *Server) adminReady(w http.ResponseWriter, r *http.Request, u store.User, org store.Org) bool {
+	if !org.Settings.AdminsNeed2FA {
+		return true
+	}
+	on, err := s.hasSecondStep(r, u.ID)
+	if err != nil {
+		s.fail(w, err, "2fa")
+		return false
+	}
+	if !on {
+		writeJSON(w, http.StatusForbidden, map[string]any{"need_2fa": true,
+			"error": org.Name + " asks admins to sign in with two steps. Turn on two-step sign-in or add a passkey on your account page first."})
+	}
+	return on
+}
+
+// maxOwnedOrgs is how many shared organizations one account may own.
+const maxOwnedOrgs = 20
 
 // readJSON enforces a JSON content type (so a cross-site form cannot drive
 // cookie-authenticated writes) and a small body.
@@ -173,6 +186,25 @@ func (s *Server) createOrg(w http.ResponseWriter, r *http.Request) {
 	}
 	if !store.ValidSlug(slug) {
 		writeErr(w, http.StatusBadRequest, "slug must be 3-32 chars: lowercase letters, digits, - or _")
+		return
+	}
+	if s.adminName(slug) {
+		writeErr(w, http.StatusConflict, "that slug is taken") // it is that admin's own
+		return
+	}
+	have, err := s.store.OrgsForUser(r.Context(), u.ID)
+	if err != nil {
+		s.fail(w, err, "organizations")
+		return
+	}
+	owned := 0
+	for _, o := range have {
+		if !o.Personal && o.Role == store.RoleOwner {
+			owned++
+		}
+	}
+	if owned >= maxOwnedOrgs {
+		writeErr(w, http.StatusConflict, "You own 20 organizations, the most one account can. Delete one first.")
 		return
 	}
 	org, err := s.store.CreateOrg(r.Context(), u, slug, name)
@@ -282,6 +314,7 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, _ store.Use
 	writeJSON(w, http.StatusOK, map[string]any{"data": ms})
 }
 
+// addMember asks someone to join (see requests.go).
 func (s *Server) addMember(w http.ResponseWriter, r *http.Request, u store.User, org store.Org, actor store.Role) {
 	if org.Personal {
 		writeErr(w, http.StatusConflict, "a personal organization has a single member; create a shared organization instead")
@@ -305,7 +338,8 @@ func (s *Server) addMember(w http.ResponseWriter, r *http.Request, u store.User,
 		writeErr(w, http.StatusForbidden, "you cannot grant a role equal to or above your own")
 		return
 	}
-	uid, err := s.store.UserIDByUsername(r.Context(), strings.ToLower(strings.TrimSpace(in.Username)))
+	name := strings.ToLower(strings.TrimSpace(in.Username))
+	uid, err := s.store.UserIDByUsername(r.Context(), name)
 	if errors.Is(err, store.ErrNotFound) {
 		writeErr(w, http.StatusNotFound, "no user with that username")
 		return
@@ -314,16 +348,7 @@ func (s *Server) addMember(w http.ResponseWriter, r *http.Request, u store.User,
 		s.fail(w, err, "user")
 		return
 	}
-	if err := s.store.AddMember(r.Context(), org.ID, uid, in.Role); err != nil {
-		if errors.Is(err, store.ErrConflict) {
-			writeErr(w, http.StatusConflict, "already a member")
-			return
-		}
-		s.fail(w, err, "member")
-		return
-	}
-	s.audit(r, org.ID, u, "member.add", strings.ToLower(strings.TrimSpace(in.Username)), string(in.Role))
-	w.WriteHeader(http.StatusCreated)
+	s.askMember(w, r, u, org, uid, name, in.Role)
 }
 
 func (s *Server) patchMember(w http.ResponseWriter, r *http.Request, u store.User, org store.Org, actor store.Role) {
@@ -349,6 +374,11 @@ func (s *Server) patchMember(w http.ResponseWriter, r *http.Request, u store.Use
 	cur, err := s.store.MemberRole(r.Context(), org.ID, uid)
 	if err != nil {
 		s.fail(w, err, "member")
+		return
+	}
+	// Only owners make admins, here as in addMember and createInvite.
+	if in.Role == store.RoleAdmin && cur != in.Role && actor != store.RoleOwner {
+		writeErr(w, http.StatusForbidden, "only an owner can make someone an admin")
 		return
 	}
 	// Only owners may touch the owner role, in either direction.
@@ -382,6 +412,9 @@ func (s *Server) removeMember(w http.ResponseWriter, r *http.Request, u store.Us
 		// Removing someone else needs admin, and admins cannot remove owners.
 		if actor.Rank() < store.RoleAdmin.Rank() || (cur == store.RoleOwner && actor != store.RoleOwner) {
 			writeErr(w, http.StatusForbidden, "you cannot remove this member")
+			return
+		}
+		if !s.adminReady(w, r, u, org) {
 			return
 		}
 	}
@@ -510,6 +543,9 @@ func (s *Server) patchTeam(w http.ResponseWriter, r *http.Request, u store.User,
 		writeErr(w, http.StatusForbidden, "only org admins and team leads can edit a team")
 		return
 	}
+	if role != store.RoleMember && !s.adminReady(w, r, u, org) {
+		return
+	}
 	var in struct {
 		Name        *string `json:"name"`
 		Description *string `json:"description"`
@@ -569,6 +605,9 @@ func (s *Server) addTeamMember(w http.ResponseWriter, r *http.Request, u store.U
 		writeErr(w, http.StatusForbidden, "only org admins and team leads can add members")
 		return
 	}
+	if role != store.RoleMember && !s.adminReady(w, r, u, org) {
+		return
+	}
 	var in struct{ Username, Role string }
 	if !readJSON(w, r, &in) {
 		return
@@ -612,6 +651,9 @@ func (s *Server) removeTeamMember(w http.ResponseWriter, r *http.Request, u stor
 	}
 	if uid != u.ID && !s.canManageTeam(r, t, u, role) {
 		writeErr(w, http.StatusForbidden, "only org admins and team leads can remove members")
+		return
+	}
+	if uid != u.ID && role != store.RoleMember && !s.adminReady(w, r, u, org) {
 		return
 	}
 	if err := s.store.RemoveTeamMember(r.Context(), t.ID, uid); err != nil {

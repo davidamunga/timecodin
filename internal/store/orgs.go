@@ -225,6 +225,15 @@ CREATE TABLE IF NOT EXISTS invites (
 	uses       INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS invites_org ON invites (org_id);
+CREATE TABLE IF NOT EXISTS join_requests (
+	org_id     BIGINT NOT NULL REFERENCES orgs(id) ON DELETE CASCADE,
+	user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	role       TEXT NOT NULL,
+	invited_by BIGINT NOT NULL,
+	created_at BIGINT NOT NULL,
+	PRIMARY KEY (org_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS join_requests_user ON join_requests (user_id);
 CREATE TABLE IF NOT EXISTS leaderboard_optouts (
 	org_id  BIGINT NOT NULL REFERENCES orgs(id) ON DELETE CASCADE,
 	user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -654,6 +663,7 @@ func (o *sqlOrgs) DeleteOrg(ctx context.Context, orgID int64) error {
 		`DELETE FROM teams WHERE org_id = ?`,
 		`DELETE FROM org_members WHERE org_id = ?`,
 		`DELETE FROM invites WHERE org_id = ?`,
+		`DELETE FROM join_requests WHERE org_id = ?`,
 		`DELETE FROM leaderboard_optouts WHERE org_id = ?`,
 		`DELETE FROM org_audit WHERE org_id = ?`,
 		`DELETE FROM orgs WHERE id = ?`,
@@ -721,7 +731,7 @@ func (o *sqlOrgs) SetMemberRole(ctx context.Context, orgID, userID int64, role R
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
 	}
-	return nil
+	return o.dropGrants(ctx, orgID, userID, role)
 }
 
 func (o *sqlOrgs) RemoveMember(ctx context.Context, orgID, userID int64) error {
@@ -744,7 +754,11 @@ func (o *sqlOrgs) RemoveMember(ctx context.Context, orgID, userID int64) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	// Links they made would let them, or anyone they told, back in.
+	return o.dropGrants(ctx, orgID, userID, "")
 }
 
 // guardLastOwner fails with ErrForbidden if the change would remove the only

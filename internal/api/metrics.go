@@ -44,6 +44,11 @@ func (m *metrics) observe(method, route string, status int, d time.Duration) {
 	} else if _, path, ok := strings.Cut(route, " "); ok {
 		route = path // the method is its own label
 	}
+	switch method {
+	case "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS":
+	default:
+		method = "other" // visitors can make up methods, one entry each
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.requests[[3]string{method, route, strconv.Itoa(status/100) + "xx"}]++

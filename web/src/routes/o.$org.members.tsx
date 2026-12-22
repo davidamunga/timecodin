@@ -79,7 +79,7 @@ function Members() {
       </Masthead>
 
       {isAdmin && <InviteLinks slug={org.slug} viewerRole={org.role} />}
-      {isAdmin && <AddMember slug={org.slug} canMakeOwner={org.role === 'owner'} onAdded={done} />}
+      {isAdmin && <AskMember slug={org.slug} isOwner={org.role === 'owner'} />}
 
       <dl className="marginalia" style={{ marginTop: 0, marginBottom: '2rem' }}>
         {(Object.keys(ROLE_NOTE) as Role[]).map((r) => (
@@ -172,7 +172,7 @@ function MemberLine({
             onChange={(e) => onRole(e.currentTarget.value as Role)}
           >
             <option value="member">Member</option>
-            <option value="admin">Admin</option>
+            {(viewerRole === 'owner' || m.role === 'admin') && <option value="admin">Admin</option>}
             {viewerRole === 'owner' && <option value="owner">Owner</option>}
           </select>
         ) : (
@@ -188,71 +188,99 @@ function MemberLine({
   )
 }
 
-function AddMember({ slug, canMakeOwner, onAdded }: { slug: string; canMakeOwner: boolean; onAdded: () => void }) {
+/** Invite someone by username. They join when they say yes. */
+function AskMember({ slug, isOwner }: { slug: string; isOwner: boolean }) {
+  const qc = useQueryClient()
+  const key = ['org-requests', slug]
+  const pending = useQuery({ queryKey: key, queryFn: () => api.orgRequests(slug) })
+  const withdraw = useMutation({
+    mutationFn: (username: string) => api.withdrawRequest(slug, username),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: key })
+      qc.invalidateQueries({ queryKey: ['members', slug] })
+    },
+  })
   const [serverError, setServerError] = useState<string | null>(null)
   const form = useForm({
     defaultValues: { username: '', role: 'member' as Role },
     onSubmit: async ({ value, formApi }) => {
       setServerError(null)
       try {
-        await api.addMember(slug, value.username.trim().toLowerCase(), value.role)
+        await api.askMember(slug, value.username.trim().toLowerCase(), value.role)
         formApi.reset()
-        onAdded()
+        qc.invalidateQueries({ queryKey: key })
       } catch (err) {
-        return setServerError(err instanceof ApiError && err.status === 404 ? 'No timecodin user by that name.' : (err as Error).message)
+        return setServerError(err instanceof ApiError && err.status === 404 ? 'No TimeCodin user by that name.' : (err as Error).message)
       }
     },
   })
   return (
-    <form
-      className="inline-form"
-      style={{ marginBottom: '1.5rem' }}
-      onSubmit={(e) => {
-        e.preventDefault()
-        form.handleSubmit()
-      }}
-    >
-      <form.Field name="username" validators={{ onSubmit: ({ value }) => (!value.trim() ? 'Who should join?' : undefined) }}>
-        {(field) => (
-          <Field invalid={field.state.meta.errors.length > 0 || undefined}>
-            <FieldLabel>Add by username</FieldLabel>
-            <Input
-              placeholder="ada"
-              autoComplete="off"
-              spellCheck={false}
-              value={field.state.value}
-              onChange={(e) => field.handleChange(e.currentTarget.value)}
-            />
-            {field.state.meta.errors[0] && <span className="field-error">{field.state.meta.errors[0]}</span>}
-          </Field>
-        )}
-      </form.Field>
-      <form.Field name="role">
-        {(field) => (
-          <label style={{ display: 'grid', gap: '0.4rem' }}>
-            <span className="label">Role</span>
-            <select className="select" value={field.state.value} onChange={(e) => field.handleChange(e.currentTarget.value as Role)}>
-              <option value="member">Member</option>
-              <option value="admin">Admin</option>
-              {canMakeOwner && <option value="owner">Owner</option>}
-            </select>
-          </label>
-        )}
-      </form.Field>
-      <form.Subscribe selector={(s) => [s.isSubmitting, serverError] as const}>
-        {([busy, err]) => (
-          <>
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              Add member
-            </button>
-            {err && (
-              <span role="alert" className="field-error" style={{ flexBasis: '100%' }}>
-                {String(err)}
+    <section style={{ marginBottom: '1.5rem' }}>
+      <form
+        className="inline-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          form.handleSubmit()
+        }}
+      >
+        <form.Field name="username" validators={{ onSubmit: ({ value }) => (!value.trim() ? 'Who should join?' : undefined) }}>
+          {(field) => (
+            <Field invalid={field.state.meta.errors.length > 0 || undefined}>
+              <FieldLabel>Invite by username</FieldLabel>
+              <Input
+                placeholder="ada"
+                autoComplete="off"
+                spellCheck={false}
+                value={field.state.value}
+                onChange={(e) => field.handleChange(e.currentTarget.value)}
+              />
+              {field.state.meta.errors[0] && <span className="field-error">{field.state.meta.errors[0]}</span>}
+            </Field>
+          )}
+        </form.Field>
+        <form.Field name="role">
+          {(field) => (
+            <label style={{ display: 'grid', gap: '0.4rem' }}>
+              <span className="label">Role</span>
+              <select className="select" value={field.state.value} onChange={(e) => field.handleChange(e.currentTarget.value as Role)}>
+                <option value="member">Member</option>
+                {isOwner && <option value="admin">Admin</option>}
+                {isOwner && <option value="owner">Owner</option>}
+              </select>
+            </label>
+          )}
+        </form.Field>
+        <form.Subscribe selector={(s) => [s.isSubmitting, serverError] as const}>
+          {([busy, err]) => (
+            <>
+              <button type="submit" className="btn btn-primary" disabled={busy}>
+                Invite
+              </button>
+              {err && (
+                <span role="alert" className="field-error" style={{ flexBasis: '100%' }}>
+                  {String(err)}
+                </span>
+              )}
+            </>
+          )}
+        </form.Subscribe>
+      </form>
+      <p className="role-note">They see the invitation next time they open TimeCodin, and join when they accept.</p>
+      {(pending.data?.length ?? 0) > 0 && (
+        <ul className="invite-list" aria-label="Waiting for an answer">
+          {pending.data!.map((r) => (
+            <li key={r.username}>
+              <span>
+                {r.username}
+                <span className="muted small"> · {r.role} · invited by {r.invited_by || 'someone'} · waiting for an answer</span>
               </span>
-            )}
-          </>
-        )}
-      </form.Subscribe>
-    </form>
+              <button type="button" className="btn btn-quiet btn-sm" disabled={withdraw.isPending} onClick={() => withdraw.mutate(r.username)}>
+                Take back
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }

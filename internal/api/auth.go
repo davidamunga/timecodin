@@ -120,6 +120,10 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "username must be 3-32 chars: lowercase letters, digits, - or _")
 		return
 	}
+	if s.adminName(c.Username) {
+		writeErr(w, http.StatusForbidden, "This name is kept for the person who runs this server.")
+		return
+	}
 	if n := len(c.Password); n < 8 || n > 72 { // bcrypt ignores bytes past 72
 		writeErr(w, http.StatusBadRequest, "password must be 8-72 characters")
 		return
@@ -165,11 +169,6 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ip := s.clientIP(r)
-	if s.limiter.blocked(ip) {
-		writeErr(w, http.StatusTooManyRequests, "too many failed attempts, try again later")
-		return
-	}
 
 	var u store.User
 	var authed bool
@@ -179,36 +178,51 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusForbidden, "This server doesn’t take API keys to sign in. Use your password or an outside account.")
 			return
 		}
+		right, ok := s.guess(r, nil, "", 0)
+		if !ok {
+			writeGuesses(w)
+			return
+		}
 		var err error
 		u, err = s.store.UserByAPIKey(r.Context(), strings.TrimPrefix(c.APIKey, "waka_"))
-		authed = err == nil
+		if authed = err == nil; authed {
+			right()
+		}
 	case c.Username != "":
 		user, hash, err := s.store.UserForLogin(r.Context(), c.Username)
-		switch {
-		case err != nil && !errors.Is(err, store.ErrNotFound):
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			writeErr(w, http.StatusInternalServerError, "login failed")
 			return
+		}
+		right, ok := s.guess(r, s.passwordGuesses, c.Username, user.ID)
+		if !ok {
+			writeGuesses(w)
+			return
+		}
+		switch {
 		case errors.Is(err, store.ErrNotFound) || hash == "":
 			// Check against a dummy so a missing user takes as long as a wrong password.
 			if _, herr := s.checkPassword(r.Context(), string(dummyHash), c.Password); herr != nil {
+				right()
 				writeBusy(w)
 				return
 			}
 		default:
 			ok, herr := s.checkPassword(r.Context(), hash, c.Password)
 			if herr != nil {
+				right()
 				writeBusy(w)
 				return
 			}
-			authed, u = ok, user
+			if authed, u = ok, user; authed {
+				right()
+			}
 		}
 	}
 	if !authed {
-		s.limiter.fail(ip)
 		writeErr(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
-	s.limiter.reset(ip)
 	s.finishLogin(w, r, u, false)
 }
 
@@ -236,21 +250,25 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.Us
 	return true
 }
 
-// failureLimiter blocks an IP after too many failed logins in a window. It is
-// in-memory, so it resets on restart and is per-instance; adequate for brute
-// force protection on a single node.
+// failureLimiter counts hits per key, such as failed sign-ins from an
+// address, and blocks the key after too many in a window. It is in-memory, so
+// it resets on restart and is per-instance; adequate for brute force
+// protection on a single node.
 type failureLimiter struct {
-	mu     sync.Mutex
-	hits   map[string][]time.Time
-	max    int
-	window time.Duration
+	mu      sync.Mutex
+	hits    map[string][]time.Time
+	max     int
+	window  time.Duration
+	sweepAt int // clear out old keys when this many are held
 }
+
+const limiterSweep = 10_000
 
 func newLimiter() *failureLimiter { return newWindowLimiter(maxFailures, failureWindow) }
 
 // newWindowLimiter allows max hits per key in a sliding window.
 func newWindowLimiter(max int, window time.Duration) *failureLimiter {
-	return &failureLimiter{hits: map[string][]time.Time{}, max: max, window: window}
+	return &failureLimiter{hits: map[string][]time.Time{}, max: max, window: window, sweepAt: limiterSweep}
 }
 
 func (l *failureLimiter) recent(ip string) []time.Time {
@@ -278,11 +296,92 @@ func (l *failureLimiter) blocked(ip string) bool {
 func (l *failureLimiter) fail(ip string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.hits[ip] = append(l.recent(ip), time.Now())
+	l.add(ip)
 }
 
-func (l *failureLimiter) reset(ip string) {
+func (l *failureLimiter) add(ip string) {
+	l.hits[ip] = append(l.recent(ip), time.Now())
+	if len(l.hits) >= l.sweepAt {
+		for k := range l.hits {
+			l.recent(k)
+		}
+		l.sweepAt = max(limiterSweep, 2*len(l.hits))
+	}
+}
+
+// try counts a hit and says whether it was within the limit. Counting before
+// the work is done means many requests at once can't all slip past.
+func (l *failureLimiter) try(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	delete(l.hits, ip)
+	if len(l.recent(key)) >= l.max {
+		return false
+	}
+	l.add(key)
+	return true
+}
+
+// undo takes back one hit counted by try.
+func (l *failureLimiter) undo(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if h := l.recent(key); len(h) > 1 {
+		l.hits[key] = h[:len(h)-1]
+	} else {
+		delete(l.hits, key)
+	}
+}
+
+// Guesses at one account, from any number of addresses.
+const (
+	accountPasswords = 50 // wrong passwords in failureWindow
+	accountCodes     = 10 // wrong two-step codes in codeWindow
+	codeWindow       = time.Hour
+)
+
+// guess counts one try at a password or code, before it is checked: against
+// the visitor's address, and against the account in perAccount (nil for
+// neither). Call right when the try was right, to take it back. Being right
+// takes back only that try, so signing in to your own account buys no more
+// guesses at someone else's.
+//
+// Someone could fill an account's limit on purpose to keep its owner out, so
+// an address that account uid is signed in from is held only to its own limit.
+// Pass 0 for uid to skip that.
+func (s *Server) guess(r *http.Request, perAccount *failureLimiter, account string, uid int64) (right func(), ok bool) {
+	addr := s.visitor(r)
+	if !s.limiter.try(addr) {
+		return nil, false
+	}
+	if perAccount == nil {
+		return func() { s.limiter.undo(addr) }, true
+	}
+	if perAccount.try(account) {
+		return func() { s.limiter.undo(addr); perAccount.undo(account) }, true
+	}
+	if s.signedInFrom(r, addr, uid) {
+		return func() { s.limiter.undo(addr) }, true
+	}
+	s.limiter.undo(addr)
+	return nil, false
+}
+
+func (s *Server) signedInFrom(r *http.Request, addr string, uid int64) bool {
+	if uid == 0 {
+		return false
+	}
+	list, err := s.store.Sessions(r.Context(), uid, "")
+	if err != nil {
+		return false
+	}
+	for _, x := range list {
+		if x.IP != "" && addressGroup(x.IP) == addr {
+			return true
+		}
+	}
+	return false
+}
+
+func writeGuesses(w http.ResponseWriter) {
+	writeErr(w, http.StatusTooManyRequests, "too many failed attempts, try again later")
 }

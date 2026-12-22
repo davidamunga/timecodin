@@ -23,7 +23,7 @@ func finishUser(ctx context.Context, o *sqlOrgs, u User, del func(context.Contex
 
 func (o *sqlOrgs) UserProjects(ctx context.Context, userID int64) ([]string, error) {
 	rows, err := o.db.QueryContext(ctx, o.q(
-		`SELECT DISTINCT project FROM heartbeats WHERE user_id = ? AND project <> '' ORDER BY project`), userID)
+		`SELECT DISTINCT project FROM heartbeats WHERE user_id = ? AND project <> '' ORDER BY project LIMIT 5000`), userID)
 	if err != nil {
 		return nil, err
 	}
@@ -46,6 +46,9 @@ func (o *sqlOrgs) DeleteUser(ctx context.Context, userID int64) error {
 		return err
 	}
 	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, keepFirstUser); err != nil {
+		return err
+	}
 	for _, s := range []string{
 		`DELETE FROM sessions WHERE user_id = ?`,
 		`DELETE FROM forwards WHERE user_id = ?`,
@@ -63,6 +66,9 @@ func (o *sqlOrgs) DeleteUser(ctx context.Context, userID int64) error {
 		`DELETE FROM leaderboard_optouts WHERE user_id = ?`,
 		`DELETE FROM team_members WHERE user_id = ?`,
 		`DELETE FROM org_members WHERE user_id = ?`,
+		`DELETE FROM join_requests WHERE user_id = ?`,
+		`DELETE FROM join_requests WHERE invited_by = ?`,
+		`DELETE FROM invites WHERE created_by = ?`,
 		`DELETE FROM heartbeats WHERE user_id = ?`,
 		`DELETE FROM users WHERE id = ?`,
 	} {
@@ -166,7 +172,7 @@ type ProjectSpan struct {
 // ProjectSpans lists each project with its first and last heartbeat.
 func (o *sqlOrgs) ProjectSpans(ctx context.Context, userID int64) ([]ProjectSpan, error) {
 	rows, err := o.db.QueryContext(ctx, o.q(`SELECT project, MIN(time), MAX(time) FROM heartbeats
-		WHERE user_id = ? AND project <> '' GROUP BY project ORDER BY project`), userID)
+		WHERE user_id = ? AND project <> '' GROUP BY project ORDER BY project LIMIT 5000`), userID)
 	if err != nil {
 		return nil, err
 	}

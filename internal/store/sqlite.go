@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 
@@ -68,7 +69,10 @@ type sqliteStore struct {
 func OpenSQLite(path string) (Store, error) {
 	dsn := path
 	if path != ":memory:" {
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			return nil, err
+		}
+		if err := keepPrivate(path); err != nil {
 			return nil, err
 		}
 		dsn = "file:" + path + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)"
@@ -100,6 +104,29 @@ func OpenSQLite(path string) (Store, error) {
 		return nil, err
 	}
 	return st, nil
+}
+
+// keepPrivate makes sure other accounts on the machine can't read the
+// database: it holds forwarding keys and authenticator secrets. SQLite gives
+// its side files the same permissions. A group given access keeps it.
+func keepPrivate(path string) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if m := info.Mode().Perm(); m&0o007 != 0 {
+		for _, p := range []string{path, path + "-wal", path + "-shm"} {
+			if err := os.Chmod(p, m&^0o007); err != nil && !os.IsNotExist(err) {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (s *sqliteStore) Close() error { return s.db.Close() }
@@ -207,12 +234,16 @@ func (s *sqliteStore) InsertHeartbeats(ctx context.Context, userID int64, hbs []
 }
 
 func (s *sqliteStore) Heartbeats(ctx context.Context, userID int64, from, to float64) ([]heartbeat.Heartbeat, error) {
+	return s.HeartbeatsPage(ctx, userID, from, -1, to, math.MaxInt32)
+}
+
+func (s *sqliteStore) HeartbeatsPage(ctx context.Context, userID int64, from float64, afterID int64, to float64, limit int) ([]heartbeat.Heartbeat, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, time, entity, type, category, project, branch, language, dependencies,
 		       lines, lineno, cursorpos, is_write, machine, user_agent, editor, os,
 		       ai_line_changes, human_line_changes
-		FROM heartbeats WHERE user_id = ? AND time >= ? AND time < ? ORDER BY time`,
-		userID, from, to)
+		FROM heartbeats WHERE user_id = ? AND (time, id) > (?, ?) AND time < ? ORDER BY time, id LIMIT ?`,
+		userID, from, afterID, to, limit)
 	if err != nil {
 		return nil, err
 	}

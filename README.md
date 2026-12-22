@@ -72,6 +72,7 @@ their `api_url` at `http://<server>/api/v1` to use them instead.
 | --- | --- |
 | `timecodin serve` | Runs the server and the web interface. |
 | `timecodin user create <name>` | Creates a user and prints the API key. Use this on a private instance. |
+| `timecodin user password <name>` | Sets the password an account signs in to the dashboard with, and signs it out everywhere. |
 | `timecodin backup <file>` | Writes a copy of a SQLite database to a new file. You can do this while the server runs. |
 | `timecodin login` | Connects this computer to a server through the browser. `-paste` asks for a key instead. |
 | `timecodin heartbeat -entity <file>` | Sends one heartbeat. Editor extensions run this. |
@@ -87,6 +88,9 @@ Every flag has an environment variable. The flag wins when you give both.
 | `-addr` | `TIMECODIN_ADDR` | `127.0.0.1:8080` | Address to listen on. Use `:8080` to accept connections from other machines. |
 | `-db` | `TIMECODIN_DB` | `~/.timecodin/timecodin.db` | A SQLite file path, or a `postgres://` URL. |
 | `-signup` | `TIMECODIN_SIGNUP=true` | off | Lets anyone create an account. Use this for a public instance. |
+| `-admin` | `TIMECODIN_ADMINS` | the first account | Usernames, separated by commas, that may open the server admin page. Nobody can sign up with these names: make the account with `timecodin user create`, then `timecodin user password`. |
+| `-max-stored` | `TIMECODIN_MAX_STORED` | `2000000` with `-signup` | The most heartbeats one account may keep. `0` means no limit. |
+| `-max-db-mb` | `TIMECODIN_MAX_DB_MB` | `2048` with `-signup` | New heartbeats are refused once the database is this many MB, so it can't fill the disk. Editors keep them and send them later. `0` means no limit. |
 | `-demo` | `TIMECODIN_DEMO=true` | off | Adds the read-only demo account and offers it on the login page. |
 | `-proxy-header` | `TIMECODIN_PROXY_HEADER` | none | Behind a proxy or tunnel, where to find the visitor's address: `cloudflare`, `x-forwarded-for` or `x-real-ip`. |
 | `-max-requests` | `TIMECODIN_MAX_REQUESTS` | `512` | Requests handled at once. Past this, TimeCodin answers 503 at once. `0` turns the limit off. |
