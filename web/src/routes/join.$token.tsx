@@ -5,6 +5,7 @@ import { RouterButton } from '@/components/ui/router-button'
 import { AuthPage } from '../components/ui/auth-page'
 import { FormError, LoadError } from '../components/ui/feedback'
 import { useAction } from '../hooks/use-action'
+import { useTitle } from '../hooks/use-title'
 import { ApiError, api } from '../lib/api'
 import { inviteQuery, meQuery, orgsQuery } from '../lib/queries'
 import { queryClient } from '../lib/query'
@@ -15,6 +16,7 @@ function Join() {
   const { token } = Route.useParams()
   const invite = useQuery(inviteQuery(token))
   const me = useQuery({ ...meQuery, retry: false })
+  useTitle(invite.data?.usable ? `You’re invited to join ${invite.data.org?.name ?? 'an organization'}` : undefined)
 
   if (invite.isPending || me.isPending)
     return (

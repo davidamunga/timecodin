@@ -1,15 +1,14 @@
 import { useForm } from '@tanstack/react-form'
 import { useQuery } from '@tanstack/react-query'
-import { Avatar } from '@/components/base/avatar/avatar'
 import { Chip } from '@/components/base/badges/chip'
 import { Button } from '@/components/base/buttons/button'
 import { SectionHead } from '../../components/masthead'
+import { PersonAvatar } from '../../components/person-avatar'
 import { FormError, LoadError } from '../../components/ui/feedback'
 import { SelectField } from '../../components/ui/fields'
 import { useAction } from '../../hooks/use-action'
 import { api, type TeamMember } from '../../lib/api'
 import { teamsCollection } from '../../lib/collections'
-import { initial } from '../../lib/format'
 import { membersQuery, teamQuery } from '../../lib/queries'
 
 type TeamRole = 'member' | 'lead'
@@ -47,7 +46,7 @@ function MemberRow({ org, team, m, canManage }: Where & { m: TeamMember; canMana
   return (
     <li className="row">
       <span className="person">
-        <Avatar initials={initial(m.username).toUpperCase()} aria-hidden />
+        <PersonAvatar username={m.username} version={m.avatar} />
         <span className="row-title">
           {m.username}{' '}
           {lead && (

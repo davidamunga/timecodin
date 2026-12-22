@@ -49,7 +49,12 @@ func (o *sqlOrgs) DeleteUser(ctx context.Context, userID int64) error {
 	if _, err := tx.ExecContext(ctx, keepFirstUser); err != nil {
 		return err
 	}
+	if err := o.leaveAllGroups(ctx, tx, userID); err != nil {
+		return err
+	}
 	for _, s := range []string{
+		`DELETE FROM avatars WHERE user_id = ?`,
+		`DELETE FROM board_bans WHERE user_id = ?`,
 		`DELETE FROM sessions WHERE user_id = ?`,
 		`DELETE FROM forwards WHERE user_id = ?`,
 		`DELETE FROM profiles WHERE user_id = ?`,
@@ -133,36 +138,6 @@ func (o *sqlOrgs) HeartbeatStats(ctx context.Context, userID int64) (first, last
 	return f.Float64, l.Float64, count, err
 }
 
-// Profile controls what anyone on the internet may see of a user: nothing,
-// unless Public is on; project names only with ShowProjects as well.
-type Profile struct {
-	Public       bool `json:"public"`
-	ShowProjects bool `json:"show_projects"`
-}
-
-func (o *sqlOrgs) Profile(ctx context.Context, userID int64) (Profile, error) {
-	var pub, proj int
-	err := o.db.QueryRowContext(ctx, o.q(`SELECT public, show_projects FROM profiles WHERE user_id = ?`), userID).Scan(&pub, &proj)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Profile{}, nil
-	}
-	return Profile{Public: pub == 1, ShowProjects: proj == 1}, err
-}
-
-func (o *sqlOrgs) SetProfile(ctx context.Context, userID int64, p Profile) error {
-	b := func(v bool) int {
-		if v {
-			return 1
-		}
-		return 0
-	}
-	if _, err := o.db.ExecContext(ctx, o.q(`DELETE FROM profiles WHERE user_id = ?`), userID); err != nil {
-		return err
-	}
-	_, err := o.db.ExecContext(ctx, o.q(`INSERT INTO profiles (user_id, public, show_projects) VALUES (?, ?, ?)`), userID, b(p.Public), b(p.ShowProjects))
-	return err
-}
-
 // ProjectSpan is when a project was first and last worked on.
 type ProjectSpan struct {
 	Name        string
@@ -183,34 +158,6 @@ func (o *sqlOrgs) ProjectSpans(ctx context.Context, userID int64) ([]ProjectSpan
 		if err := rows.Scan(&p.Name, &p.First, &p.Last); err != nil {
 			return nil, err
 		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
-}
-
-// PublicUser is someone who chose to share their coding time.
-type PublicUser struct {
-	ID       int64
-	Username string
-	Profile  Profile
-}
-
-// PublicUsers lists everyone with a public profile.
-func (o *sqlOrgs) PublicUsers(ctx context.Context) ([]PublicUser, error) {
-	rows, err := o.db.QueryContext(ctx, o.q(`SELECT u.id, u.username, p.show_projects FROM profiles p
-		JOIN users u ON u.id = p.user_id WHERE p.public = 1 ORDER BY u.username`))
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []PublicUser
-	for rows.Next() {
-		var p PublicUser
-		var proj int
-		if err := rows.Scan(&p.ID, &p.Username, &proj); err != nil {
-			return nil, err
-		}
-		p.Profile = Profile{Public: true, ShowProjects: proj == 1}
 		out = append(out, p)
 	}
 	return out, rows.Err()

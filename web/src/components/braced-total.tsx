@@ -2,9 +2,15 @@ import type { CSSProperties } from 'react'
 import { duration, hoursMinutes } from '../lib/format'
 
 /** One of the logo's braces, as tall as the figure beside it. */
-function Brace({ side }: { side: 'left' | 'right' }) {
+export function Brace({ side }: { side: 'left' | 'right' }) {
   return (
-    <svg className="brace" viewBox={side === 'left' ? '4 8 44 104' : '72 8 44 104'} aria-hidden focusable="false">
+    <svg
+      className="brace"
+      viewBox={side === 'left' ? '4 8 44 104' : '72 8 44 104'}
+      preserveAspectRatio="none"
+      aria-hidden
+      focusable="false"
+    >
       <path
         d={
           side === 'left'

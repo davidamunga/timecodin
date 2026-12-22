@@ -2,17 +2,17 @@ import { useDebouncedValue } from '@tanstack/react-pacer'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState } from 'react'
-import { Avatar } from '@/components/base/avatar/avatar'
 import { Chip } from '@/components/base/badges/chip'
 import { Button } from '@/components/base/buttons/button'
 import { InputBase } from '@/components/base/input/input'
 import { Select, SelectItem } from '@/components/base/select/select'
 import { RowsSkeleton } from '../../components/loading'
+import { PersonAvatar } from '../../components/person-avatar'
 import { FormError, LoadError } from '../../components/ui/feedback'
 import { VirtualList } from '../../components/ui/virtual-list'
 import { useAction } from '../../hooks/use-action'
 import { api, type Member, type OrgListItem, type Role } from '../../lib/api'
-import { at, initial } from '../../lib/format'
+import { at } from '../../lib/format'
 import { membersQuery, meQuery, orgsQuery } from '../../lib/queries'
 
 /** Everyone in the organization, with what the viewer may change. */
@@ -101,7 +101,7 @@ function MemberLine({
   return (
     <div className="row h-full">
       <span className="person">
-        <Avatar initials={initial(m.username).toUpperCase()} aria-hidden />
+        <PersonAvatar username={m.username} version={m.avatar} />
         <span>
           <span className="row-title">
             {m.username}

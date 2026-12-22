@@ -241,22 +241,68 @@ nothing about you or your data. `-update-check=false` turns it off.
 
 Every user has a personal organization. To work with others, create an
 organization and send an invite link from **Members**. Members see the team
-dashboard and the leaderboard. Each member can hide themselves from the
-leaderboard; their time still counts toward the team total. An admin can hide
+dashboard and the team's own ranking. Each member can hide themselves from that
+ranking; their time still counts toward the team total. An admin can hide
 file names for the whole organization.
 
 ## Sharing
 
-Turn on **Public profile** on the Account page to get a page at `/u/<name>` and
-a badge for a README:
+Nothing about you is public until you turn it on, on the **Account** page.
+
+**Your page.** **Share my coding time** gives you a page at `/u/<name>` with
+your totals, languages, editors, level and achievements, and a badge for a
+README:
 
 ```markdown
 [![Coding time](https://your-timecodin/api/public/users/<name>/badge.svg)](https://your-timecodin/u/<name>)
 ```
 
 Add `?days=7` or `?days=365` to change the period. If you also allow project
-names, `?project=<name>` shows the time for one project. Profiles are private
-until you turn them on.
+names, `?project=<name>` shows the time for one project. You can add a name, an
+introduction and a country, all optional.
+
+**The leaderboard** at `/leaderboard` ranks everyone on the server who joined
+it, by time coded in the last 7 or 30 days. Every country and language has a page of
+its own to share, such as `/leaderboard/kenya`, `/leaderboard/go` and
+`/leaderboard/kenya/go`, which invites visitors to join. Set `TIMECODIN_PUBLIC_URL`
+so that links to these pages, public profiles, groups and invites show a preview
+with a picture in chat apps, and search engines get a sitemap at `/sitemap.xml`.
+Everything else on the server asks search engines to stay away. Joining is a separate switch. Your country is the one you pick; the
+server never guesses it. Time typed in by hand doesn't count. An admin can keep
+an account off the leaderboard from the **Server** page.
+
+**Your picture** is copied from the account you sign in with, such as GitHub,
+and shrunk. The server keeps its own copy, so visitors' browsers never contact
+GitHub or Google for it. Without one, or if you prefer, a picture is drawn from
+your username.
+
+## Groups
+
+Anyone can create a group on the **Groups** page to compare coding time with
+others. It needs no organization, and gives nobody access to anyone's
+dashboard. Members see each other's name, picture, country, coding time and
+top languages, never projects.
+
+- A **private** group can be seen only by its members. People join through a
+  link its owner makes; a new link ends the one before. A private group can't be
+  made public later, because its members didn't agree to that.
+- A **public** group is listed for everyone signed in, who can see its members
+  and join. Its address works as an invite: anyone who opens it sees the
+  group's name, description and size, but not who is in it.
+
+Either invite takes someone new from creating an account to joining, then
+shows them the command that installs TimeCodin.
+
+The owner can remove people. When the owner leaves, the member who joined first
+takes over.
+
+## Levels and achievements
+
+An hour of coding earns 10 points, for up to 8 hours a day, each day coded 10,
+and each focus session 5, for up to 4 a day. Achievements count time, streaks,
+days, focus sessions, languages and projects. Both are worked out from your
+time, including time typed in by hand, so they carry over when you import your
+history or move to another server.
 
 ## Forwarding
 

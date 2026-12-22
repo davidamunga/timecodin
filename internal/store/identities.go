@@ -72,5 +72,7 @@ func (o *sqlOrgs) UnlinkIdentity(ctx context.Context, userID int64, provider str
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
 	}
-	return nil
+	// The picture came with it.
+	_, err = o.db.ExecContext(ctx, o.q(`DELETE FROM avatars WHERE user_id = ? AND provider = ?`), userID, provider)
+	return err
 }

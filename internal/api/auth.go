@@ -37,6 +37,9 @@ func (s *Server) authRoutes(mux *http.ServeMux) {
 			if n := s.newer.Load(); n != nil && me["admin"] == true {
 				me["update"] = n.Tag
 			}
+			if v, err := s.store.AvatarVersion(r.Context(), u.ID); err == nil && v != 0 {
+				me["avatar"] = v
+			}
 			writeJSON(w, http.StatusOK, me)
 		}
 	})

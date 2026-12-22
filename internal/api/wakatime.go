@@ -227,83 +227,60 @@ func (s *Server) getWakaProjects(w http.ResponseWriter, r *http.Request, u store
 	writeJSON(w, http.StatusOK, map[string]any{"data": out})
 }
 
-// getLeaders ranks the last 7 days of everyone with a public profile; no one
-// else ever appears. ?language= limits it to one language.
+// getLeaders is the leaderboard as WakaTime's API gives it: the last 7 days
+// of everyone who chose to be on it. ?language= limits it to one language.
 func (s *Server) getLeaders(w http.ResponseWriter, r *http.Request) {
 	me, ok := s.authenticateEditor(w, r)
 	if !ok {
 		return
 	}
-	users, err := s.store.PublicUsers(r.Context())
+	if s.tooMany(w, "user "+strconv.FormatInt(me.ID, 10)) {
+		return
+	}
+	people, err := s.store.BoardPeople(r.Context())
 	if err != nil {
 		s.fail(w, err, "leaders")
 		return
 	}
-	lang := strings.ToLower(r.URL.Query().Get("language"))
-	end := time.Now()
-	from := float64(end.AddDate(0, 0, -7).Unix())
-	type row struct {
-		user  store.PublicUser
-		total float64
-		langs []heartbeat.Item
-	}
-	var rows []row
-	for _, pu := range users {
-		spans, _, err := s.activity(r.Context(), pu.ID, from, float64(end.Unix()), s.timeout, false)
-		if err != nil {
-			s.fail(w, err, "leaders spans")
-			return
-		}
-		langTotals := map[string]float64{}
-		var total float64
-		for _, sp := range spans {
-			// Clip to the window.
-			d := sp.Start + sp.Duration - max(sp.Start, from)
-			if d <= 0 {
-				continue
-			}
-			langTotals[sp.Language] += d
-			if lang == "" || strings.ToLower(sp.Language) == lang {
-				total += d
-			}
-		}
-		if total > 0 {
-			var all float64
-			for _, v := range langTotals {
-				all += v
-			}
-			rows = append(rows, row{pu, total, heartbeat.Breakdown(langTotals, all)})
-		}
-	}
-	sort.SliceStable(rows, func(i, j int) bool { return rows[i].total > rows[j].total })
+	got, _ := s.daysOf(r.Context(), people)
+	rows := rank(people, got, 7, r.URL.Query().Get("language"), false, me.ID)
 	data := make([]map[string]any, 0, len(rows))
 	var mine any
-	for i, rw := range rows {
-		langs := rw.langs
+	for _, rw := range rows {
+		var all float64
+		for _, v := range rw.langs {
+			all += v
+		}
+		langs := heartbeat.Breakdown(rw.langs, all)
 		if len(langs) > 5 {
 			langs = langs[:5]
 		}
+		name := rw.DisplayName
+		if name == "" {
+			name = rw.Username
+		}
 		entry := map[string]any{
-			"rank": i + 1,
+			"rank": rw.Rank,
 			"running_total": map[string]any{
-				"total_seconds":                rw.total,
-				"human_readable_total":         humanText(rw.total),
-				"daily_average":                rw.total / 7,
-				"human_readable_daily_average": humanText(rw.total / 7),
+				"total_seconds":                rw.Total,
+				"human_readable_total":         humanText(rw.Total),
+				"daily_average":                rw.Total / 7,
+				"human_readable_daily_average": humanText(rw.Total / 7),
 				"languages":                    wakaItems(langs),
 			},
-			"user": map[string]any{"id": strconv.FormatInt(rw.user.ID, 10), "username": rw.user.Username, "display_name": rw.user.Username},
+			"user": map[string]any{"id": strconv.FormatInt(rw.id, 10), "username": rw.Username, "display_name": name},
 		}
 		data = append(data, entry)
-		if rw.user.ID == me.ID {
+		if rw.You {
 			mine = entry
 		}
 	}
+	end := time.Now().UTC()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"data":         data,
 		"current_user": mine,
 		"language":     r.URL.Query().Get("language"),
-		"range":        map[string]any{"start_date": end.AddDate(0, 0, -7).Format(time.DateOnly), "end_date": end.Format(time.DateOnly), "name": "last_7_days"},
+		"range":        map[string]any{"start_date": end.AddDate(0, 0, -6).Format(time.DateOnly), "end_date": end.Format(time.DateOnly), "name": "last_7_days"},
 		"page":         1,
 		"total_pages":  1,
 	})

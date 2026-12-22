@@ -280,7 +280,7 @@ func (s *Server) importData(w http.ResponseWriter, r *http.Request, u store.User
 	}
 	err = walkExport(dec, exportSinks{heartbeat: add, rule: addRule, entry: addEntry, agent: addAgent})
 	if res.Rules.Added+res.Entries.Added > 0 {
-		s.insightCache.forget(u.ID)
+		s.forgetInsights(u.ID)
 	}
 	if err == nil {
 		err = flush()

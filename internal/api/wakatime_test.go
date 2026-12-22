@@ -83,9 +83,14 @@ func TestWakaTimeReadAPI(t *testing.T) {
 		t.Fatalf("projects: %s", out)
 	}
 
-	// Only public profiles are ranked.
-	ana.must(200, "PUT", "/api/account/profile", `{"public":true,"show_projects":false}`)
-	ben.must(200, "PUT", "/api/account/profile", `{"public":true,"show_projects":false}`)
+	// Only people who chose to be on the leaderboard are ranked: carl shares
+	// nothing, and a public page alone is not enough.
+	ana.must(200, "PUT", "/api/account/profile", `{"public":true}`)
+	if _, out := do(t, "GET", srv.URL+"/api/v1/leaders", benKey, ""); strings.Contains(out, "ana") {
+		t.Fatalf("a public page alone is ranked: %s", out)
+	}
+	ana.must(200, "PUT", "/api/account/profile", `{"public":true,"leaderboard":true}`)
+	ben.must(200, "PUT", "/api/account/profile", `{"public":true,"leaderboard":true}`)
 	var leaders struct {
 		Data []struct {
 			Rank int
