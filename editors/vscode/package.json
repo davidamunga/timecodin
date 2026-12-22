@@ -3,7 +3,7 @@
   "displayName": "TimeCodin",
   "description": "Track your coding time with TimeCodin, the time tracker you run yourself.",
   "version": "0.1.0",
-  "publisher": "timecodin",
+  "publisher": "damunga",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",

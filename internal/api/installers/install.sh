@@ -63,6 +63,8 @@ add_extension() {
   fi
   get "$file"
   while IFS= read -r editor; do
+    # Up to 0.5.0 it had another publisher, so an editor would keep both.
+    "$editor" --uninstall-extension timecodin.timecodin >/dev/null 2>&1 </dev/null || true
     if "$editor" --install-extension "$tmp/$file" --force >"$tmp/log" 2>&1 </dev/null; then
       say "Added the extension to $(basename "$editor")."
     else
