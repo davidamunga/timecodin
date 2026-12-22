@@ -111,11 +111,17 @@ jobs:
       - uses: actions/checkout@v4
       - run: shellcheck deploy/*.sh scripts/*.sh internal/api/installers/install.sh
       - run: docker build -t ghcr.io/davidamunga/timecodin:latest .
+      # On a port of its own: 443 is sometimes taken on GitHub's machines.
       - name: Start it the way the guide does
         working-directory: deploy
         run: |
           sed 's/^DOMAIN=.*/DOMAIN=time.localhost/' env.example > .env
           docker compose up -d --wait --pull never timecodin
           docker compose exec -T timecodin /timecodin backup /data/backups/
-          docker compose up -d --wait
-          curl -fsSk --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null https://time.localhost/login
+          docker compose -f compose.yaml -f - up -d --wait <<'END'
+          services:
+            caddy:
+              ports: !override ["127.0.0.1:18443:443"]
+          END
+          curl -fsSk --retry 10 --retry-all-errors --retry-delay 1 --connect-to time.localhost:443:127.0.0.1:18443 \
+            -o /dev/null https://time.localhost/login

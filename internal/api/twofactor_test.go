@@ -61,12 +61,14 @@ func TestTwoFactor(t *testing.T) {
 	}
 	b, ch := login(`{"username":"ana","password":"ana-password"}`)
 	b.must(401, "POST", "/api/auth/2fa", fmt.Sprintf(`{"challenge":%q,"code":"123456"}`, ch))
-	b.must(200, "POST", "/api/auth/2fa", fmt.Sprintf(`{"challenge":%q,"code":%q}`, ch, code(0)))
+	used := code(0)
+	b.must(200, "POST", "/api/auth/2fa", fmt.Sprintf(`{"challenge":%q,"code":%q}`, ch, used))
 	b.must(200, "GET", "/api/auth/me", "")
 
-	// The same code can't be used twice, even on a new sign-in.
+	// The same code can't be used twice, even on a new sign-in. Asking for
+	// code(0) again would give a new one when 30 seconds have just passed.
 	c, ch2 := login(`{"username":"ana","password":"ana-password"}`)
-	c.must(401, "POST", "/api/auth/2fa", fmt.Sprintf(`{"challenge":%q,"code":%q}`, ch2, code(0)))
+	c.must(401, "POST", "/api/auth/2fa", fmt.Sprintf(`{"challenge":%q,"code":%q}`, ch2, used))
 	// A recovery code works once.
 	c.must(200, "POST", "/api/auth/2fa", fmt.Sprintf(`{"challenge":%q,"code":%q}`, ch2, strings.ToUpper(en.RecoveryCodes[0])))
 	d, ch3 := login(`{"api_key":"` + reg.APIKey + `"}`) // the API key sign-in asks too
