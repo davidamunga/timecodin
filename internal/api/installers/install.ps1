@@ -84,6 +84,8 @@ function Install-TimeCodin {
         foreach ($editor in $editors) {
           # An editor's harmless warnings must not stop the rest.
           $ErrorActionPreference = 'Continue'
+          # Up to 0.5.0 it had another publisher, so an editor would keep both.
+          & $editor.Source --uninstall-extension timecodin.timecodin *> $null
           & $editor.Source --install-extension $file --force *> $null
           $ok = $LASTEXITCODE -eq 0
           $ErrorActionPreference = 'Stop'

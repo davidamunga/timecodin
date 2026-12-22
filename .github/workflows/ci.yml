@@ -7,11 +7,22 @@ on:
   schedule:
     - cron: "17 6 * * 1" # Mondays, so holes found in libraries later still show up
   workflow_dispatch:
+  workflow_call: # release.yml runs all of this before it publishes anything
 
 permissions:
   contents: read
 
 jobs:
+  # What people get has changed, so the next release should say how.
+  changeset:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: scripts/needs-changeset.sh "origin/$GITHUB_BASE_REF"
+
   go:
     runs-on: ubuntu-latest
     steps:
@@ -64,8 +75,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10.7.0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -98,7 +107,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck deploy/install.sh scripts/*.sh internal/api/installers/install.sh
+      - run: shellcheck deploy/*.sh scripts/*.sh internal/api/installers/install.sh
       - run: docker build -t ghcr.io/davidamunga/timecodin:latest .
       - name: Start it the way the guide does
         working-directory: deploy

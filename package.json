@@ -1,0 +1,11 @@
+{
+  "name": "timecodin",
+  "version": "0.5.0",
+  "private": true,
+  "description": "The version of everything TimeCodin releases. Changesets changes it; see Releasing in README.md.",
+  "license": "AGPL-3.0-only",
+  "packageManager": "pnpm@10.7.0",
+  "devDependencies": {
+    "@changesets/cli": "^3.2.0"
+  }
+}

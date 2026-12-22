@@ -150,6 +150,8 @@ def check(shell, script, home, address, files, archive, good):
         assert "Added the extension to code" in out, out
     calls = called.read_text()
     assert calls.count("--install-extension") == 2 and "timecodin-vscode.vsix" in calls, calls
+    first = calls.split("--install-extension")[0]
+    assert "--uninstall-extension timecodin.timecodin" in first, calls
     if not WINDOWS:
         rc = (home / ".zshrc").read_text()
         assert rc.count(".timecodin/bin") == 1, rc
