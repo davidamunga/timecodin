@@ -1,99 +1,89 @@
-import { useEffect, useState } from 'react'
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { Field, FieldLabel } from '@ui-sdk/react/field'
-import { PasswordInput, PasswordInputControl, PasswordInputToggle } from '@ui-sdk/react/password-input'
-import { api, ApiError } from '../lib/api'
-import { useLinkToken } from '../lib/linkToken'
-import { Wordmark } from '../components/Logo'
+import { useQuery } from '@tanstack/react-query'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
+import { Button } from '@/components/base/buttons/button'
+import { RouterButton } from '@/components/ui/router-button'
+import { AuthPage } from '../components/ui/auth-page'
+import { FormError, LoadError } from '../components/ui/feedback'
+import { SecretField } from '../components/ui/fields'
+import { useAction } from '../hooks/use-action'
+import { ApiError, api } from '../lib/api'
+import { useLinkToken } from '../lib/link-token'
+import { resetQuery } from '../lib/queries'
 
 export const Route = createFileRoute('/reset')({ component: Reset })
 
 function Reset() {
   const token = useLinkToken()
+  const q = useQuery(resetQuery(token))
+  if (token === null || q.error instanceof ApiError)
+    return (
+      <AuthPage
+        title="This link doesn’t work"
+        intro={<p>It has expired or was already used. Reset links work once, for 30 minutes.</p>}
+      >
+        <RouterButton to="/forgot">Send a new link</RouterButton>
+      </AuthPage>
+    )
+  if (q.isError)
+    return (
+      <AuthPage title="Reset your password">
+        <LoadError what="this link" error={q.error} onRetry={q.refetch} />
+      </AuthPage>
+    )
+  if (!token || !q.data)
+    return (
+      <AuthPage>
+        <p className="muted" role="status">
+          Checking the link…
+        </p>
+      </AuthPage>
+    )
+  return <NewPassword token={token} username={q.data.username} />
+}
+
+function NewPassword({ token, username }: { token: string; username: string }) {
   const navigate = useNavigate()
-  const [who, setWho] = useState<string | null>(null)
-  const [dead, setDead] = useState(false)
   const [password, setPassword] = useState('')
   const [again, setAgain] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (token === null) setDead(true)
-    if (!token) return
-    api.peekReset(token).then(
-      (r) => setWho(r.username),
-      () => setDead(true),
-    )
-  }, [token])
-
+  const [problem, setProblem] = useState<string | null>(null)
+  const save = useAction(() => api.resetPassword(token, password), {
+    onSuccess: () => navigate({ to: '/login', search: { reset: true } }),
+  })
   return (
-    <main className="auth">
-      <section className="auth-form" aria-labelledby="reset-title">
-        <span className="wordmark" aria-label="TimeCodin">
-          <Wordmark />
-        </span>
-        {dead ? (
-          <div className="auth-head">
-            <h1 id="reset-title">This link doesn’t work</h1>
-            <p>It has expired or was already used. Reset links work once, for 30 minutes.</p>
-            <Link to="/forgot" className="btn btn-primary">
-              Send a new link
-            </Link>
-          </div>
-        ) : !who ? (
-          <p className="muted">Checking the link…</p>
-        ) : (
-          <>
-            <div className="auth-head">
-              <h1 id="reset-title">New password for {who}</h1>
-              <p>Every device signed in to this account will be signed out. Two-step sign-in, if it’s on, stays on.</p>
-            </div>
-            <form
-              style={{ display: 'grid', gap: '1.2rem' }}
-              onSubmit={async (e) => {
-                e.preventDefault()
-                if (password.length < 8) return setError('At least 8 characters.')
-                if (password !== again) return setError('The two passwords don’t match.')
-                setBusy(true)
-                setError(null)
-                try {
-                  await api.resetPassword(token!, password)
-                  navigate({ to: '/login', search: { reset: true } })
-                } catch (err) {
-                  setError(err instanceof ApiError ? err.message : 'Could not reach the server')
-                  setBusy(false)
-                }
-              }}
-            >
-              {/* Lets password managers save the new password for the right account. */}
-              <input type="text" name="username" autoComplete="username" value={who} readOnly hidden />
-              <Field>
-                <FieldLabel>New password</FieldLabel>
-                <PasswordInput value={password} onValueChange={(v: string) => setPassword(v)} autoComplete="new-password">
-                  <PasswordInputControl autoFocus />
-                  <PasswordInputToggle aria-label="Show password" />
-                </PasswordInput>
-              </Field>
-              <Field>
-                <FieldLabel>Type it again</FieldLabel>
-                <PasswordInput value={again} onValueChange={(v: string) => setAgain(v)} autoComplete="new-password">
-                  <PasswordInputControl />
-                  <PasswordInputToggle aria-label="Show password" />
-                </PasswordInput>
-              </Field>
-              {error && (
-                <p role="alert" className="field-error">
-                  {error}
-                </p>
-              )}
-              <button type="submit" className="btn btn-primary" disabled={busy}>
-                {busy ? 'Saving…' : 'Set the password'}
-              </button>
-            </form>
-          </>
-        )}
-      </section>
-    </main>
+    <AuthPage
+      title={`New password for ${username}`}
+      intro={<p>Every device signed in to this account will be signed out. Two-step sign-in, if it’s on, stays on.</p>}
+    >
+      <form
+        className="auth-fields"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const wrong =
+            password.length < 8
+              ? 'At least 8 characters.'
+              : password !== again
+                ? 'The two passwords don’t match.'
+                : null
+          setProblem(wrong)
+          if (!wrong) save.run()
+        }}
+      >
+        {/* Lets password managers save the new password for the right account. */}
+        <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
+        <SecretField
+          autoFocus
+          label="New password"
+          value={password}
+          onChange={setPassword}
+          autoComplete="new-password"
+        />
+        <SecretField label="Type it again" value={again} onChange={setAgain} autoComplete="new-password" />
+        <FormError>{problem ?? save.error}</FormError>
+        <Button type="submit" disabled={save.busy}>
+          {save.busy ? 'Saving…' : 'Set the password'}
+        </Button>
+      </form>
+    </AuthPage>
   )
 }

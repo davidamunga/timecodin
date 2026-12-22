@@ -1,29 +1,36 @@
-import { useState } from 'react'
-import { createFileRoute, Link } from '@tanstack/react-router'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/react/segmented-control'
-import { Ledger } from '../components/Ledger'
-import { SectionHead } from '../components/Masthead'
-import { api, type PublicProfile } from '../lib/api'
-import { duration, hoursMinutes, label } from '../lib/format'
-import { RowsSkeleton } from '../components/Loading'
-import { Wordmark } from '../components/Logo'
+import { useQuery } from '@tanstack/react-query'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { BracedTotal } from '../components/braced-total'
+import { Ledger } from '../components/ledger'
+import { RowsSkeleton } from '../components/loading'
+import { Wordmark } from '../components/logo'
+import { SectionHead } from '../components/masthead'
+import { LoadError } from '../components/ui/feedback'
+import { Segmented } from '../components/ui/segmented'
+import { ApiError, type PublicProfile } from '../lib/api'
+import { duration, label } from '../lib/format'
+import { publicProfileQuery } from '../lib/queries'
+
+const RANGES = [
+  { value: '7', label: 'Week' },
+  { value: '30', label: '30 days' },
+  { value: '365', label: 'Year' },
+] as const
+type Days = 7 | 30 | 365
 
 /** A page anyone can open, for people who choose to share their coding time. */
-export const Route = createFileRoute('/u/$username')({ component: Profile })
-
-const RANGES = ['7', '30', '365'] as const
-const RANGE_LABEL = { '7': 'Week', '30': '30 days', '365': 'Year' } as const
+export const Route = createFileRoute('/u/$username')({
+  validateSearch: (s: Record<string, unknown>): { days?: Days } => ({
+    days: ([7, 30, 365] as const).find((d) => d === Number(s.days)),
+  }),
+  component: Profile,
+})
 
 function Profile() {
   const { username } = Route.useParams()
-  const [range, setRange] = useState<(typeof RANGES)[number]>('30')
-  const q = useQuery({
-    queryKey: ['public', username, range],
-    queryFn: () => api.publicProfile(username, Number(range)),
-    placeholderData: keepPreviousData,
-    retry: false,
-  })
+  const { days = 30 } = Route.useSearch()
+  const navigate = useNavigate({ from: Route.fullPath })
+  const q = useQuery(publicProfileQuery(username, days))
 
   return (
     <main className="stage public">
@@ -37,20 +44,28 @@ function Profile() {
         </header>
 
         {q.isError ? (
-          <p className="empty-note">There is no public profile called {username}.</p>
+          q.error instanceof ApiError && q.error.status === 404 ? (
+            <p className="empty-note">There is no public profile called {username}.</p>
+          ) : (
+            <LoadError what="this profile" error={q.error} onRetry={q.refetch} />
+          )
         ) : !q.data ? (
           <RowsSkeleton rows={6} label="Loading profile" />
         ) : (
           <>
-            <div className="hero" style={{ marginBottom: '1.5rem' }}>
-              <SegmentedControl aria-label="Period" className="segmented" value={range} onValueChange={(v) => v && setRange(v as typeof range)}>
-                <SegmentedControlIndicator />
-                {RANGES.map((r) => (
-                  <SegmentedControlItem key={r} value={r}>
-                    {RANGE_LABEL[r]}
-                  </SegmentedControlItem>
-                ))}
-              </SegmentedControl>
+            <div className="page-controls">
+              <Segmented
+                label="Period"
+                value={String(days) as (typeof RANGES)[number]['value']}
+                onChange={(v) =>
+                  navigate({
+                    search: { days: v === '30' ? undefined : (Number(v) as Days) },
+                    replace: true,
+                    resetScroll: false,
+                  })
+                }
+                options={RANGES}
+              />
             </div>
             <Body p={q.data} />
           </>
@@ -64,36 +79,24 @@ function Profile() {
 }
 
 function Body({ p }: { p: PublicProfile }) {
-  const { h, m } = hoursMinutes(p.total_seconds)
-  const max = Math.max(1, ...p.daily.map((d) => d.total_seconds))
-  const avg = p.total_seconds / p.daily.length
+  const language = p.languages[0]
   return (
     <>
       <section className="hero" aria-label="Summary">
-        <p className="score num" aria-label={`${duration(p.total_seconds)} in total`}>
-          {h}
-          <small>h</small>
-          {String(m).padStart(2, '0')}
-          <small>m</small>
-        </p>
+        <BracedTotal seconds={p.total_seconds} />
         <p className="lede">
-          Coded on <b>{p.active_days}</b> of {p.daily.length} days, {duration(avg)} a day on average
-          {p.languages[0] && p.languages[0].name !== 'Other' && (
+          Coded on <b>{p.active_days}</b> of {p.daily.length} days, {duration(p.total_seconds / p.daily.length)} a day
+          on average
+          {language && language.name !== 'Other' && (
             <>
-              , mostly in <b>{p.languages[0].name}</b>
+              , mostly in <b>{language.name}</b>
             </>
           )}
           .
         </p>
       </section>
-
-      <div className="spark" role="img" aria-label={`Time per day over ${p.daily.length} days`}>
-        {p.daily.map((d) => (
-          <i key={d.date} style={{ height: `${Math.max(d.total_seconds > 0 ? 6 : 2, (d.total_seconds / max) * 100)}%` }} title={`${label.long(d.date)}: ${duration(d.total_seconds)}`} data-on={d.total_seconds > 0 || undefined} />
-        ))}
-      </div>
-
-      <section className="section split two">
+      <Spark daily={p.daily} />
+      <section className="section split two" aria-label="Languages and editors">
         <div>
           <SectionHead title="Languages" />
           <Ledger items={p.languages} noun="language" />
@@ -103,7 +106,6 @@ function Body({ p }: { p: PublicProfile }) {
           <Ledger items={p.editors} noun="editor" />
         </div>
       </section>
-
       {p.projects && (
         <section className="section">
           <SectionHead title="Projects" />
@@ -111,5 +113,25 @@ function Body({ p }: { p: PublicProfile }) {
         </section>
       )}
     </>
+  )
+}
+
+function Spark({ daily }: { daily: PublicProfile['daily'] }) {
+  const max = Math.max(1, ...daily.map((d) => d.total_seconds))
+  return (
+    <div
+      className="spark"
+      role="img"
+      aria-label={`Time per day over ${daily.length} days, at most ${duration(max)} in one`}
+    >
+      {daily.map((d) => (
+        <i
+          key={d.date}
+          style={{ height: `${Math.max(d.total_seconds > 0 ? 6 : 2, (d.total_seconds / max) * 100)}%` }}
+          title={`${label.long(d.date)}: ${duration(d.total_seconds)}`}
+          data-on={d.total_seconds > 0 || undefined}
+        />
+      ))}
+    </div>
   )
 }

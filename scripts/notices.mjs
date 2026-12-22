@@ -39,17 +39,29 @@ const add = (name, text) => {
 }
 
 function addFolder(name, dir) {
-  const files = readdirSync(dir).filter((f) => /^(licen[sc]e|notice|copying)/i.test(f)).sort()
+  const files = readdirSync(dir)
+    .filter((f) => /^(licen[sc]e|notice|copying)/i.test(f))
+    .sort()
   if (files.length === 0) throw new Error(`${name} has no license file in ${dir}`)
   add(name, files.map((f) => readFileSync(join(dir, f), 'utf8').trim()).join('\n\n'))
 }
 
 // The Go libraries, on every system we build for, and Go itself.
-const go = (args, env = {}) => execFileSync('go', args, { cwd: root, encoding: 'utf8', env: { ...process.env, CGO_ENABLED: '0', ...env } }).trim()
+const go = (args, env = {}) =>
+  execFileSync('go', args, { cwd: root, encoding: 'utf8', env: { ...process.env, CGO_ENABLED: '0', ...env } }).trim()
 const modules = new Map()
 for (const t of targets) {
   const [GOOS, GOARCH] = t.split('/')
-  const list = go(['list', '-deps', '-f', '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}\t{{.Dir}}{{end}}{{end}}', './cmd/timecodin'], { GOOS, GOARCH })
+  const list = go(
+    [
+      'list',
+      '-deps',
+      '-f',
+      '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}\t{{.Dir}}{{end}}{{end}}',
+      './cmd/timecodin',
+    ],
+    { GOOS, GOARCH },
+  )
   for (const line of list.split('\n').filter(Boolean)) modules.set(...line.split('\t'))
 }
 for (const [name, dir] of [...modules].sort(([a], [b]) => (a < b ? -1 : 1))) addFolder(name, dir)
@@ -60,7 +72,8 @@ addFolder('Go standard library', existsSync(join(goroot, 'LICENSE')) ? goroot : 
 const bundled = join(root, 'web/node_modules/.bundled-packages.json')
 if (!existsSync(bundled)) throw new Error('build the web app first: pnpm --dir web build')
 const web = new Set(JSON.parse(readFileSync(bundled, 'utf8')))
-for (const p of ['tailwindcss', '@fontsource-variable/inter', '@fontsource-variable/jetbrains-mono']) web.add(join(root, 'web/node_modules', p))
+for (const p of ['tailwindcss', '@fontsource-variable/hanken-grotesk', '@fontsource-variable/martian-mono'])
+  web.add(join(root, 'web/node_modules', p))
 const named = [...web].map((dir) => {
   const p = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
   return [`${p.name} ${p.version}`, dir]

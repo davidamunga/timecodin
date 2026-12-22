@@ -43,9 +43,16 @@ const send = <T = void>(method: string, path: string, json?: unknown) => request
 
 // ---- types ----
 
-export type Ceremony = { ceremony: string; options: Record<string, any> }
+export type Ceremony<Options> = { ceremony: string; options: { publicKey: Options } }
 export type Passkey = { id: number; name: string; created: number; last_used?: number }
-export type SessionInfo = { id: string; created?: number; last_seen?: number; ip?: string; agent?: string; current: boolean }
+export type SessionInfo = {
+  id: string
+  created?: number
+  last_seen?: number
+  ip?: string
+  agent?: string
+  current: boolean
+}
 
 export type Item = { name: string; total_seconds: number; percent: number }
 
@@ -109,7 +116,15 @@ export type ProjectSummary = Omit<Summaries, 'members' | 'scope' | 'lines'> & {
 export type Computer = { id: number; name: string; hint: string; created: number; last_used?: number }
 export type DeviceLogin = { user_code: string; name: string; ip: string; created_at: number; expires_at: number }
 export type AccountEmail = { email: string; verified_at?: number; pending?: string; pending_at?: number }
-export type Invite = { id: number; role: Role; created_by: string; created_at: number; expires_at: number; max_uses: number; uses: number }
+export type Invite = {
+  id: number
+  role: Role
+  created_by: string
+  created_at: number
+  expires_at: number
+  max_uses: number
+  uses: number
+}
 
 export type PublicProfile = {
   username: string
@@ -132,7 +147,14 @@ export type Identity = { provider: string; email: string; login: string; created
 export type RuleKind = 'rename' | 'ignore_project' | 'ignore_path'
 export type Rule = { id: number; kind: RuleKind; match: string; target?: string }
 export type RulesView = { rules: Rule[]; projects: { name: string; shown: string; hidden: boolean }[] }
-export type ManualEntry = { id: number; start: number; duration: number; project: string; note: string; created_at: number }
+export type ManualEntry = {
+  id: number
+  start: number
+  duration: number
+  project: string
+  note: string
+  created_at: number
+}
 export type DayTimeline = {
   date: string
   seconds: number
@@ -142,12 +164,28 @@ export type DayTimeline = {
   switches_per_hour: number
   calm: boolean
 }
-export type InsightRecord = { key: string; label: string; value: number; unit: 'seconds' | 'days' | 'count'; date: string; note?: string; new: boolean }
+export type InsightRecord = {
+  key: string
+  label: string
+  value: number
+  unit: 'seconds' | 'days' | 'count'
+  date: string
+  note?: string
+  new: boolean
+}
 export type Progress = { key: string; label: string; value: number; target: number; unit: 'seconds' | 'days' | 'count' }
 export type Insights = {
   today: DayTimeline
   week: DayTimeline[]
-  goal: { target: number; done: number; expect: number; days: { date: string; seconds: number }[]; week_of: string; last_week: number; reached: boolean }
+  goal: {
+    target: number
+    done: number
+    expect: number
+    days: { date: string; seconds: number }[]
+    week_of: string
+    last_week: number
+    reached: boolean
+  }
   streak: {
     current: number
     longest: number
@@ -181,14 +219,33 @@ export type PrefsChange = Partial<Omit<Prefs, 'digest_host' | 'project_goals'>> 
 
 export type Role = 'owner' | 'admin' | 'member'
 
-export type OrgSettings = { timeout_minutes: number; hide_file_names: boolean; member_stats: 'everyone' | 'admins'; admins_need_2fa?: boolean }
+export type OrgSettings = {
+  timeout_minutes: number
+  hide_file_names: boolean
+  member_stats: 'everyone' | 'admins'
+  admins_need_2fa?: boolean
+}
 
-export type Org = { id: number; slug: string; name: string; personal: boolean; settings: OrgSettings; created_at: number }
+export type Org = {
+  id: number
+  slug: string
+  name: string
+  personal: boolean
+  settings: OrgSettings
+  created_at: number
+}
 export type OrgListItem = Org & { role: Role; member_count: number }
 export type Member = { username: string; role: Role; joined_at: number }
 
 /** An organization asking someone, by username, to join. */
-export type JoinRequest = { org: string; org_name: string; username: string; role: Role; invited_by: string; created_at: number }
+export type JoinRequest = {
+  org: string
+  org_name: string
+  username: string
+  role: Role
+  invited_by: string
+  created_at: number
+}
 
 export type Team = {
   id: number
@@ -207,7 +264,14 @@ export type Folder = { id: number; parent_id: number | null; name: string; color
 
 export type Me = { username: string; signup: boolean; demo?: boolean; admin?: boolean; update?: string }
 
-export type AuditEntry = { id: number; actor: string; action: string; target?: string; detail?: string; created_at: number }
+export type AuditEntry = {
+  id: number
+  actor: string
+  action: string
+  target?: string
+  detail?: string
+  created_at: number
+}
 
 export type AdminUser = {
   id: number
@@ -221,9 +285,27 @@ export type AdminUser = {
   demo: boolean
   you: boolean
 }
-export type AdminView = { users: AdminUser[]; heartbeats: number; disk_bytes: number; signup: boolean; signup_flag: boolean; admins_flag: boolean
-  version: string; update: { tag: string; page: string; notes: string } | null; update_check: boolean; update_command: string }
-export type Forward = { url: string; enabled: boolean; sent: number; last_ok: number; last_error: string; created_at: number; key_hint: string }
+export type AdminView = {
+  users: AdminUser[]
+  heartbeats: number
+  disk_bytes: number
+  signup: boolean
+  signup_flag: boolean
+  admins_flag: boolean
+  version: string
+  update: { tag: string; page: string; notes: string } | null
+  update_check: boolean
+  update_command: string
+}
+export type Forward = {
+  url: string
+  enabled: boolean
+  sent: number
+  last_ok: number
+  last_error: string
+  created_at: number
+  key_hint: string
+}
 export type DemoAccount = { username: string; password: string; org: string }
 
 // ---- endpoints ----
@@ -245,8 +327,24 @@ export type AgentTurn = {
   model?: string
   open?: boolean
 }
-export type AgentGroup = { name: string; agent_seconds: number; you_seconds?: number; turns: number; tools: number; tokens: number; cost: number }
-export type AgentModel = { name: string; input: number; output: number; cache_write: number; cache_read: number; cost: number; priced: boolean }
+export type AgentGroup = {
+  name: string
+  agent_seconds: number
+  you_seconds?: number
+  turns: number
+  tools: number
+  tokens: number
+  cost: number
+}
+export type AgentModel = {
+  name: string
+  input: number
+  output: number
+  cache_write: number
+  cache_read: number
+  cost: number
+  priced: boolean
+}
 export type AgentReport = {
   start: string
   end: string
@@ -262,7 +360,15 @@ export type AgentReport = {
     unpriced_tokens: number
     longest_turn: number
   }
-  days: { date: string; agent_seconds: number; alongside_seconds: number; you_seconds: number; turns: number; tokens: number; cost: number }[]
+  days: {
+    date: string
+    agent_seconds: number
+    alongside_seconds: number
+    you_seconds: number
+    turns: number
+    tokens: number
+    cost: number
+  }[]
   hours: number[]
   projects: AgentGroup[]
   agents: AgentGroup[]
@@ -270,7 +376,16 @@ export type AgentReport = {
   live: AgentTurn[]
   recent: AgentTurn[]
   /** Team view only: who is visible, alphabetically. */
-  members?: { username: string; agent_seconds: number; alongside_seconds: number; you_seconds: number; turns: number; tokens: number; cost: number; hidden?: boolean }[]
+  members?: {
+    username: string
+    agent_seconds: number
+    alongside_seconds: number
+    you_seconds: number
+    turns: number
+    tokens: number
+    cost: number
+    hidden?: boolean
+  }[]
   scope?: 'all' | 'self'
 }
 
@@ -278,15 +393,26 @@ export const api = {
   // auth
   me: () => request<Me>('/api/auth/me'),
   config: () =>
-    request<{ signup: boolean; demo?: DemoAccount; providers: Provider[]; key_sign_in: boolean; email: boolean; passkeys: boolean; source?: string }>('/api/auth/config'),
+    request<{
+      signup: boolean
+      demo?: DemoAccount
+      providers: Provider[]
+      key_sign_in: boolean
+      email: boolean
+      passkeys: boolean
+      source?: string
+    }>('/api/auth/config'),
   confirmStatus: () =>
-    request<{ fresh: boolean; password: boolean; two_factor: boolean; passkey: boolean; providers: Provider[] }>('/api/auth/confirm'),
+    request<{ fresh: boolean; password: boolean; two_factor: boolean; passkey: boolean; providers: Provider[] }>(
+      '/api/auth/confirm',
+    ),
   confirm: (proof: { password?: string; code?: string }) => send('POST', '/api/auth/confirm', proof),
   identities: () => request<{ data: Identity[]; providers: Provider[] }>('/api/account/identities'),
   unlinkIdentity: (provider: string) => send('DELETE', `/api/account/identities/${encodeURIComponent(provider)}`),
   login: (body: { username?: string; password?: string; api_key?: string }) =>
     send<{ username?: string; two_factor?: boolean; challenge?: string }>('POST', '/api/auth/login', body),
-  completeTwoFactor: (challenge: string, code: string) => send<{ username: string }>('POST', '/api/auth/2fa', { challenge, code }),
+  completeTwoFactor: (challenge: string, code: string) =>
+    send<{ username: string }>('POST', '/api/auth/2fa', { challenge, code }),
   audit: (org: string, before?: number) =>
     request<{ data: AuditEntry[]; more: boolean }>(`/api/orgs/${org}/audit${before ? `?before=${before}` : ''}`),
   admin: () => request<AdminView>('/api/admin'),
@@ -301,9 +427,11 @@ export const api = {
   computers: () => request<{ data: Computer[] }>('/api/account/computers').then((r) => r.data),
   deleteComputer: (id: number) => send('DELETE', `/api/account/computers/${id}`),
   device: (code: string) => request<DeviceLogin>(`/api/device?code=${encodeURIComponent(code)}`),
-  decideDevice: (code: string, allow: boolean) => send<{ allowed: boolean; name: string }>('POST', '/api/device/approve', { code, allow }),
+  decideDevice: (code: string, allow: boolean) =>
+    send<{ allowed: boolean; name: string }>('POST', '/api/device/approve', { code, allow }),
   twoFactor: () => request<{ enabled: boolean; recovery_left: number }>('/api/account/2fa'),
-  setupTwoFactor: (password: string) => send<{ secret: string; url: string; qr_svg: string }>('POST', '/api/account/2fa/setup', { password }),
+  setupTwoFactor: (password: string) =>
+    send<{ secret: string; url: string; qr_svg: string }>('POST', '/api/account/2fa/setup', { password }),
   enableTwoFactor: (code: string) => send<{ recovery_codes: string[] }>('POST', '/api/account/2fa/enable', { code }),
   disableTwoFactor: (code: string) => send('POST', '/api/account/2fa/disable', { code }),
   newRecoveryCodes: (code: string) => send<{ recovery_codes: string[] }>('POST', '/api/account/2fa/recovery', { code }),
@@ -312,9 +440,14 @@ export const api = {
   logout: () => send('POST', '/api/auth/logout'),
   // account
   account: () =>
-    request<{ username: string; has_password: boolean; email: AccountEmail; can_email: boolean; weekly_report: boolean; bounced: string }>(
-      '/api/account',
-    ),
+    request<{
+      username: string
+      has_password: boolean
+      email: AccountEmail
+      can_email: boolean
+      weekly_report: boolean
+      bounced: string
+    }>('/api/account'),
   setWeeklyReport: (weekly: boolean) => send<{ weekly: boolean }>('PUT', '/api/account/email/reports', { weekly }),
   sendTestReport: () => send('POST', '/api/account/email/reports/test'),
   retryBounced: () => send('DELETE', '/api/account/email/bounce'),
@@ -332,21 +465,26 @@ export const api = {
   sessions: () => request<{ data: SessionInfo[] }>('/api/account/sessions').then((r) => r.data),
   endSession: (id: string) => send('DELETE', `/api/account/sessions/${encodeURIComponent(id)}`),
   passkeys: () => request<{ data: Passkey[] }>('/api/account/passkeys').then((r) => r.data),
-  beginPasskey: () => send<Ceremony>('POST', '/api/account/passkeys/begin'),
+  beginPasskey: () => send<Ceremony<PublicKeyCredentialCreationOptionsJSON>>('POST', '/api/account/passkeys/begin'),
   addPasskey: (ceremony: string, name: string, credential: unknown) =>
     send<{ data: Passkey }>('POST', '/api/account/passkeys', { ceremony, name, credential }),
   deletePasskey: (id: number) => send('DELETE', `/api/account/passkeys/${id}`),
-  beginPasskeyLogin: () => send<Ceremony>('POST', '/api/auth/passkey/begin'),
-  passkeyLogin: (ceremony: string, credential: unknown) => send<{ username: string }>('POST', '/api/auth/passkey', { ceremony, credential }),
-  beginPasskeyConfirm: () => send<Ceremony>('POST', '/api/auth/confirm/passkey/begin'),
-  passkeyConfirm: (ceremony: string, credential: unknown) => send('POST', '/api/auth/confirm/passkey', { ceremony, credential }),
+  beginPasskeyLogin: () => send<Ceremony<PublicKeyCredentialRequestOptionsJSON>>('POST', '/api/auth/passkey/begin'),
+  passkeyLogin: (ceremony: string, credential: unknown) =>
+    send<{ username: string }>('POST', '/api/auth/passkey', { ceremony, credential }),
+  beginPasskeyConfirm: () =>
+    send<Ceremony<PublicKeyCredentialRequestOptionsJSON>>('POST', '/api/auth/confirm/passkey/begin'),
+  passkeyConfirm: (ceremony: string, credential: unknown) =>
+    send('POST', '/api/auth/confirm/passkey', { ceremony, credential }),
   deleteAccount: (password: string, confirm: string) => send('DELETE', '/api/account', { password, confirm }),
   forward: () => request<{ forward: Forward | null }>('/api/account/forward'),
-  setForward: (body: { url: string; api_key: string; history: boolean }) => send<{ forward: Forward }>('PUT', '/api/account/forward', body),
+  setForward: (body: { url: string; api_key: string; history: boolean }) =>
+    send<{ forward: Forward }>('PUT', '/api/account/forward', body),
   toggleForward: (enabled: boolean) => send<{ forward: Forward }>('PATCH', '/api/account/forward', { enabled }),
   deleteForward: () => send('DELETE', '/api/account/forward'),
   profile: () => request<{ public: boolean; show_projects: boolean }>('/api/account/profile'),
-  setProfile: (body: { public: boolean; show_projects: boolean }) => send<{ public: boolean; show_projects: boolean }>('PUT', '/api/account/profile', body),
+  setProfile: (body: { public: boolean; show_projects: boolean }) =>
+    send<{ public: boolean; show_projects: boolean }>('PUT', '/api/account/profile', body),
   publicProfile: (username: string, days: number) => {
     const q = new URLSearchParams({ days: String(days), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
     return request<PublicProfile>(`/api/public/users/${encodeURIComponent(username)}?${q}`)
@@ -358,13 +496,19 @@ export const api = {
   addRule: (r: Omit<Rule, 'id'>) => send<Rule>('POST', '/api/account/rules', r),
   deleteRule: (id: number) => send('DELETE', `/api/account/rules/${id}`),
   entries: () => request<{ data: ManualEntry[] }>('/api/account/entries'),
-  addEntry: (e: { start: number; minutes: number; project: string; note: string }) => send<ManualEntry>('POST', '/api/account/entries', e),
+  addEntry: (e: { start: number; minutes: number; project: string; note: string }) =>
+    send<ManualEntry>('POST', '/api/account/entries', e),
   deleteEntry: (id: number) => send('DELETE', `/api/account/entries/${id}`),
   digestTest: () => send<{ sent: boolean }>('POST', '/api/account/prefs/digest-test', {}),
   dataStats: () => request<{ heartbeats: number; first: number; last: number }>('/api/account/data'),
   /** Streams the file straight from disk; the server parses it as it arrives. */
   importData: async (file: File) => {
-    const r = await fetch('/api/account/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: file, credentials: 'same-origin' })
+    const r = await fetch('/api/account/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: file,
+      credentials: 'same-origin',
+    })
     const body = await r.json().catch(() => ({}))
     if (!r.ok) throw new ApiError(r.status, body.error ?? `HTTP ${r.status}`)
     return body as {
@@ -411,10 +555,19 @@ export const api = {
     send<{ invite: Invite; token: string; emailed: boolean }>('POST', `${org(slug)}/invites`, body),
   deleteInvite: (slug: string, id: number) => send('DELETE', `${org(slug)}/invites/${id}`),
   peekInvite: (token: string) =>
-    request<{ org?: { name: string; slug: string }; role: Role; usable: boolean; reason?: string; invited_by: string; expires_at: number }>(
-      `/api/invites/${encodeURIComponent(token)}`,
+    request<{
+      org?: { name: string; slug: string }
+      role: Role
+      usable: boolean
+      reason?: string
+      invited_by: string
+      expires_at: number
+    }>(`/api/invites/${encodeURIComponent(token)}`),
+  acceptInvite: (token: string) =>
+    send<{ org: { name: string; slug: string }; joined: boolean }>(
+      'POST',
+      `/api/invites/${encodeURIComponent(token)}/accept`,
     ),
-  acceptInvite: (token: string) => send<{ org: { name: string; slug: string }; joined: boolean }>('POST', `/api/invites/${encodeURIComponent(token)}/accept`),
   membership: (slug: string) => request<{ role: Role; on_leaderboard: boolean }>(`${org(slug)}/me`),
   setMembership: (slug: string, onLeaderboard: boolean) =>
     send<{ role: Role; on_leaderboard: boolean }>('PUT', `${org(slug)}/me`, { on_leaderboard: onLeaderboard }),
@@ -427,7 +580,8 @@ export const api = {
   myRequests: () => request<{ data: JoinRequest[] }>('/api/account/requests').then((r) => r.data),
   acceptRequest: (slug: string) => send('POST', `/api/account/requests/${encodeURIComponent(slug)}/accept`),
   declineRequest: (slug: string) => send('DELETE', `/api/account/requests/${encodeURIComponent(slug)}`),
-  setMemberRole: (slug: string, username: string, role: Role) => send('PATCH', `${org(slug)}/members/${username}`, { role }),
+  setMemberRole: (slug: string, username: string, role: Role) =>
+    send('PATCH', `${org(slug)}/members/${username}`, { role }),
   removeMember: (slug: string, username: string) => send('DELETE', `${org(slug)}/members/${username}`),
 
   // teams
@@ -453,19 +607,4 @@ export const api = {
   deleteFolder: (slug: string, id: number) => send('DELETE', `${org(slug)}/folders/${id}`),
   setFolderProjects: (slug: string, id: number, projects: string[]) =>
     send('PUT', `${org(slug)}/folders/${id}/projects`, { projects }),
-}
-
-// ---- dates ----
-
-export function localDate(d: Date) {
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
-
-export function rangeEndingToday(days: number, offsetDays = 0) {
-  const end = new Date()
-  end.setDate(end.getDate() - offsetDays)
-  const start = new Date(end)
-  start.setDate(end.getDate() - (days - 1))
-  return { start: localDate(start), end: localDate(end) }
 }

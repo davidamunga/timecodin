@@ -3,7 +3,13 @@
  * its color from the timeline to the stream. Ranked projects take the chart
  * palette in order; the rest, and "Other", share the quiet last tone.
  */
-export const PALETTE = ['var(--ts-chart-1)', 'var(--ts-chart-2)', 'var(--ts-chart-3)', 'var(--ts-chart-4)', 'var(--ts-chart-5)']
+export const PALETTE = [
+  'var(--ts-chart-1)',
+  'var(--ts-chart-2)',
+  'var(--ts-chart-3)',
+  'var(--ts-chart-4)',
+  'var(--ts-chart-5)',
+]
 export const REST = 'var(--ts-chart-6)'
 
 export type Colors = (project: string) => string

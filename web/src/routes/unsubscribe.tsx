@@ -1,8 +1,11 @@
-import { useState } from 'react'
-import { createFileRoute, Link } from '@tanstack/react-router'
-import { api, ApiError } from '../lib/api'
-import { useLinkToken } from '../lib/linkToken'
-import { Wordmark } from '../components/Logo'
+import { createFileRoute } from '@tanstack/react-router'
+import { Button } from '@/components/base/buttons/button'
+import { RouterButton } from '@/components/ui/router-button'
+import { AuthPage } from '../components/ui/auth-page'
+import { FormError } from '../components/ui/feedback'
+import { useAction } from '../hooks/use-action'
+import { api } from '../lib/api'
+import { MISSING_CODE, useLinkToken } from '../lib/link-token'
 
 export const Route = createFileRoute('/unsubscribe')({ component: Unsubscribe })
 
@@ -10,56 +13,29 @@ export const Route = createFileRoute('/unsubscribe')({ component: Unsubscribe })
 // email. The button does it.
 function Unsubscribe() {
   const key = useLinkToken()
-  const [state, setState] = useState<'ask' | 'busy' | 'done'>('ask')
-  const [error, setError] = useState<string | null>(null)
-  const shownError = key === null ? 'This link is missing its code. Open it straight from the email.' : error
-
+  const stop = useAction(api.unsubscribe)
+  if (stop.done)
+    return (
+      <AuthPage
+        title="Weekly reports are off"
+        intro={
+          <p role="status">
+            No more reports will come to this address. You can turn them back on from your account page.
+          </p>
+        }
+      >
+        <RouterButton to="/">Go to TimeCodin</RouterButton>
+      </AuthPage>
+    )
   return (
-    <main className="auth">
-      <section className="auth-form" aria-labelledby="unsub-title">
-        <span className="wordmark" aria-label="TimeCodin">
-          <Wordmark />
-        </span>
-        <div className="auth-head">
-          {state === 'done' ? (
-            <>
-              <h1 id="unsub-title">Weekly reports are off</h1>
-              <p role="status">No more reports will come to this address. You can turn them back on from your account page.</p>
-            </>
-          ) : (
-            <>
-              <h1 id="unsub-title">Stop the weekly reports?</h1>
-              <p>Your account and coding time stay as they are. Password resets and security notices still come.</p>
-              {shownError && <p role="alert">{shownError}</p>}
-            </>
-          )}
-        </div>
-        {state === 'done' ? (
-          <Link to="/" className="btn btn-primary">
-            Go to TimeCodin
-          </Link>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!key || state === 'busy'}
-            onClick={async () => {
-              if (!key) return
-              setState('busy')
-              setError(null)
-              try {
-                await api.unsubscribe(key)
-                setState('done')
-              } catch (err) {
-                setError(err instanceof ApiError ? err.message : 'Could not reach the server')
-                setState('ask')
-              }
-            }}
-          >
-            {state === 'busy' ? 'Turning them off…' : 'Stop weekly reports'}
-          </button>
-        )}
-      </section>
-    </main>
+    <AuthPage
+      title="Stop the weekly reports?"
+      intro={<p>Your account and coding time stay as they are. Password resets and security notices still come.</p>}
+    >
+      <FormError center>{key === null ? MISSING_CODE : stop.error}</FormError>
+      <Button disabled={!key || stop.busy} onClick={() => key && stop.run(key)}>
+        {stop.busy ? 'Turning them off…' : 'Stop weekly reports'}
+      </Button>
+    </AuthPage>
   )
 }

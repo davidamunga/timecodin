@@ -70,11 +70,14 @@
   "scripts": {
     "build": "esbuild src/extension.ts --bundle --platform=node --target=node18 --format=cjs --external:vscode --outfile=dist/extension.js --minify",
     "watch": "pnpm build --watch",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
     "typecheck": "tsc --noEmit -p .",
     "test": "node --test test/*.test.ts",
     "package": "pnpm build && vsce package --no-dependencies --skip-license"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@types/node": "^20.0.0",
     "@types/vscode": "~1.85.0",
     "@vscode/vsce": "^4.1.1",

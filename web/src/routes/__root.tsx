@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react'
-import { Outlet, createRootRoute, HeadContent, Scripts } from '@tanstack/react-router'
-import { ConfirmGate } from '../components/ConfirmGate'
-import { QueryClientProvider } from '@tanstack/react-query'
 import { HotkeysProvider } from '@tanstack/react-hotkeys'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
+import { ConfirmGate } from '../components/confirm-gate'
 import { queryClient } from '../lib/query'
 import appCss from '../styles.css?url'
 
@@ -44,6 +44,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
     // The theme script may set data-theme before hydration; that is intended.
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a constant in this file; it must run before first paint */}
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
         <HeadContent />
       </head>

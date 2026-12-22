@@ -1,0 +1,182 @@
+import { useState } from 'react'
+import { Chip } from '@/components/base/badges/chip'
+import { Button } from '@/components/base/buttons/button'
+import { LinkButton } from '@/components/base/buttons/link-button'
+import { InputBase } from '@/components/base/input/input'
+import { CopyButton } from '../../components/ui/copy-button'
+import { FormError } from '../../components/ui/feedback'
+import { useAction } from '../../hooks/use-action'
+import { type AdminUser, api } from '../../lib/api'
+import { at } from '../../lib/format'
+import { adminQuery } from '../../lib/queries'
+
+export function UserRow({ user: u }: { user: AdminUser }) {
+  return (
+    <li>
+      <div className="admin-user-head">
+        <span>
+          <b>{u.username}</b>
+          {u.you && (
+            <Chip variant="caption" color="neutral">
+              You
+            </Chip>
+          )}
+          {u.admin && (
+            <Chip variant="caption" color="neutral">
+              Admin
+            </Chip>
+          )}
+          {u.demo && (
+            <Chip variant="caption" color="neutral">
+              Demo
+            </Chip>
+          )}
+          {u.two_factor && (
+            <Chip variant="caption" color="neutral">
+              2FA
+            </Chip>
+          )}
+        </span>
+        <span className="muted small">
+          {u.heartbeats.toLocaleString()} heartbeats · last seen {u.last_seen ? at.daysAgo(u.last_seen) : 'never'}
+          {u.first_seen ? ` · since ${at.monthYear(u.first_seen)}` : ''}
+        </span>
+      </div>
+      {!u.you && !u.demo && <UserActions user={u} />}
+    </li>
+  )
+}
+
+type Step = { at: 'choose' } | { at: 'password' } | { at: 'made'; password: string } | { at: 'delete' }
+
+function UserActions({ user: u }: { user: AdminUser }) {
+  const [step, setStep] = useState<Step>({ at: 'choose' })
+  const back = () => setStep({ at: 'choose' })
+  return (
+    <div className="admin-user-actions">
+      {step.at === 'choose' && <Choices user={u} onStep={setStep} />}
+      {step.at === 'password' && (
+        <ResetPassword user={u} onMade={(password) => setStep({ at: 'made', password })} onCancel={back} />
+      )}
+      {step.at === 'made' && <MadePassword username={u.username} password={step.password} onDone={back} />}
+      {step.at === 'delete' && <DeleteUser user={u} onCancel={back} />}
+    </div>
+  )
+}
+
+function Choices({ user: u, onStep }: { user: AdminUser; onStep: (s: Step) => void }) {
+  const reset = useAction(() => api.adminResetTwoFactor(u.id), { refresh: [adminQuery.queryKey] })
+  return (
+    <>
+      <div className="inline-form">
+        <LinkButton
+          variant="secondary"
+          size="small"
+          aria-label={`Reset password for ${u.username}`}
+          onClick={() => onStep({ at: 'password' })}
+        >
+          Reset password
+        </LinkButton>
+        {u.two_factor && (
+          <LinkButton
+            variant="secondary"
+            size="small"
+            aria-label={`Turn off 2FA for ${u.username}`}
+            disabled={reset.busy}
+            onClick={() =>
+              window.confirm(
+                `Turn off two-factor sign-in for ${u.username}? Do this only if they lost their phone and recovery codes.`,
+              ) && reset.run()
+            }
+          >
+            Turn off 2FA
+          </LinkButton>
+        )}
+        <LinkButton
+          variant="secondary"
+          size="small"
+          className="text-text-error-primary"
+          aria-label={`Delete ${u.username}`}
+          onClick={() => onStep({ at: 'delete' })}
+        >
+          Delete
+        </LinkButton>
+      </div>
+      <FormError>{reset.error}</FormError>
+    </>
+  )
+}
+
+function ResetPassword({
+  user: u,
+  onMade,
+  onCancel,
+}: {
+  user: AdminUser
+  onMade: (password: string) => void
+  onCancel: () => void
+}) {
+  const reset = useAction(() => api.adminResetPassword(u.id), { onSuccess: (r) => onMade(r.password) })
+  return (
+    <>
+      <div className="inline-form">
+        <span className="small">Give {u.username} a new password and sign them out?</span>
+        <Button variant="secondary" disabled={reset.busy} onClick={() => reset.run()}>
+          Reset password
+        </Button>
+        <LinkButton variant="secondary" size="small" onClick={onCancel}>
+          Cancel
+        </LinkButton>
+      </div>
+      <FormError>{reset.error}</FormError>
+    </>
+  )
+}
+
+function MadePassword({ username, password, onDone }: { username: string; password: string; onDone: () => void }) {
+  return (
+    <div className="token-fresh">
+      <p className="small">
+        New password for <b>{username}</b>. Pass it on privately; it won’t be shown again. They’re signed out
+        everywhere.
+      </p>
+      <div className="inline-form">
+        <code className="token-value">{password}</code>
+        <CopyButton text={password} />
+        <LinkButton variant="secondary" size="small" onClick={onDone}>
+          Done
+        </LinkButton>
+      </div>
+    </div>
+  )
+}
+
+function DeleteUser({ user: u, onCancel }: { user: AdminUser; onCancel: () => void }) {
+  const [typed, setTyped] = useState('')
+  const remove = useAction(() => api.adminDeleteUser(u.id, typed), { refresh: [adminQuery.queryKey] })
+  return (
+    <form
+      className="inline-form"
+      onSubmit={(e) => {
+        e.preventDefault()
+        remove.run()
+      }}
+    >
+      <InputBase
+        autoFocus
+        value={typed}
+        onChange={(e) => setTyped(e.currentTarget.value)}
+        placeholder={`Type ${u.username}`}
+        aria-label={`Type ${u.username} to confirm`}
+        fieldClassName="w-44"
+      />
+      <Button type="submit" variant="danger" disabled={remove.busy || typed !== u.username}>
+        Delete account and time
+      </Button>
+      <LinkButton variant="secondary" size="small" onClick={onCancel}>
+        Cancel
+      </LinkButton>
+      <FormError>{remove.error}</FormError>
+    </form>
+  )
+}

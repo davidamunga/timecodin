@@ -1,19 +1,23 @@
-import { useEffect } from 'react'
-import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { JoinRequests } from '../components/JoinRequests'
-import { UpdateBanner } from '../components/UpdateNotice'
-import { Shell } from '../components/Shell'
+import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
+import { useEffect } from 'react'
+import { UpdateBanner } from '../components/update-banner'
+import { JoinRequests } from '../features/org/join-requests'
+import { Shell } from '../features/shell/shell'
+import type { OrgListItem } from '../lib/api'
+import { meQuery, orgsQuery } from '../lib/queries'
 import { queryClient } from '../lib/query'
-import { meQuery, orgsQuery, requireUser } from '../lib/session'
+import { requireUser } from '../lib/session'
 import { rememberOrg } from '../lib/store'
 
 export const Route = createFileRoute('/o/$org')({
   beforeLoad: async ({ params }) => {
     await requireUser()
-    const orgs = await queryClient.ensureQueryData(orgsQuery)
+    const has = (orgs: OrgListItem[]) => orgs.some((o) => o.slug === params.org)
+    if (has(await queryClient.ensureQueryData(orgsQuery))) return
+    // It may have been created or joined since the list was read: ask again.
     // Unknown or not-a-member: the API answers 404 either way, so do we.
-    if (!orgs.some((o) => o.slug === params.org)) throw redirect({ to: '/' })
+    if (!has(await queryClient.fetchQuery({ ...orgsQuery, staleTime: 0 }))) throw redirect({ to: '/' })
   },
   component: OrgLayout,
 })
@@ -34,11 +38,4 @@ function OrgLayout() {
       <Outlet />
     </Shell>
   )
-}
-
-/** The current org with the caller's role, from the layout's cached list. */
-export function useOrg() {
-  const { org: slug } = Route.useParams()
-  const { data: orgs } = useSuspenseQuery(orgsQuery)
-  return orgs.find((o) => o.slug === slug)!
 }

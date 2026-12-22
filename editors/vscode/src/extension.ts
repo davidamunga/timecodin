@@ -2,7 +2,7 @@ import { execFile, spawn } from 'node:child_process'
 import { accessSync, constants } from 'node:fs'
 import { homedir } from 'node:os'
 import * as vscode from 'vscode'
-import { Tracker, candidates, editorSlug, signInLink, statusText, trackable, type Today } from './tracker.ts'
+import { candidates, editorSlug, signInLink, statusText, type Today, Tracker, trackable } from './tracker.ts'
 
 const STATUS_EVERY_MS = 2 * 60 * 1000
 const INSTALL_URL = 'https://github.com/davidamunga/timecodin#connect-your-editor'
@@ -122,9 +122,10 @@ async function refreshStatus(): Promise<void> {
   } catch (err) {
     const msg = (err as Error).message
     status.text = '$(clock) TimeCodin'
-    status.tooltip = msg.includes('timecodin login') || msg.includes('refused')
-      ? 'Not signed in. Click to sign in.'
-      : `TimeCodin: ${msg}`
+    status.tooltip =
+      msg.includes('timecodin login') || msg.includes('refused')
+        ? 'Not signed in. Click to sign in.'
+        : `TimeCodin: ${msg}`
     if (msg.includes('timecodin login') || msg.includes('refused')) status.command = 'timecodin.login'
     log.appendLine(`today: ${msg}`)
   }
@@ -141,7 +142,12 @@ async function login(): Promise<void> {
   if (!server) return
   const how = await vscode.window.showQuickPick(
     [
-      { label: 'Sign in with the browser', description: 'recommended', detail: 'Allow this computer on the TimeCodin site. It gets a key of its own.', browser: true },
+      {
+        label: 'Sign in with the browser',
+        description: 'recommended',
+        detail: 'Allow this computer on the TimeCodin site. It gets a key of its own.',
+        browser: true,
+      },
       { label: 'Paste an API key', detail: 'For servers that don’t offer browser sign-in.', browser: false },
     ],
     { title: 'TimeCodin: sign in', ignoreFocusOut: true },
@@ -161,7 +167,7 @@ async function login(): Promise<void> {
       if (!key) return
       // The key goes in on standard input, not as an argument, so other
       // programs listing processes never see it.
-      out = await run(['login', '-server', server, '-paste'], key + '\n')
+      out = await run(['login', '-server', server, '-paste'], `${key}\n`)
     }
     log.appendLine(out.trim())
     status.command = 'timecodin.openDashboard'
@@ -225,10 +231,15 @@ function run(args: string[], input?: string): Promise<string> {
     if (!warnedMissing) {
       warnedMissing = true
       vscode.window
-        .showWarningMessage('TimeCodin needs the timecodin program, which was not found.', 'How to install', 'Set the path')
+        .showWarningMessage(
+          'TimeCodin needs the timecodin program, which was not found.',
+          'How to install',
+          'Set the path',
+        )
         .then((pick) => {
           if (pick === 'How to install') vscode.env.openExternal(vscode.Uri.parse(INSTALL_URL))
-          if (pick === 'Set the path') vscode.commands.executeCommand('workbench.action.openSettings', 'timecodin.binaryPath')
+          if (pick === 'Set the path')
+            vscode.commands.executeCommand('workbench.action.openSettings', 'timecodin.binaryPath')
         })
     }
     return Promise.reject(new Error('the timecodin program was not found'))
