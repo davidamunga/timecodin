@@ -180,7 +180,8 @@ jobs:
       - run: pnpm exec vsce publish --oidc --skip-duplicate --packagePath ../../files/timecodin-vscode.vsix
         working-directory: editors/vscode
 
-  # Cursor, Windsurf, VSCodium and others.
+  # Cursor, Windsurf, VSCodium and others. Open VSX can trust this workflow too,
+  # but only after a first version; with no OVSX_PAT saved, that is what it uses.
   open-vsx:
     needs: [version, publish]
     if: vars.PUBLISH_OPEN_VSX == 'true'
@@ -188,6 +189,7 @@ jobs:
     environment: editor-stores
     permissions:
       contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

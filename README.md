@@ -476,6 +476,12 @@ and create a namespace with the same name as the publisher. Save an access
 token as the secret `OVSX_PAT` in the `editor-stores` environment, then set the
 repository variable `PUBLISH_OPEN_VSX` to `true`.
 
+Tokens there last 90 days, so stop using one after the first release. Ask for
+[ownership](https://github.com/eclipse/openvsx/wiki/Namespace-Access) of the
+namespace. Then, under **Trusted Publishers** on open-vsx.org, add this
+repository with the workflow `release.yml` and the environment `editor-stores`,
+and delete the `OVSX_PAT` secret.
+
 ## License
 
 Copyright (C) 2026 David Amunga.
