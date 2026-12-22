@@ -1,9 +1,13 @@
 # TimeCodin
 
-TimeCodin is a time tracker for developers. Its editor extension sends what
-you work on to a TimeCodin server, which shows where your coding time goes,
-alone or in a team. It is one binary with the web interface inside. It runs on your laptop
-with SQLite, or on a server with Postgres.
+TimeCodin is automatic time tracking for developers. Its editor extension sends
+what you work on to a TimeCodin server, which shows where your coding time goes,
+alone or in a team.
+
+Use it on [timecodin.com](https://timecodin.com), or run your own: it is one
+binary with the web interface inside, and works on your laptop with SQLite or on
+a server with Postgres. The extension is on the
+[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=damunga.timecodin).
 
 ## Quick start
 

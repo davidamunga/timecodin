@@ -1,13 +1,24 @@
 # TimeCodin for VS Code
 
-Tracks the time you spend coding and sends it to your TimeCodin server. Works in
-VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code.
+See where your coding time goes, without starting or stopping a timer.
+
+- **Automatic:** your time is tracked by project, language and git branch as you
+  code.
+- **In your editor:** today's coding time is in the status bar. Click it to open
+  your dashboard.
+- **Alone or in a team:** use [timecodin.com](https://timecodin.com), or
+  [run your own server](https://github.com/davidamunga/timecodin/blob/main/docs/self-hosting.md).
+- **Your code stays yours:** the contents of your files are never sent, and
+  TimeCodin is open source.
+
+It works in VS Code, Cursor, Windsurf, VSCodium and other editors built on VS
+Code.
 
 ## Set up
 
-Your TimeCodin site shows one command that installs the `timecodin` program and
-this extension, and signs your computer in. Today's coding time then appears in
-the status bar.
+Sign up on [timecodin.com](https://timecodin.com) or your own server. It shows
+one command that installs the `timecodin` program and this extension, and signs
+your computer in. Today's coding time then appears in the status bar.
 
 If you installed the extension yourself, it still needs the program: paste that
 command, or [install it by hand](https://github.com/davidamunga/timecodin#connect-your-editor).
