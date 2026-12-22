@@ -1,48 +1,99 @@
 name: Release
 
-# Push a version tag to publish a release:
-#   git tag -a v0.2.0 -m v0.2.0 && git push origin v0.2.0
-# CHANGELOG.md needs a section for the version first: it becomes the notes.
+# Nobody tags or publishes by hand. Changes bring a changeset (pnpm changeset).
+# While there are any on main, this keeps a pull request open with the next
+# version and its notes. Merging that one releases the version: every check, the
+# GitHub release, the Docker image, the editor stores, then timecodin.com.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  # Is this the merge that changed the version?
+  version:
     runs-on: ubuntu-latest
-    env:
-      BOARDUI_TELEMETRY_DISABLED: "1"
-      TAG: ${{ github.ref_name }}
+    outputs:
+      release: ${{ steps.version.outputs.release }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       # Pinned to exact commits: what runs here ends up on people's servers.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - name: Only release what is on main
-        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$TAG isn't on main"; exit 1; }
+          persist-credentials: false
+      - id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          new=$(jq -r .version package.json)
+          old=$(git show "$BEFORE:package.json" 2>/dev/null | jq -r .version) || old=
+          [[ $new =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "$new isn't a version"; exit 1; }
+          release=false
+          if [ "$new" != "$old" ] && ! git rev-parse -q --verify "refs/tags/v$new" >/dev/null; then release=true; fi
+          echo "before: ${old:-none}, now: $new, release: $release"
+          printf 'release=%s\ntag=v%s\n' "$release" "$new" >> "$GITHUB_OUTPUT"
+
+  # Opens the pull request for the next version, or brings it up to date.
+  pull-request:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency: release-pull-request
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: changesets
+        run: if compgen -G '.changeset/*.md' >/dev/null; then echo "any=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.changesets.outputs.any
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - if: steps.changesets.outputs.any
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - if: steps.changesets.outputs.any
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - id: next
+        if: steps.changesets.outputs.any
+        run: |
+          pnpm exec changeset status --output=next.json
+          echo "version=$(jq -r '.releases[0].newVersion // empty' next.json)" >> "$GITHUB_OUTPUT"
+          rm next.json
+      - if: steps.next.outputs.version
+        uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          pr-title: Release v${{ steps.next.outputs.version }}
+          commit-message: Release v${{ steps.next.outputs.version }}
+
+  checks:
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: [version, checks]
+    runs-on: ubuntu-latest
+    env:
+      BOARDUI_TELEMETRY_DISABLED: "1"
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - run: scripts/release-notes.sh "$TAG" > "$RUNNER_TEMP/notes.md"
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
           cache: false
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-        with:
-          package_json_file: web/package.json
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
       - run: pnpm --dir web install --frozen-lockfile
-      - run: pnpm --dir web typecheck
       - run: pnpm --dir web build
-      - run: node scripts/notices.mjs -check
-      - run: go vet ./...
-      - run: go test -count=1 ./...
-      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - run: pnpm --dir editors/vscode install --frozen-lockfile
-      - run: pnpm --dir editors/vscode test
       - run: scripts/release.sh "$TAG" "$RUNNER_TEMP/files"
       - name: Check the program says its version
         run: |
@@ -57,12 +108,12 @@ jobs:
 
   # Apart from the build, so no library's code runs where a release can be made.
   publish:
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ needs.version.outputs.tag }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -70,19 +121,18 @@ jobs:
         with:
           name: release
           path: files
-      - run: |
-          pre=(); [[ $TAG == *-* ]] && pre=(--prerelease)
-          gh release create "$TAG" files/timecodin* files/SHA256SUMS --verify-tag --title "$TAG" --notes-file files/notes.md "${pre[@]}"
+      - name: Tag this commit and publish the release
+        run: gh release create "$TAG" files/timecodin* files/SHA256SUMS --target "$GITHUB_SHA" --title "$TAG" --notes-file files/notes.md
 
   # The same version as a Docker image, for ordinary and ARM servers.
   image:
-    needs: publish
+    needs: [version, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -96,13 +146,100 @@ jobs:
       - id: names
         run: |
           image=ghcr.io/${GITHUB_REPOSITORY,,}
-          tags=$image:$TAG
-          [[ $TAG == *-* ]] || tags+=,$image:latest
-          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          echo "tags=$image:$TAG,$image:latest" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          build-args: VERSION=${{ github.ref_name }}
+          build-args: VERSION=${{ needs.version.outputs.tag }}
           push: true
           tags: ${{ steps.names.outputs.tags }}
+
+  # VS Code. The Marketplace trusts this workflow, so there is no password to keep.
+  vscode-marketplace:
+    needs: [version, publish]
+    if: vars.PUBLISH_VSCODE_MARKETPLACE == 'true'
+    runs-on: ubuntu-latest
+    environment: editor-stores
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - run: pnpm --dir editors/vscode install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release
+          path: files
+      - run: pnpm exec vsce publish --oidc --skip-duplicate --packagePath ../../files/timecodin-vscode.vsix
+        working-directory: editors/vscode
+
+  # Cursor, Windsurf, VSCodium and others.
+  open-vsx:
+    needs: [version, publish]
+    if: vars.PUBLISH_OPEN_VSX == 'true'
+    runs-on: ubuntu-latest
+    environment: editor-stores
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - run: pnpm --dir editors/vscode install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release
+          path: files
+      - run: pnpm exec ovsx publish --skip-duplicate ../../files/timecodin-vscode.vsix
+        working-directory: editors/vscode
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+
+  # Asks the server to update itself, with a key that can do nothing else
+  # (deploy/github-deploy.sh). It copies its database first, and goes back to
+  # the version before when the new one doesn't start.
+  deploy:
+    needs: [version, publish]
+    if: vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.DEPLOY_URL }}
+    concurrency: production
+    permissions: {}
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+      HOST: ${{ vars.DEPLOY_HOST }}
+      URL: ${{ vars.DEPLOY_URL }}
+      KEY: ${{ secrets.DEPLOY_KEY }}
+      KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+    steps:
+      - name: Update the server
+        shell: bash # which also stops when ssh fails
+        run: |
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
+          # GitHub can take a moment to call a new release the latest one.
+          for _ in 1 2 3 4 5 6; do
+            ssh -n -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
+              -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o StrictHostKeyChecking=yes -o ServerAliveInterval=15 \
+              "ssh://timecodin-deploy@$HOST" | tee "$RUNNER_TEMP/said"
+            [ "$(tail -n 1 "$RUNNER_TEMP/said")" != "timecodin ${TAG#v}" ] || exit 0
+            sleep 20
+          done
+          echo "The server isn't on $TAG"
+          exit 1
+      - name: Check it answers from outside
+        run: curl -fsS --retry 10 --retry-all-errors --retry-delay 3 --max-time 15 "$URL/healthz"

@@ -5,7 +5,7 @@
 #
 # The web app must be built first (pnpm --dir web build), and the VS Code
 # extension's libraries installed (pnpm --dir editors/vscode install). The Release workflow
-# runs this when a version tag is pushed; it is safe to run yourself.
+# runs this for each new version; it is safe to run yourself.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=${1:?usage: scripts/release.sh v0.2.0 <folder>}

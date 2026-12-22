@@ -422,18 +422,59 @@ code --install-extension timecodin-0.1.0.vsix
 
 ### Releasing
 
-Add a section for the version to `CHANGELOG.md`, commit it to `main`, then:
+Nobody tags or publishes by hand. With a change people will notice, add a
+changeset: how big it is, and what to tell them.
 
 ```bash
-git tag -a v0.2.0 -m v0.2.0
-git push origin v0.2.0
+pnpm install     # once, in the top folder
+pnpm changeset
 ```
 
-GitHub runs every check, builds the program for Linux, macOS and Windows, and
-publishes the release with that section as its notes, then the Docker image.
+Commit the file it makes in `.changeset`. Choose `patch` for a fix, `minor` for
+something new and `major` for something that breaks what people have. CI fails
+on a pull request that changes the program without one; `pnpm changeset add
+--empty` says nobody needs to know.
+
+While `main` has changesets, GitHub keeps a pull request open called
+"Release v0.6.0", with the notes. **Merging it releases that version**:
+
+1. Every check in CI runs again. CI doesn't start by itself on that pull request, since GitHub made it.
+2. The program is built for Linux, macOS and Windows, with the VS Code extension. The release is published, with its tag.
+3. The Docker image goes out.
+4. The extension goes to the VS Code Marketplace and Open VSX, if they are set up.
+5. The server updates itself, if it is set up. See [Updates](#updates) for what happens when the new version doesn't start.
+
+The web app, the API and the extension share one version, in the top
+`package.json`. If a step fails, use **Re-run failed jobs** on GitHub.
 
 After adding or updating a library, build the web app and run
 `node scripts/notices.mjs`, which lists the licenses that ship with TimeCodin.
+
+#### Setting it up
+
+**Your server.** From your copy of the repository, signed in with the
+[GitHub CLI](https://cli.github.com):
+
+```bash
+deploy/github-deploy.sh <ssh name of the server> https://time.example.com
+```
+
+The server must have been set up with `deploy/install.sh` or have TimeCodin at
+`/usr/local/bin/timecodin`, and accept SSH from anywhere. The script gives
+GitHub a key that can only run the update, and lets GitHub Actions open pull
+requests. To take the key back, run `sudo rm /etc/sudoers.d/timecodin-deploy`
+on the server. To approve each deployment yourself, add yourself as a reviewer
+of the `production` environment in the repository's settings.
+
+**VS Code Marketplace.** Create the publisher named in
+`editors/vscode/package.json`. Under **Trusted Publishing**, add this
+repository with the workflow `release.yml` and the environment `editor-stores`.
+Then set the repository variable `PUBLISH_VSCODE_MARKETPLACE` to `true`.
+
+**Open VSX**, for Cursor, Windsurf and VSCodium. Sign the publisher agreement
+and create a namespace with the same name as the publisher. Save an access
+token as the secret `OVSX_PAT` in the `editor-stores` environment, then set the
+repository variable `PUBLISH_OPEN_VSX` to `true`.
 
 ## License
 
