@@ -175,7 +175,7 @@ func serve(args []string) error {
 	// A private instance (no open signup) may forward to its own network, such
 	// as a team server on the LAN; a public one may not.
 	cfg := api.Config{Metrics: *metricsOn || *metricsToken != "", MetricsToken: *metricsToken, Admins: adminList, AllowSignup: *signup, UI: web.UI(), ForwardPrivate: !*signup, PublicURL: *publicURL, SourceURL: *sourceURL, MaxInFlight: *maxRequests, MaxStored: *maxStored, MaxDatabaseBytes: int64(*maxDB) << 20}
-	cfg.Version, cfg.UpdateCommand = version, updateCommand()
+	cfg.Version, cfg.UpdateCommand, cfg.ReleaseRepo = version, updateCommand(), updateRepo()
 	// A build of one's own has no version to compare.
 	if *updateCheck && version != "dev" {
 		cfg.LatestRelease = func(ctx context.Context) (update.Release, error) {

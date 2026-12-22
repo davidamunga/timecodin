@@ -41,6 +41,8 @@ jobs:
       - run: go vet ./...
       - run: go test -count=1 ./...
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      - run: pnpm --dir editors/vscode install --frozen-lockfile
+      - run: pnpm --dir editors/vscode test
       - run: scripts/release.sh "$TAG" "$RUNNER_TEMP/files"
       - name: Check the program says its version
         run: |
@@ -70,7 +72,7 @@ jobs:
           path: files
       - run: |
           pre=(); [[ $TAG == *-* ]] && pre=(--prerelease)
-          gh release create "$TAG" files/timecodin_* files/SHA256SUMS --verify-tag --title "$TAG" --notes-file files/notes.md "${pre[@]}"
+          gh release create "$TAG" files/timecodin* files/SHA256SUMS --verify-tag --title "$TAG" --notes-file files/notes.md "${pre[@]}"
 
   # The same version as a Docker image, for ordinary and ARM servers.
   image:

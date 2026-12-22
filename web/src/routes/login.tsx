@@ -11,6 +11,7 @@ import { api, ApiError, type DemoAccount } from '../lib/api'
 import { SourceNote } from '../components/SourceNote'
 import { Wordmark } from '../components/Logo'
 import { CopyLine } from '../components/CopyLine'
+import { InstallCommand } from '../components/Connect'
 
 /** Only same-site paths, so a crafted link cannot bounce people elsewhere. Browsers read \ as / and skip tabs and line breaks. */
 const safeNext = (v: unknown) => (typeof v === 'string' && /^\/(?![/\\])[^\\\x00-\x1f]*$/.test(v) ? v : undefined)
@@ -341,7 +342,6 @@ function DemoPanel({ demo }: { demo: DemoAccount }) {
 }
 
 function KeyReveal({ apiKey, onDone }: { apiKey: string; onDone: () => void }) {
-  const snippet = `timecodin login -server ${window.location.origin}`
   return (
     <main className="auth">
       <section className="auth-form" aria-labelledby="ready-title" style={{ width: 'min(100%, 28rem)' }}>
@@ -349,13 +349,10 @@ function KeyReveal({ apiKey, onDone }: { apiKey: string; onDone: () => void }) {
           <Wordmark />
         </span>
         <div className="auth-head">
-          <h1 id="ready-title">Connect your editor</h1>
+          <h1 id="ready-title">Connect your computer</h1>
         </div>
-        <p>
-          Run this on your computer. It opens this site so you can allow the computer; there’s no key to copy. Then
-          install the TimeCodin extension in your editor.
-        </p>
-        <CopyLine label="Command" text={snippet} />
+        <p>Do this on the computer you code on, now or later: the command is on your overview too.</p>
+        <InstallCommand />
         <p className="muted small" style={{ margin: 0 }}>
           Using a WakaTime plugin instead? It needs your account key. <strong>It is shown only now.</strong>
         </p>

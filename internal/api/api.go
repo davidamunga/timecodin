@@ -88,6 +88,9 @@ type Config struct {
 	// LatestRelease finds the newest release, to tell admins about it. Nil
 	// means this server doesn't look.
 	LatestRelease func(context.Context) (update.Release, error)
+	// ReleaseRepo is the GitHub repository (owner/name) that releases come
+	// from: the install scripts download the program there.
+	ReleaseRepo string
 	// UpdateCommand is what an admin runs to get a new version.
 	UpdateCommand string
 }
@@ -180,6 +183,7 @@ func (s *Server) Handler() http.Handler {
 	s.tokenRoutes(mux)
 	s.emailRoutes(mux)
 	s.deviceRoutes(mux)
+	s.setupRoutes(mux)
 	s.passkeyRoutes(mux)
 	s.adminRoutes(mux)
 	s.metricsRoutes(mux)

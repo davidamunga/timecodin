@@ -7,6 +7,7 @@ import { Button } from '@/components/base/buttons/button'
 import { DateRangePicker } from '@/components/base/date-picker/date-range-picker'
 import { parseDate } from '@internationalized/date'
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/react/segmented-control'
+import { ConnectGuide } from '../components/Connect'
 import { ActivityGrid } from '../components/ActivityGrid'
 import { insightsQuery, Now } from '../components/Now'
 import { CalmDays, RhythmClock, WeekTimeline } from '../components/Patterns'
@@ -461,45 +462,16 @@ function Move({ m }: { m: MemberTotal }) {
 
 /** The empty state explains setup instead of showing zeros. */
 function FirstRun({ personal, slug }: { personal: boolean; slug: string }) {
-  const origin = typeof window === 'undefined' ? '' : window.location.origin
-  const [copied, setCopied] = useState(false)
-  const snippet = `timecodin login -server ${origin}`
+  if (personal) return <ConnectGuide />
   return (
     <section className="hero" aria-label="Get started">
       <p className="score num">
         0<small>h</small>00<small>m</small>
       </p>
-      <p className="lede">
-        {personal
-          ? 'Nothing recorded yet. Connect your computer, install the TimeCodin extension in your editor and start coding.'
-          : 'Nobody in this organization has recorded time in this period.'}
-      </p>
-      {personal ? (
-        <div style={{ width: 'min(100%, 26rem)', display: 'grid', gap: '0.6rem', marginTop: '1rem', textAlign: 'left' }}>
-          <span className="label">
-            Run on your computer. It opens your browser to allow it
-          </span>
-          <pre className="plain-input" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
-            {snippet}
-          </pre>
-          <div>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={async () => {
-                await navigator.clipboard.writeText(snippet)
-                setCopied(true)
-              }}
-            >
-              {copied ? 'Copied' : 'Copy'}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <Link to="/o/$org/members" params={{ org: slug }} className="btn btn-primary" style={{ marginTop: '0.5rem' }}>
-          Invite members
-        </Link>
-      )}
+      <p className="lede">Nobody in this organization has recorded time in this period.</p>
+      <Link to="/o/$org/members" params={{ org: slug }} className="btn btn-primary" style={{ marginTop: '0.5rem' }}>
+        Invite members
+      </Link>
     </section>
   )
 }

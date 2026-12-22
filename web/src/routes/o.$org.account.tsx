@@ -7,6 +7,7 @@ import { PasswordInput, PasswordInputControl, PasswordInputToggle } from '@ui-sd
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
 import { Masthead, SectionHead } from '../components/Masthead'
 import { CopyLine } from '../components/CopyLine'
+import { InstallCommand } from '../components/Connect'
 import { DigestSettings, GoalSettings } from '../components/Goals'
 import { ManualTime, ProjectRules } from '../components/Rules'
 import { ReadOnlyTokens, SignInMethods, TwoFactorSetting } from '../components/Security'
@@ -125,27 +126,19 @@ function Computers() {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['computers'], queryFn: api.computers })
   const [error, setError] = useState<string | null>(null)
-  const snippet = `timecodin login -server ${window.location.origin}`
   return (
     <div className="setting">
       <div>
         <h3>Computers</h3>
         <p>
-          Run <code>timecodin login</code> on a computer and allow it in the browser; it gets a key of its own. A
+          Each computer you allow in the browser gets a key of its own. A
           computer’s key can send time and read it in your editor, nothing else. Revoke one you no longer use.
         </p>
       </div>
       <div className="setting-control" style={{ display: 'grid', gap: '0.8rem' }}>
         {q.isPending ? (
           <LinesSkeleton />
-        ) : (q.data?.length ?? 0) === 0 ? (
-          <>
-            <p className="muted small" style={{ margin: 0 }}>
-              No computers yet. Run this on the computer you code on:
-            </p>
-            <CopyLine label="Command" text={snippet} />
-          </>
-        ) : (
+        ) : q.data?.length ? (
           <ul className="invite-list" aria-label="Signed-in computers">
             {q.data!.map((c) => (
               <li key={c.id}>
@@ -174,12 +167,23 @@ function Computers() {
               </li>
             ))}
           </ul>
+        ) : (
+          <p className="muted small" style={{ margin: 0 }}>
+            No computers yet.
+          </p>
         )}
         {error && (
           <p role="alert" className="field-error">
             {error}
           </p>
         )}
+        <details>
+          <summary>Add a computer</summary>
+          <InstallCommand />
+          <p className="muted small">
+            Already have the program there? Run <code>timecodin login -server {window.location.origin}</code>.
+          </p>
+        </details>
       </div>
     </div>
   )

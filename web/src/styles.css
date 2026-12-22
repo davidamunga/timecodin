@@ -367,6 +367,23 @@ select.select.compact { width: auto; min-height: 1.95rem; padding-block: 0.2em; 
 .join-requests { display: grid; gap: 0.6rem; max-width: var(--col); margin: 0 auto 1.5rem; }
 .join-request { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; justify-content: space-between; padding: 0.8rem 1rem; border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--accent-wash); }
 .join-request p { margin: 0; overflow-wrap: anywhere; }
+.install { display: grid; gap: 0.8rem; justify-items: start; text-align: left; }
+.install > :nth-child(2) { width: 100%; }
+.install p { margin: 0; }
+.install p a, .connect-step p a { text-decoration: underline; text-underline-offset: 3px; }
+.connect { width: min(100%, 38rem); margin: 0 auto; }
+.connect h2 { font-size: var(--step-2); text-align: center; text-wrap: balance; }
+.connect > .lede { margin: 0.5rem auto 2rem; text-align: center; }
+.connect ol { list-style: none; margin: 0; padding: 0; }
+.connect-step { position: relative; display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); gap: 0 1rem; padding-bottom: 1.75rem; }
+.connect-step:not(:last-child)::before { content: ''; position: absolute; left: calc(0.875rem - 0.5px); top: 2.1rem; bottom: 0.35rem; width: 1px; background: var(--rule-strong); }
+.connect-mark { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border: 1px solid var(--rule-strong); border-radius: 50%; color: var(--ink-3); font-size: var(--step--1); }
+.connect-step[aria-current] .connect-mark { border-color: var(--accent); color: var(--accent); }
+.connect-step[data-done] .connect-mark { border-color: transparent; background: var(--accent-wash); color: var(--accent); }
+.connect-step h3 { font: 500 var(--step-0) / 1.75rem var(--text); color: var(--ink-2); }
+.connect-step[aria-current] h3 { color: var(--ink); }
+.connect-step h3 + * { margin-top: 0.5rem; }
+.connect-step p { color: var(--ink-3); font-size: var(--step--1); max-width: 52ch; }
 .release-points { display: grid; gap: 0.35rem; margin: 0 0 0.75rem; padding-left: 1.1rem; list-style: disc; max-width: 48ch; color: var(--ink-2); font-size: var(--step--1); }
 .row-actions { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; justify-content: center; }
 

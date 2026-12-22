@@ -5,18 +5,14 @@ VS Code, Cursor, Windsurf, VSCodium and other editors built on VS Code.
 
 ## Set up
 
-1. Install the `timecodin` program on your computer, and sign in once:
+Your TimeCodin site shows one command that installs the `timecodin` program and
+this extension, and signs your computer in. Today's coding time then appears in
+the status bar.
 
-   ```
-   timecodin login -server http://localhost:8080
-   ```
-
-   It opens your browser: check the code and allow this computer. You can
-   also run **TimeCodin: Sign In** from the command palette, which does the
-   same from the editor. Each computer gets a key of its own, and you never
-   copy one.
-
-2. Install this extension. Today's coding time appears in the status bar.
+If you installed the extension yourself, it still needs the program: paste that
+command, or [install it by hand](https://github.com/davidamunga/timecodin#connect-your-editor).
+Then run **TimeCodin: Sign In** from the command palette. Each computer gets a
+key of its own, and you never copy one.
 
 ## What it sends
 

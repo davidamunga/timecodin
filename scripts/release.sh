@@ -3,7 +3,8 @@
 #
 #   scripts/release.sh v0.2.0 out
 #
-# The web app must be built first (pnpm --dir web build). The Release workflow
+# The web app must be built first (pnpm --dir web build), and the VS Code
+# extension's libraries installed (pnpm --dir editors/vscode install). The Release workflow
 # runs this when a version tag is pushed; it is safe to run yourself.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -27,5 +28,12 @@ for target in ${TARGETS:-linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windo
   tar --no-xattrs -C "$dir" -czf "$out/timecodin_${version#v}_${os}_${arch}.tar.gz" "$program" LICENSE THIRD_PARTY_LICENSES.txt
   echo "built $os/$arch"
 done
+# The same version for the extension, without a suffix like -rc.1, which VS Code
+# doesn't take. The name has no version, so one link always gets the newest.
+number=${version#v}
+pnpm --dir editors/vscode build
+(cd editors/vscode && pnpm exec vsce package "${number%%-*}" --no-git-tag-version --no-update-package-json \
+  --no-dependencies --skip-license --out "$out/timecodin-vscode.vsix")
+echo "built the VS Code extension"
 cd "$out"
 if command -v sha256sum >/dev/null; then sha256sum timecodin* >SHA256SUMS; else shasum -a 256 timecodin* >SHA256SUMS; fi

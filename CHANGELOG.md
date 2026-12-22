@@ -3,6 +3,16 @@
 What changed in each version of the TimeCodin server and program, newest
 first. The VS Code extension has [its own](editors/vscode/CHANGELOG.md).
 
+## 0.5.0
+
+- **One command connects a computer.** Every server hands out an install script
+  for Mac, Linux and Windows. It gets the program, adds the editor extension and
+  signs in. No Go tools, no `sudo`.
+- **A guide for new accounts:** the empty overview shows that command and ticks
+  off each step as it happens.
+- The VS Code extension is now a file in each release, with the same version.
+- `-public-url` must be right if you set it: the install scripts use it.
+
 ## 0.4.0
 
 - **Update notice:** the server asks GitHub about once a day whether a newer

@@ -108,15 +108,7 @@ func (s *Server) oauthRoutes(mux *http.ServeMux) {
 // it is built from the request; providers only accept registered addresses,
 // so a forged Host header just fails.
 func (s *Server) callbackURL(r *http.Request, p *OAuthProvider) string {
-	base := strings.TrimRight(s.cfg.PublicURL, "/")
-	if base == "" {
-		scheme := "http"
-		if isSecure(r) {
-			scheme = "https"
-		}
-		base = scheme + "://" + r.Host
-	}
-	return base + "/api/auth/oauth/" + p.ID + "/callback"
+	return s.origin(r) + "/api/auth/oauth/" + p.ID + "/callback"
 }
 
 func randomToken(n int) string {

@@ -130,10 +130,9 @@ doesn't start. See [Updates](../README.md#updates).
 
 ## After you sign in
 
-- **Connect your editor.** On your own computer, get the program for it from
-  the [releases](https://github.com/davidamunga/timecodin/releases), and run
-  `timecodin login -server https://time.example.com`. Then install the
-  [editor extension](../README.md#connect-your-editor).
+- **Connect your computer.** Sign in to your server's site: the overview shows
+  one command to paste on the computer you code on. It installs the program and
+  the [editor extension](../README.md#connect-your-editor), and signs in.
 - **Turn on 2FA or add a passkey** on your account page. Your account is the
   server's admin.
 - **Invite people** from **Members** in an organization. To let anyone sign

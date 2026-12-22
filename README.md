@@ -33,30 +33,48 @@ of activity.
 
 ## Connect your editor
 
-Each computer you code on needs the `timecodin` program and one sign-in:
+Your TimeCodin site shows one command to paste on each computer you code on.
+On timecodin.com, for Mac and Linux:
 
 ```bash
-go install github.com/davidamunga/timecodin/cmd/timecodin@latest
-timecodin login -server http://127.0.0.1:8080
+curl -fsSL https://timecodin.com/install.sh | sh
 ```
 
-`timecodin login` opens the TimeCodin site in your browser and shows a code.
+For Windows, in PowerShell:
+
+```powershell
+irm https://timecodin.com/install.ps1 | iex
+```
+
+If you run your own server, use its address instead: every server hands out
+these scripts, set to connect to itself. The command:
+
+1. gets the newest [release](https://github.com/davidamunga/timecodin/releases)
+   and checks it against the release's list of checksums;
+2. puts the program in `~/.timecodin/bin` and adds that to your PATH, without
+   `sudo`;
+3. adds the extension to VS Code, Cursor, Windsurf and VSCodium, if you have
+   them (set `TIMECODIN_NO_EDITOR=1` first to skip this);
+4. runs `timecodin login`, which opens the site in your browser and shows a code.
+
 Check that the page shows the same code and allow the computer. It then gets
 an API key of its own, which you can revoke on your account page without
 touching your other computers. You never copy a key.
+
+Rather do it by hand? Get the program and `timecodin-vscode.vsix` from the
+[releases](https://github.com/davidamunga/timecodin/releases), or build the
+program with `go install github.com/davidamunga/timecodin/cmd/timecodin@latest`.
+Then run `timecodin login -server <address>`, and pick "Install from VSIX" in the
+editor's Extensions menu.
 
 On a fresh private server, nobody has a password yet: use
 `timecodin login -paste` with the key the server printed when it first started,
 or set a password on your account page first.
 
 The address and key are saved in `~/.timecodin/config`, which is separate from
-any WakaTime setup. Then install the editor extension:
+any WakaTime setup.
 
-| Editor | Extension |
-| --- | --- |
-| VS Code, Cursor, Windsurf, VSCodium | [`editors/vscode`](editors/vscode) |
-
-The extension runs `timecodin heartbeat` when you edit, save or switch files,
+The [extension](editors/vscode) runs `timecodin heartbeat` when you edit, save or switch files,
 and shows today's time in the status bar. When the server cannot be reached,
 heartbeats wait in `~/.timecodin/heartbeats.jsonl` and are sent later.
 

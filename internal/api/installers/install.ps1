@@ -1,0 +1,107 @@
+# Connects this computer to TimeCodin. In PowerShell:
+#
+#   irm @ORIGIN@/install.ps1 | iex
+#
+# It gets the newest release from GitHub and checks it, puts the program in
+# .timecodin\bin in your user folder, adds the extension to VS Code, Cursor,
+# Windsurf and VSCodium if you have them, and signs this computer in through
+# your browser. It doesn't need an administrator. Set $env:TIMECODIN_NO_EDITOR
+# to 1 first to leave your editors alone.
+
+function Install-TimeCodin {
+  $ErrorActionPreference = 'Stop'
+  $ProgressPreference = 'SilentlyContinue' # drawing it makes downloads slow
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  $server = '@ORIGIN@'
+  $repo = '@REPO@'
+  $releases = "https://github.com/$repo/releases"
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ('timecodin-' + [Guid]::NewGuid())
+  New-Item -ItemType Directory -Path $tmp | Out-Null
+  try {
+    # The newest release's page redirects to one that ends in its tag.
+    $ask = [Net.WebRequest]::Create("$releases/latest")
+    $ask.AllowAutoRedirect = $false
+    $answer = $ask.GetResponse()
+    $tag = ([string]$answer.Headers['Location'] -split '/')[-1]
+    $answer.Close()
+    if ($tag -notmatch '^v[0-9]') { throw "could not find the newest release at $releases" }
+    Write-Host "Getting TimeCodin $tag..."
+    $sums = Join-Path $tmp 'SHA256SUMS'
+    Invoke-WebRequest -UseBasicParsing "$releases/download/$tag/SHA256SUMS" -OutFile $sums
+    $known = @{}
+    foreach ($line in Get-Content $sums) {
+      $hash, $name = $line -split '\s+\*?', 2
+      if ($name) { $known[$name] = $hash }
+    }
+    # Downloads a file of the release and checks it against SHA256SUMS.
+    $get = {
+      param($name)
+      $path = Join-Path $tmp $name
+      Invoke-WebRequest -UseBasicParsing "$releases/download/$tag/$name" -OutFile $path
+      if (-not $known[$name] -or (Get-FileHash -Algorithm SHA256 $path).Hash -ne $known[$name]) {
+        throw "$name isn't the file that was released, so it was not installed"
+      }
+      $path
+    }
+
+    # Windows on ARM runs this one too.
+    $archive = & $get "timecodin_$($tag.Substring(1))_windows_amd64.tar.gz"
+    & "$env:SystemRoot\System32\tar.exe" -xzf $archive -C $tmp timecodin.exe
+    if ($LASTEXITCODE -ne 0) { throw 'could not unpack the download' }
+    $bin = Join-Path $HOME '.timecodin\bin'
+    New-Item -ItemType Directory -Force -Path $bin | Out-Null
+    $program = Join-Path $bin 'timecodin.exe'
+    if (Test-Path $program) {
+      # A program in use can't be replaced, but it can be moved aside.
+      $old = "$program.previous"
+      Remove-Item -Force -ErrorAction SilentlyContinue $old
+      Move-Item -Force $program $old
+    }
+    Move-Item (Join-Path $tmp 'timecodin.exe') $program
+    Write-Host "Installed $program"
+
+    $path = [Environment]::GetEnvironmentVariable('Path', 'User')
+    if (($path -split ';') -notcontains $bin) {
+      [Environment]::SetEnvironmentVariable('Path', (@($path, $bin) | Where-Object { $_ }) -join ';', 'User')
+      Write-Host 'Added it to your PATH. New terminals will find timecodin.'
+    }
+    if (($env:Path -split ';') -notcontains $bin) { $env:Path += ";$bin" }
+
+    $extension = 'timecodin-vscode.vsix'
+    if (-not $env:TIMECODIN_NO_EDITOR -and $known[$extension]) {
+      $editors = @(foreach ($name in 'code', 'cursor', 'windsurf', 'codium') {
+        Get-Command "$name.cmd" -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+      })
+      if ($editors.Count -eq 0) {
+        Write-Host 'No VS Code, Cursor, Windsurf or VSCodium found. If you use one, install the extension from'
+        Write-Host "  $releases/latest/download/$extension"
+      } else {
+        $file = & $get $extension
+        foreach ($editor in $editors) {
+          # An editor's harmless warnings must not stop the rest.
+          $ErrorActionPreference = 'Continue'
+          & $editor.Source --install-extension $file --force *> $null
+          $ok = $LASTEXITCODE -eq 0
+          $ErrorActionPreference = 'Stop'
+          if ($ok) { Write-Host "Added the extension to $($editor.Name)." }
+          else { Write-Host "Could not add the extension to $($editor.Name). Get it from $releases/latest/download/$extension" }
+        }
+      }
+    }
+  } finally {
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $tmp
+  }
+
+  Write-Host ''
+  if ([Console]::IsInputRedirected) {
+    Write-Host "Now sign in: timecodin login -server $server"
+    return
+  }
+  & $program login -server $server
+  if ($LASTEXITCODE -eq 0) {
+    Write-Host ''
+    Write-Host 'All set. If your editor is open, restart it, then code as usual.'
+  }
+}
+
+Install-TimeCodin

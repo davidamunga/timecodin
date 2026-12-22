@@ -297,6 +297,7 @@ export const api = {
   tokens: () => request<{ data: ApiToken[] }>('/api/account/tokens').then((r) => r.data),
   createToken: (name: string) => send<{ token: string; data: ApiToken }>('POST', '/api/account/tokens', { name }),
   deleteToken: (id: number) => send('DELETE', `/api/account/tokens/${id}`),
+  setup: () => request<{ computers: number; activity: boolean; releases: string }>('/api/account/setup'),
   computers: () => request<{ data: Computer[] }>('/api/account/computers').then((r) => r.data),
   deleteComputer: (id: number) => send('DELETE', `/api/account/computers/${id}`),
   device: (code: string) => request<DeviceLogin>(`/api/device?code=${encodeURIComponent(code)}`),
