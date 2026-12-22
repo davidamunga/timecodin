@@ -3,6 +3,19 @@
 What changed in each version of the TimeCodin server and program, newest
 first. The VS Code extension has [its own](editors/vscode/CHANGELOG.md).
 
+## 0.6.0
+
+### Minor Changes
+
+- **The editor extension goes to the VS Code Marketplace.** It has a new publisher,
+  so editors see it as another extension. If you already have it, run the command
+  on your Account page once more, which replaces it. That works for Cursor,
+  Windsurf and VSCodium too.
+- **A new look for the whole web app**, with a new logo and type. The overview
+  leads with the week's total and works on every screen size, in light and dark.
+  The weekly email matches it, and the Rules page no longer says there are no
+  rules when there are some that match nothing yet.
+
 ## 0.5.0
 
 - **One command connects a computer.** Every server hands out an install script
