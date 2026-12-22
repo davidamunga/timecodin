@@ -403,6 +403,14 @@ go run ./cmd/timecodin serve   # the API, in another terminal
 go test ./internal/...
 ```
 
+[Biome](https://biomejs.dev) formats and checks the TypeScript. CI runs the
+same checks, and `web/AGENTS.md` lists the conventions they enforce.
+
+```bash
+cd web && pnpm lint         # what is wrong
+pnpm lint:fix               # fix what can be fixed
+```
+
 The VS Code extension is in `editors/vscode`:
 
 ```bash

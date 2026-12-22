@@ -43,3 +43,17 @@ This project uses BoardUI (React + Tailwind CSS v4, source-owned components unde
 
 When unsure about a token, a component's API, or working example code, ask the BoardUI MCP server: `get_theme`, `get_component`, `get_usage_examples`.
 <!-- boardui:rules:end -->
+
+# TimeCodin conventions
+
+`biome.json` at the top of the repository enforces most of these. Run `pnpm lint:fix` before you finish.
+
+- **File names are kebab-case**, components included: `goal-ring.tsx` exports `GoalRing`. Only `src/routes` differs, where the router reads the names.
+- **Where code goes:** `src/routes` composes pages; `src/features/<area>` holds their parts; `src/components/ui` holds pieces that more than one area uses; `src/hooks` and `src/lib` hold shared logic. `src/components/base`, `src/components/foundations` and `src/styles` come from BoardUI, so Biome skips them.
+- **Controls:** every button, field, select, switch, menu, dialog, badge and table is BoardUI's. Use the wrappers in `src/components/ui` where there is one (`TextField`, `SelectField`, `Segmented`, `SwitchField`, `RouterButton` for a link that looks like a button). Don't style a control in `styles.css`.
+- **Our CSS:** `src/styles.css` holds layout, charts and the logo. Keep every rule inside `@layer base` or `@layer components`: one outside a layer overrules BoardUI's classes. Colours there are aliases of BoardUI tokens.
+- **Components** export components only (helpers get their own file) and stay under 250 lines. Aim for 200.
+- **Hooks** run at the top level and list all their dependencies.
+- **Server data** goes through the query options in `src/lib/queries.ts`; changes go through `useAction`. Filters and periods live in the URL.
+- **Every list** shows loading, error and empty states. Ids come from `useId()`. Anything that can be clicked works from the keyboard.
+- **No `any`, `!` or array-index keys.** If a rule is wrong for one line, use `biome-ignore` and say why.

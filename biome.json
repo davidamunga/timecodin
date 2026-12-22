@@ -1,0 +1,150 @@
+{
+  "$schema": "./web/node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "web/**",
+      "editors/vscode/**",
+      "scripts/**/*.mjs",
+      "biome.json",
+      "!**/pnpm-lock.yaml",
+      "!web/public",
+      "!web/src/routeTree.gen.ts",
+      "!web/src/components/base",
+      "!web/src/components/foundations",
+      "!web/src/styles"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "jsxQuoteStyle": "double",
+      "semicolons": "asNeeded"
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    },
+    "formatter": {
+      "enabled": false
+    },
+    "linter": {
+      "enabled": true
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "linter": {
+    "domains": {
+      "react": "all",
+      "project": "recommended"
+    },
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
+        "useExhaustiveDependencies": "error",
+        "useHookAtTopLevel": "error",
+        "noNestedComponentDefinitions": "error",
+        "useUniqueElementIds": {
+          "level": "error",
+          "options": {
+            "excludedComponents": ["SelectItem", "CommandPaletteItem", "SegmentedControlItem"]
+          }
+        }
+      },
+      "suspicious": {
+        "noArrayIndexKey": "error",
+        "noConsole": "error",
+        "noLeakedRender": "off",
+        "noImportCycles": "error",
+        "noExplicitAny": "error"
+      },
+      "style": {
+        "useImportType": "error",
+        "useConst": "error",
+        "useSelfClosingElements": "error",
+        "useFragmentSyntax": "error",
+        "useFilenamingConvention": {
+          "level": "error",
+          "options": {
+            "filenameCases": ["kebab-case"]
+          }
+        },
+        "noDescendingSpecificity": "off",
+        "noNonNullAssertion": "error",
+        "useTemplate": "error",
+        "useComponentExportOnlyModules": "error",
+        "noExcessiveLinesPerFile": {
+          "level": "error",
+          "options": {
+            "maxLines": 250
+          }
+        }
+      },
+      "complexity": {
+        "noImportantStyles": "off"
+      },
+      "performance": {
+        "noJsxPropsBind": "off"
+      },
+      "a11y": {
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": {
+            "inputComponents": ["Switch", "Checkbox", "Input"]
+          }
+        }
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["web/src/routes/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useFilenamingConvention": "off",
+            "useComponentExportOnlyModules": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["web/src/lib/**", "**/*.css", "editors/vscode/**", "scripts/**", "**/*.json"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noExcessiveLinesPerFile": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["scripts/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
+    }
+  ]
+}

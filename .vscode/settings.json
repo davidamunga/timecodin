@@ -1,0 +1,8 @@
+{
+  "biome.lsp.bin": "web/node_modules/@biomejs/biome/bin/biome",
+  "[typescript][typescriptreact][javascript][json]": {
+    "editor.defaultFormatter": "biomejs.biome",
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": { "source.fixAll.biome": "explicit", "source.organizeImports.biome": "explicit" }
+  }
+}

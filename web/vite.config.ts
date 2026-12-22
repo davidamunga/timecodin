@@ -1,8 +1,8 @@
 import { writeFileSync } from 'node:fs'
-import { defineConfig, type Plugin } from 'vite'
+import tailwindcss from '@tailwindcss/vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
+import { defineConfig, type Plugin } from 'vite'
 
 /** Notes which packages end up in the browser's files, so scripts/notices.mjs
  * can list their licenses. */

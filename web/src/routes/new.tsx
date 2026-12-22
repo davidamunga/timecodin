@@ -1,10 +1,14 @@
-import { useState } from 'react'
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from '@tanstack/react-form'
-import { Field, FieldLabel } from '@ui-sdk/react/field'
-import { Input } from '@ui-sdk/react/input'
-import { api, ApiError } from '../lib/api'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
+import { Button } from '@/components/base/buttons/button'
+import { FormError } from '../components/ui/feedback'
+import { TextField } from '../components/ui/fields'
+import { useAction } from '../hooks/use-action'
+import { ApiError, api } from '../lib/api'
+import { errorMessage } from '../lib/errors'
+import { orgsQuery } from '../lib/queries'
+import { queryClient } from '../lib/query'
 import { requireUser } from '../lib/session'
 import { ui } from '../lib/store'
 
@@ -13,6 +17,7 @@ export const Route = createFileRoute('/new')({
   component: NewOrg,
 })
 
+const ADDRESS = /^[a-z0-9][a-z0-9-]{1,37}[a-z0-9]$/
 const slugify = (s: string) =>
   s
     .toLowerCase()
@@ -22,27 +27,8 @@ const slugify = (s: string) =>
     .slice(0, 39)
 
 function NewOrg() {
-  const navigate = useNavigate()
-  const qc = useQueryClient()
-  const [slugTouched, setSlugTouched] = useState(false)
-
-  const [serverError, setServerError] = useState<string | null>(null)
-  const form = useForm({
-    defaultValues: { name: '', slug: '' },
-    onSubmit: async ({ value }) => {
-      setServerError(null)
-      try {
-        const r = await api.createOrg({ name: value.name.trim(), slug: value.slug || slugify(value.name) })
-        await qc.invalidateQueries({ queryKey: ['orgs'] })
-        await navigate({ to: '/o/$org/members', params: { org: r.org.slug } })
-      } catch (err) {
-        return setServerError(err instanceof ApiError && err.status === 409 ? 'That address is taken. Try another.' : (err as Error).message)
-      }
-    },
-  })
-
   return (
-    <main className="stage" style={{ maxWidth: '44rem', margin: '0 auto' }}>
+    <main className="stage">
       <div className="page">
         <header className="masthead">
           <nav className="crumbs eyebrow" aria-label="Breadcrumb">
@@ -55,80 +41,90 @@ function NewOrg() {
             )}
           </nav>
           <h1>New organization</h1>
-          <p>
-            A shared workspace for a team. You’ll be the owner and can invite people by username.
-          </p>
+          <p>A shared workspace for a team. You’ll be the owner and can invite people by username.</p>
         </header>
-
-        <form
-          style={{ display: 'grid', gap: '1.4rem' }}
-          onSubmit={(e) => {
-            e.preventDefault()
-            form.handleSubmit()
-          }}
-        >
-          <form.Field
-            name="name"
-            validators={{ onSubmit: ({ value }) => (!value.trim() ? 'What is it called?' : undefined) }}
-            listeners={{
-              onChange: ({ value }) => {
-                if (!slugTouched) form.setFieldValue('slug', slugify(value))
-              },
-            }}
-          >
-            {(field) => (
-              <Field invalid={field.state.meta.errors.length > 0 || undefined}>
-                <FieldLabel>Name</FieldLabel>
-                <Input autoFocus placeholder="Acme Studio" value={field.state.value} onChange={(e) => field.handleChange(e.currentTarget.value)} />
-                {field.state.meta.errors[0] && <span className="field-error">{field.state.meta.errors[0]}</span>}
-              </Field>
-            )}
-          </form.Field>
-          <form.Field
-            name="slug"
-            validators={{
-              onChange: ({ value }) =>
-                value && !/^[a-z0-9][a-z0-9-]{1,37}[a-z0-9]$/.test(value) ? '3–39 lowercase letters, digits or dashes.' : undefined,
-            }}
-          >
-            {(field) => (
-              <Field invalid={field.state.meta.errors.length > 0 || undefined}>
-                <FieldLabel>Address</FieldLabel>
-                <Input
-                  spellCheck={false}
-                  value={field.state.value}
-                  onChange={(e) => {
-                    setSlugTouched(true)
-                    field.handleChange(e.currentTarget.value.toLowerCase())
-                  }}
-                />
-                {field.state.meta.errors[0] ? (
-                  <span className="field-error">{field.state.meta.errors[0]}</span>
-                ) : (
-                  <span className="field-hint">
-                    {typeof window !== 'undefined' && window.location.host}/o/<b>{field.state.value || 'acme-studio'}</b> · shares a
-                    namespace with usernames
-                  </span>
-                )}
-              </Field>
-            )}
-          </form.Field>
-          <form.Subscribe selector={(s) => [s.isSubmitting, s.canSubmit, serverError] as const}>
-            {([busy, ok, err]) => (
-              <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                <button type="submit" className="btn btn-primary" disabled={busy || !ok}>
-                  {busy ? 'Founding…' : 'Create organization →'}
-                </button>
-                {err && (
-                  <span role="alert" className="field-error">
-                    {String(err)}
-                  </span>
-                )}
-              </div>
-            )}
-          </form.Subscribe>
-        </form>
+        <NewOrgForm />
       </div>
     </main>
+  )
+}
+
+function NewOrgForm() {
+  const navigate = useNavigate()
+  // The address follows the name until the person writes their own.
+  const [ownSlug, setOwnSlug] = useState(false)
+  const create = useAction(api.createOrg, {
+    onSuccess: async (r) => {
+      await queryClient.invalidateQueries({ queryKey: orgsQuery.queryKey })
+      await navigate({ to: '/o/$org/members', params: { org: r.org.slug } })
+    },
+    describe: (err) =>
+      err instanceof ApiError && err.status === 409 ? 'That address is taken. Try another.' : errorMessage(err),
+  })
+  const form = useForm({
+    defaultValues: { name: '', slug: '' },
+    onSubmit: ({ value }) => create.attempt({ name: value.name.trim(), slug: value.slug || slugify(value.name) }),
+  })
+  return (
+    <form
+      className="auth-fields"
+      onSubmit={(e) => {
+        e.preventDefault()
+        form.handleSubmit()
+      }}
+    >
+      <form.Field
+        name="name"
+        validators={{ onSubmit: ({ value }) => (!value.trim() ? 'What is it called?' : undefined) }}
+        listeners={{ onChange: ({ value }) => void (!ownSlug && form.setFieldValue('slug', slugify(value))) }}
+      >
+        {(field) => (
+          <TextField
+            autoFocus
+            label="Name"
+            placeholder="Acme Studio"
+            value={field.state.value}
+            onChange={field.handleChange}
+            error={field.state.meta.errors[0]}
+          />
+        )}
+      </form.Field>
+      <form.Field
+        name="slug"
+        validators={{
+          onChange: ({ value }) =>
+            value && !ADDRESS.test(value) ? '3–39 lowercase letters, digits or dashes.' : undefined,
+        }}
+      >
+        {(field) => (
+          <TextField
+            label="Address"
+            spellCheck={false}
+            value={field.state.value}
+            onChange={(v) => {
+              setOwnSlug(true)
+              field.handleChange(v.toLowerCase())
+            }}
+            error={field.state.meta.errors[0]}
+            hint={
+              <>
+                {typeof window !== 'undefined' && window.location.host}/o/<b>{field.state.value || 'acme-studio'}</b> ·
+                shares a namespace with usernames
+              </>
+            }
+          />
+        )}
+      </form.Field>
+      <div className="actions">
+        <form.Subscribe selector={(s) => s.canSubmit}>
+          {(ok) => (
+            <Button type="submit" disabled={!ok || create.busy}>
+              {create.busy ? 'Creating…' : 'Create organization →'}
+            </Button>
+          )}
+        </form.Subscribe>
+        <FormError>{create.error}</FormError>
+      </div>
+    </form>
   )
 }

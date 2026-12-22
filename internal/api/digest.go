@@ -208,27 +208,7 @@ func digestText(in heartbeat.Insights, week time.Time) string {
 		}
 	}
 
-	// Top projects from the week's timelines.
-	byProject := map[string]float64{}
-	for _, d := range in.Week {
-		for _, sg := range d.Segments {
-			byProject[sg.Project] += sg.Seconds()
-		}
-	}
-	type pt struct {
-		name string
-		secs float64
-	}
-	var top []pt
-	for n, sec := range byProject {
-		if n == "" {
-			n = "Unknown"
-		}
-		top = append(top, pt{n, sec})
-	}
-	sort.Slice(top, func(i, j int) bool {
-		return top[i].secs > top[j].secs || (top[i].secs == top[j].secs && top[i].name < top[j].name)
-	})
+	top := topProjects(in.Week)
 	if len(top) > 3 {
 		top = top[:3]
 	}
@@ -254,6 +234,32 @@ func digestText(in heartbeat.Insights, week time.Time) string {
 		}
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+type projectTime struct {
+	name string
+	secs float64
+}
+
+// topProjects adds up the timelines by project, most time first.
+func topProjects(days []heartbeat.DayTimeline) []projectTime {
+	byProject := map[string]float64{}
+	for _, d := range days {
+		for _, sg := range d.Segments {
+			byProject[sg.Project] += sg.Seconds()
+		}
+	}
+	var top []projectTime
+	for n, sec := range byProject {
+		if n == "" {
+			n = "Unknown"
+		}
+		top = append(top, projectTime{n, sec})
+	}
+	sort.Slice(top, func(i, j int) bool {
+		return top[i].secs > top[j].secs || (top[i].secs == top[j].secs && top[i].name < top[j].name)
+	})
+	return top
 }
 
 func hm(secs float64) string {

@@ -80,6 +80,11 @@ func TestWeeklyReportByEmail(t *testing.T) {
 	if !strings.Contains(m.html, "<h1") || !strings.Contains(m.html, "Stop these emails") {
 		t.Errorf("no HTML version: %q", m.html)
 	}
+	for _, want := range []string{"Tuesday, 2h 0m", "api, 2h 0m", "Mar 2 to Mar 8"} {
+		if !strings.Contains(m.html, want) {
+			t.Errorf("HTML lacks %q", want)
+		}
+	}
 	if !strings.HasPrefix(m.unsub, "https://time.example.com/api/mail/unsubscribe?key=") {
 		t.Fatalf("unsubscribe header: %q", m.unsub)
 	}

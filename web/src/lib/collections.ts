@@ -3,9 +3,10 @@
 // the server's confirmed state replaces them when the request settles (or the
 // optimistic change is rolled back if it fails).
 
-import { createCollection } from '@tanstack/react-db'
 import { queryCollectionOptions } from '@tanstack/query-db-collection'
+import { createCollection } from '@tanstack/react-db'
 import { api, type Folder, type Team } from './api'
+import { foldersQuery, teamsQuery } from './queries'
 import { queryClient } from './query'
 
 const folderCache = new Map<string, ReturnType<typeof makeFolders>>()
@@ -15,13 +16,17 @@ function makeFolders(slug: string) {
   return createCollection(
     queryCollectionOptions<Folder>({
       id: `folders:${slug}`,
-      queryKey: ['folders', slug],
+      queryKey: foldersQuery(slug).queryKey,
       queryClient,
       queryFn: () => api.folders(slug),
       getKey: (f) => f.id,
       onInsert: async ({ transaction, collection }) => {
         for (const m of transaction.mutations) {
-          await api.createFolder(slug, { name: m.modified.name, color: m.modified.color, parent_id: m.modified.parent_id })
+          await api.createFolder(slug, {
+            name: m.modified.name,
+            color: m.modified.color,
+            parent_id: m.modified.parent_id,
+          })
         }
         await collection.utils.refetch()
       },
@@ -46,7 +51,7 @@ function makeTeams(slug: string) {
   return createCollection(
     queryCollectionOptions<Team>({
       id: `teams:${slug}`,
-      queryKey: ['teams', slug],
+      queryKey: teamsQuery(slug).queryKey,
       queryClient,
       queryFn: () => api.teams(slug),
       getKey: (t) => t.slug,
@@ -73,13 +78,19 @@ function makeTeams(slug: string) {
 
 export function foldersCollection(slug: string) {
   let c = folderCache.get(slug)
-  if (!c) folderCache.set(slug, (c = makeFolders(slug)))
+  if (!c) {
+    c = makeFolders(slug)
+    folderCache.set(slug, c)
+  }
   return c
 }
 
 export function teamsCollection(slug: string) {
   let c = teamCache.get(slug)
-  if (!c) teamCache.set(slug, (c = makeTeams(slug)))
+  if (!c) {
+    c = makeTeams(slug)
+    teamCache.set(slug, c)
+  }
   return c
 }
 

@@ -5,11 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"math"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/davidamunga/timecodin/internal/heartbeat"
 	"github.com/davidamunga/timecodin/internal/store"
 )
 
@@ -73,7 +76,7 @@ func (s *Server) queueWeeklyReport(ctx context.Context, uid int64, username, to 
 	base := strings.TrimRight(s.cfg.PublicURL, "/")
 	week := thisWeek.AddDate(0, 0, -7)
 	summary := digestText(in, week)
-	text, page := weeklyReport(username, summary, base, base+"/unsubscribe#token="+key)
+	text, page := weeklyReport(username, summary, in, base, base+"/unsubscribe#token="+key)
 	return s.queue(ctx, store.Mail{
 		Kind:    store.MailReport,
 		To:      to,
@@ -84,10 +87,9 @@ func (s *Server) queueWeeklyReport(ctx context.Context, uid int64, username, to 
 	})
 }
 
-// weeklyReport is the email, as plain text and as HTML. summary's first line
-// is its heading; the rest are the week's facts.
-func weeklyReport(username, summary, base, unsub string) (string, string) {
-	lines := strings.Split(summary, "\n")
+// weeklyReport is the email, as plain text and as HTML. summary is the text
+// version's facts; its first line is the heading of both.
+func weeklyReport(username, summary string, in heartbeat.Insights, base, unsub string) (string, string) {
 	text := fmt.Sprintf(`Hi %s,
 
 %s
@@ -99,19 +101,96 @@ account. To stop them, open %s
 or turn them off on your account page.
 `, username, summary, base, unsub)
 
-	var b strings.Builder
-	b.WriteString(`<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f6f5f2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#1d1c1a">`)
-	b.WriteString(`<div style="max-width:520px;margin:0 auto;background:#fffefb;border:1px solid #e4e1da;border-radius:12px;padding:28px">`)
-	fmt.Fprintf(&b, `<p style="margin:0 0 4px;font-size:13px;color:#6b675f">Hi %s,</p>`, html.EscapeString(username))
-	fmt.Fprintf(&b, `<h1 style="margin:0 0 18px;font-size:20px;line-height:1.3">%s</h1>`, html.EscapeString(lines[0]))
-	for _, l := range lines[1:] {
-		fmt.Fprintf(&b, `<p style="margin:0 0 10px;font-size:15px;line-height:1.5">%s</p>`, html.EscapeString(l))
+	heading, _, _ := strings.Cut(summary, "\n")
+	return text, reportPage(heading, in, base, unsub)
+}
+
+// reportPage is the HTML version. Mail apps drop web fonts, SVG and style
+// sheets, so it is a table with inline styles, and the braces are typed.
+func reportPage(heading string, in heartbeat.Insights, base, unsub string) string {
+	const (
+		sans = `font-family:'Hanken Grotesk',-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif`
+		mono = `font-family:'Martian Mono',ui-monospace,Menlo,Consolas,monospace`
+		cell = `padding:12px 0;border-top:1px solid #e4e3e0;font-size:14px;line-height:1.4;`
+	)
+	mins := int(in.Goal.Done/60 + 0.5)
+	unit := func(u string) string {
+		return `<span style="font-size:20px;letter-spacing:0;color:#66696f">&#8202;` + u + `</span>`
 	}
-	fmt.Fprintf(&b, `<p style="margin:22px 0 0"><a href="%s/" style="display:inline-block;background:#1d1c1a;color:#fffefb;text-decoration:none;padding:10px 16px;border-radius:8px;font-size:14px">See the whole week</a></p>`, html.EscapeString(base))
+	total := strconv.Itoa(mins%60) + unit("m")
+	if mins >= 60 {
+		total = fmt.Sprintf("%d%s %02d%s", mins/60, unit("h"), mins%60, unit("m"))
+	}
+
+	line := "" // a first week has nothing to compare with
+	if before := in.Goal.LastWk; before > 0 {
+		switch change := math.Round((in.Goal.Done - before) / before * 100); {
+		case change > 0:
+			line = fmt.Sprintf("Up %.0f%% on the week before", change)
+		case change < 0:
+			line = fmt.Sprintf("Down %.0f%% on the week before", -change)
+		default:
+			line = "The same as the week before"
+		}
+	}
+
+	var b strings.Builder
+	b.WriteString(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>`)
+	b.WriteString(`<body style="margin:0;padding:32px 16px;background:#f3f3f0;` + sans + `;color:#14161b">`)
+	b.WriteString(`<div style="max-width:488px;margin:0 auto;background:#ffffff;border-radius:14px;padding:36px">`)
+	b.WriteString(`<p style="margin:0 0 28px;` + mono + `;font-size:15px;font-weight:500;letter-spacing:-0.06em"><span style="color:#2769c6">{}</span> timecodin</p>`)
+	fmt.Fprintf(&b, `<h1 style="margin:0;font-size:14px;line-height:1.5;font-weight:400;color:#66696f;text-align:center">%s</h1>`, html.EscapeString(heading))
+	brace := func(c string) string {
+		return `<span style="font-weight:200;color:#cbcac7" aria-hidden="true">` + c + `</span>`
+	}
+	fmt.Fprintf(&b, `<p style="margin:12px 0;font-size:56px;line-height:1.1;font-weight:300;letter-spacing:-0.04em;text-align:center;white-space:nowrap">%s %s %s</p>`, brace("{"), total, brace("}"))
+	if line != "" {
+		fmt.Fprintf(&b, `<p style="margin:0;font-size:18px;line-height:1.3;font-weight:600;text-align:center">%s</p>`, line)
+	}
+
+	b.WriteString(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:28px;border-collapse:collapse">`)
+	row := func(name, value string) {
+		fmt.Fprintf(&b, `<tr><td style="%scolor:#66696f">%s</td><td align="right" style="%sfont-weight:500">%s</td></tr>`, cell, html.EscapeString(name), cell, html.EscapeString(value))
+	}
+	var best heartbeat.GoalDay
+	for _, d := range in.Goal.Days {
+		if d.Seconds > best.Seconds {
+			best = d
+		}
+	}
+	if day, err := time.Parse("2006-01-02", best.Date); err == nil {
+		row("Best day", day.Format("Monday")+", "+hm(best.Seconds))
+	}
+	if top := topProjects(in.Week); len(top) > 0 {
+		row("Top project", top[0].name+", "+hm(top[0].secs))
+	}
+	row("Focus sessions", strconv.Itoa(in.Focus.Week))
+	row("Streak", fmt.Sprintf("%d day%s", in.Streak.Current, plural(in.Streak.Current)))
+	if t := in.Goal.Target; t > 0 {
+		state := fmt.Sprintf("%.0f%% of %s", in.Goal.Done/t*100, hm(t))
+		if in.Goal.Done >= t {
+			state = hm(t) + ", reached"
+		}
+		row("Weekly goal", state)
+	}
+	for _, g := range in.Projects {
+		state := fmt.Sprintf("%.0f%% of %s", min(100, g.Done/g.Target*100), hm(g.Target))
+		if g.Reached {
+			state = hm(g.Target) + ", reached"
+		}
+		row(g.Project+" goal", state)
+	}
+	for _, r := range in.Records {
+		if r.New {
+			row("New record", r.Label)
+		}
+	}
+	b.WriteString(`</table>`)
+	fmt.Fprintf(&b, `<p style="margin:28px 0 0;text-align:center"><a href="%s/" style="display:inline-block;background:#14161b;color:#fcfbf9;text-decoration:none;padding:11px 18px;border-radius:8px;font-size:14px;font-weight:500">See the whole week</a></p>`, html.EscapeString(base))
 	b.WriteString(`</div>`)
-	fmt.Fprintf(&b, `<p style="max-width:520px;margin:16px auto 0;font-size:12px;line-height:1.5;color:#6b675f">You get this on Mondays because weekly reports are on for your TimeCodin account. <a href="%s" style="color:#6b675f">Stop these emails</a>.</p>`, html.EscapeString(unsub))
+	fmt.Fprintf(&b, `<p style="max-width:488px;margin:20px auto 0;font-size:12px;line-height:1.5;color:#66696f;text-align:center">You get this on Mondays because weekly reports are on for your TimeCodin account. <a href="%s" style="color:#66696f">Stop these emails</a>.</p>`, html.EscapeString(unsub))
 	b.WriteString(`</body></html>`)
-	return text, b.String()
+	return b.String()
 }
 
 func (s *Server) putMailReports(w http.ResponseWriter, r *http.Request, u store.User) {

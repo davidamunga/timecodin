@@ -1,0 +1,37 @@
+import { useMemo, useState } from 'react'
+import { DailyChart } from '../../components/daily-chart'
+import { type Segment, Segmented } from '../../components/ui/segmented'
+import type { Insights, Summaries } from '../../lib/api'
+import { projectColors, rankSegments } from '../../lib/colors'
+import { DayBars } from './day-bars'
+import { WeekTimeline } from './patterns'
+import { ProjectStream } from './stream'
+
+type View = 'days' | 'projects' | 'flow' | 'week'
+
+/** The period's time drawn one of several ways. Offers only the ones there
+ * is something to draw in. */
+export function TimeViews({ s, long, insights }: { s: Summaries; long?: Summaries; insights?: Insights }) {
+  const [view, setView] = useState<View>('days')
+  const colors = useMemo(() => projectColors(rankSegments(insights?.week.flatMap((d) => d.segments) ?? [])), [insights])
+  const flow = long?.data.some((d) => d.total_seconds > 0)
+  const week = insights?.week.some((d) => d.seconds > 0)
+  const views: Segment<View>[] = [
+    { value: 'days', label: s.data.length <= 31 ? 'By day' : 'By week' },
+    { value: 'projects', label: 'By project' },
+    ...(flow ? [{ value: 'flow' as const, label: '90-day flow' }] : []),
+    ...(week ? [{ value: 'week' as const, label: 'Your week' }] : []),
+  ]
+  const shown = views.some((v) => v.value === view) ? view : 'days'
+  return (
+    <section className="ov-time" aria-label="Time">
+      {shown === 'days' && <DayBars days={s.data} />}
+      {shown === 'projects' && <DailyChart days={s.data} />}
+      {shown === 'flow' && long && <ProjectStream s={long} bare />}
+      {shown === 'week' && insights && (
+        <WeekTimeline week={insights.week} frozen={insights.streak.frozen} colors={colors} />
+      )}
+      <Segmented label="Chart" value={shown} onChange={setView} options={views} />
+    </section>
+  )
+}
