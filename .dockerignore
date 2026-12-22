@@ -3,3 +3,9 @@ web/dist
 **/*.db
 **/*.db-*
 .git
+.claude
+.github
+editors
+/timecodin
+**/node_modules
+**/.env

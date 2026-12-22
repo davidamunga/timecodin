@@ -73,3 +73,18 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck deploy/install.sh scripts/*.sh
+      - run: docker build -t ghcr.io/davidamunga/timecodin:latest .
+      - name: Start it the way the guide does
+        working-directory: deploy
+        run: |
+          sed 's/^DOMAIN=.*/DOMAIN=time.localhost/' env.example > .env
+          docker compose up -d --wait --pull never timecodin
+          docker compose exec -T timecodin /timecodin backup /data/backups/
+          docker compose up -d --wait
+          curl -fsSk --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null https://time.localhost/login

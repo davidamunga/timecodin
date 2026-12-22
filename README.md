@@ -7,6 +7,11 @@ with SQLite, or on a server with Postgres.
 
 ## Quick start
 
+Download the program for your computer from the
+[releases](https://github.com/davidamunga/timecodin/releases) and run
+`./timecodin serve`, or use [Docker](#docker). For a server of your own, follow
+the [server guide](docs/self-hosting.md). To build it from source instead:
+
 ```bash
 cd web && pnpm install && pnpm build && cd ..
 go build -o timecodin ./cmd/timecodin
@@ -73,7 +78,9 @@ their `api_url` at `http://<server>/api/v1` to use them instead.
 | `timecodin serve` | Runs the server and the web interface. |
 | `timecodin user create <name>` | Creates a user and prints the API key. Use this on a private instance. |
 | `timecodin user password <name>` | Sets the password an account signs in to the dashboard with, and signs it out everywhere. |
-| `timecodin backup <file>` | Writes a copy of a SQLite database to a new file. You can do this while the server runs. |
+| `timecodin backup <file or folder>` | Writes a copy of a SQLite database to a new file, named by date in a folder. You can do this while the server runs. `-keep 14` keeps the newest 14 in the folder. |
+| `timecodin restore <file>` | Puts a backup back, and keeps what was there. Stop the server first. |
+| `timecodin health` | Says whether the server on this machine answers. |
 | `timecodin update` | Gets the newest release and restarts the server. See [Updates](#updates). |
 | `timecodin login` | Connects this computer to a server through the browser. `-paste` asks for a key instead. |
 | `timecodin heartbeat -entity <file>` | Sends one heartbeat. Editor extensions run this. |
@@ -104,6 +111,9 @@ Every flag has an environment variable. The flag wins when you give both.
 | `-mail-daily-limit` | `TIMECODIN_MAIL_DAILY_LIMIT` | `0` | The most emails sent in any 24 hours, to stay within a free plan. Account emails go first; reports wait. `0` means no limit. |
 | `-source-url` | `TIMECODIN_SOURCE_URL` | this repository | Where the "Source code" link at the foot of each page goes. Set it to your copy's source if you changed TimeCodin. |
 
+To set up a server of your own from start to finish, follow the
+[server guide](docs/self-hosting.md).
+
 TimeCodin has no TLS. On a server, put it behind a reverse proxy (Caddy, nginx,
 Traefik) that serves HTTPS.
 
@@ -125,18 +135,14 @@ the only way in.
 ## Docker
 
 ```bash
-docker build -t timecodin .
-docker run -d --name timecodin -p 8080:8080 -v timecodin-data:/data timecodin
+docker run -d --name timecodin -p 127.0.0.1:8080:8080 -v timecodin-data:/data ghcr.io/davidamunga/timecodin
+docker exec -it timecodin /timecodin user password timecodin-user
 ```
 
-The database is at `/data/timecodin.db` in the volume. To see the first API key:
-
-```bash
-docker logs timecodin
-```
-
-For a public instance, add `-e TIMECODIN_SIGNUP=true`. For Postgres, add
-`-e TIMECODIN_DB=postgres://user:pass@host:5432/timecodin`.
+Then open http://localhost:8080 and sign in as `timecodin-user`. The database
+is at `/data/timecodin.db` in the volume. For a server with HTTPS, use the
+Compose file in the [server guide](docs/self-hosting.md#with-docker). To build
+the image yourself: `docker build -t timecodin .`
 
 ## Backups
 
@@ -149,10 +155,10 @@ timecodin backup -db ~/.timecodin/timecodin.db timecodin-$(date +%F).db
 In Docker:
 
 ```bash
-docker exec timecodin /timecodin backup /data/backup.db
+docker exec timecodin /timecodin backup /data/backups/
 ```
 
-To restore, stop the server and put the copy where `-db` points.
+To restore, stop the server and run `timecodin restore -db <database> <copy>`.
 
 **Postgres.** Use `pg_dump`:
 
@@ -186,7 +192,8 @@ doesn't start, the old one is put back and started again.
 | `-no-backup` | Skips the copy. Needed on Postgres, after your own `pg_dump`. |
 
 Without a service, such as on your laptop, it replaces only the program:
-`timecodin update`. In Docker, get the new image instead.
+`timecodin update`. In Docker, [get the new image](docs/self-hosting.md#with-docker)
+instead.
 
 Going back to an older version keeps the database as it is. If a version's
 notes say it changed the database, put the copy from before the update back too.
@@ -390,7 +397,7 @@ git push origin v0.2.0
 ```
 
 GitHub runs every check, builds the program for Linux, macOS and Windows, and
-publishes the release with that section as its notes.
+publishes the release with that section as its notes, then the Docker image.
 
 After adding or updating a library, build the web app and run
 `node scripts/notices.mjs`, which lists the licenses that ship with TimeCodin.

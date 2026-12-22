@@ -44,6 +44,10 @@ func main() {
 		err = user(os.Args[2:])
 	case "backup":
 		err = backup(os.Args[2:])
+	case "restore":
+		err = restore(os.Args[2:])
+	case "health":
+		err = health(os.Args[2:])
 	case "update":
 		err = updateCmd(os.Args[2:])
 	case "hook":
@@ -73,7 +77,9 @@ func usage() {
   timecodin serve [-addr :8080] [-db path|postgres://...] [-signup] [-demo]
   timecodin user create <username> [-db path]
   timecodin user password <username> [-db path]
-  timecodin backup [-db path] <file>
+  timecodin backup [-db path] [-keep n] <file or folder>
+  timecodin restore [-db path] <file>        put a backup back; stop the server first
+  timecodin health                           say whether the server here answers
   timecodin update [version] [-check]        get a release and restart the server
   timecodin login [-server url] [-paste]     connect this computer to a server
   timecodin heartbeat -entity <file> [-write] called by editor plugins
@@ -264,17 +270,60 @@ func serve(args []string) error {
 	return nil
 }
 
+// restore puts a backup in the database's place. What was there is kept.
+func restore(args []string) error {
+	fs := flag.NewFlagSet("restore", flag.ExitOnError)
+	dbPath := fs.String("db", defaultDB(), "SQLite file path")
+	fs.Parse(args)
+	if fs.NArg() != 1 {
+		usage()
+		return errors.New("expected: restore <file>")
+	}
+	kept, err := store.Restore(context.Background(), fs.Arg(0), *dbPath)
+	if err != nil {
+		return err
+	}
+	fmt.Println("Restored", *dbPath)
+	if kept != "" {
+		fmt.Println("What was there is kept at", kept)
+	}
+	return nil
+}
+
+// health asks the server on this machine whether it is well. Docker runs it,
+// since the image has no other program that could.
+func health(args []string) error {
+	fs := flag.NewFlagSet("health", flag.ExitOnError)
+	addr := fs.String("addr", envOr("TIMECODIN_ADDR", "127.0.0.1:8080"), "the server's listen address")
+	fs.Parse(args)
+	c := &http.Client{Timeout: 3 * time.Second}
+	resp, err := c.Get("http://" + publicAddr(*addr) + "/healthz")
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("the server said %s", resp.Status)
+	}
+	fmt.Println("ok")
+	return nil
+}
+
 // backup copies a SQLite database to a new file; safe while serving.
 func backup(args []string) error {
 	fs := flag.NewFlagSet("backup", flag.ExitOnError)
 	dbPath := fs.String("db", defaultDB(), "SQLite file path")
-	keep := fs.Int("keep", 0, "after copying, keep only this many copies made before updates in the same folder")
+	keep := fs.Int("keep", 0, "after copying, keep only this many of the newest copies in the folder")
 	fs.Parse(args)
 	if fs.NArg() != 1 {
 		usage()
-		return errors.New("expected: backup <file>")
+		return errors.New("expected: backup <file or folder>")
 	}
-	out := fs.Arg(0)
+	// In a folder, copies are named by date, apart from those made by updates.
+	out, kind := fs.Arg(0), "before-update-*.db"
+	if info, err := os.Stat(out); strings.HasSuffix(out, "/") || err == nil && info.IsDir() {
+		out, kind = filepath.Join(out, "timecodin-"+time.Now().Format("2006-01-02-150405")+".db"), "timecodin-*.db"
+	}
 	if err := os.MkdirAll(filepath.Dir(out), 0o700); err != nil {
 		return err
 	}
@@ -287,7 +336,7 @@ func backup(args []string) error {
 	}
 	fmt.Printf("Wrote %s (%.1f MB)\n", out, float64(info.Size())/1e6)
 	if *keep > 0 {
-		old, _ := filepath.Glob(filepath.Join(filepath.Dir(out), "before-update-*.db")) // by name, so by date
+		old, _ := filepath.Glob(filepath.Join(filepath.Dir(out), kind)) // by name, so by date
 		for len(old) > *keep {
 			if err := os.Remove(old[0]); err != nil {
 				return err

@@ -1,0 +1,249 @@
+# Run TimeCodin on your own server
+
+This takes about 15 minutes. At the end you have TimeCodin on your own domain
+with HTTPS, a backup every night, and one command to update it.
+
+To only try it on your laptop, use the quick start in the
+[README](../README.md#quick-start) instead.
+
+## What you need
+
+- **A Linux server** with a public address. The smallest one most hosts sell,
+  with 1 GB of memory, is enough for a team.
+- **A domain or subdomain**, like `time.example.com`.
+- **Ports 80 and 443 open**, also in your host's firewall if it has one.
+
+First, point the domain at the server: where you manage its DNS, add an **A
+record** with the server's IPv4 address. Check it from your computer; this
+must print the server's address before you go on:
+
+```bash
+dig +short time.example.com
+```
+
+If the domain also has an AAAA (IPv6) record that points somewhere else,
+remove it, or the certificate can't be made.
+
+Then pick one way:
+
+| | Choose it if |
+| --- | --- |
+| [With Docker](#with-docker) | you already use Docker, or run other things in it |
+| [Without Docker](#without-docker) | the server is only for this, or is small |
+
+In everything below, put your own domain and username in place of
+`time.example.com` and `you`.
+
+## With Docker
+
+You need Docker with Compose 2.20 or newer
+([how to install it](https://docs.docker.com/engine/install/)). Ports 80 and
+443 must be free; if a web server is here already, see
+[Behind your own web server](#behind-your-own-web-server).
+
+**1. Get the two files.**
+
+```bash
+mkdir timecodin && cd timecodin
+curl -fsSLO https://raw.githubusercontent.com/davidamunga/timecodin/main/deploy/compose.yaml
+curl -fsSL -o .env https://raw.githubusercontent.com/davidamunga/timecodin/main/deploy/env.example
+chmod 600 .env
+```
+
+**2. Put your domain and username in `.env`:** the lines `DOMAIN=` and
+`TIMECODIN_ADMINS=`.
+
+**3. Start it, and set your password.**
+
+```bash
+docker compose up -d --wait
+docker compose exec timecodin /timecodin user password you
+```
+
+Open `https://time.example.com` and sign in. The first visit can take a few
+seconds while the certificate is made.
+
+**4. Back up every night.** Add this line with `crontab -e`, with the folder
+from step 1:
+
+```
+30 3 * * * cd /home/you/timecodin && docker compose exec -T timecodin /timecodin backup -keep 14 /data/backups/
+```
+
+The copies are inside the `data` volume. To get them out:
+
+```bash
+docker compose cp timecodin:/data/backups ./backups
+```
+
+**To update,** make a copy, then get the new image:
+
+```bash
+docker compose exec timecodin /timecodin backup /data/backups/
+docker compose pull && docker compose up -d --wait
+```
+
+To go back, set `TIMECODIN_VERSION` in `.env` to the version before, like
+`v0.3.0`, and run `docker compose up -d --wait`.
+
+## Without Docker
+
+This works on a server with systemd, such as Ubuntu 24.04 or Debian 12.
+
+**1. Get the install script, read it, and run it.**
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/davidamunga/timecodin/main/deploy/install.sh
+less install.sh
+sudo bash install.sh time.example.com you
+```
+
+It installs the newest release after checking its checksum, runs it as a user
+of its own that can write only to its own folder, backs up the database every
+night, and sets up [Caddy](https://caddyserver.com) for HTTPS. If a web server
+is here already, it leaves that alone; see
+[Behind your own web server](#behind-your-own-web-server).
+
+**2. Set your password.**
+
+```bash
+sudo -u timecodin timecodin user password you -db /var/lib/timecodin/timecodin.db
+```
+
+Open `https://time.example.com` and sign in.
+
+**To update:**
+
+```bash
+sudo timecodin update
+```
+
+It copies the database first, and goes back by itself if the new version
+doesn't start. See [Updates](../README.md#updates).
+
+| What | Where |
+| --- | --- |
+| Settings | `/etc/timecodin/timecodin.env` |
+| Data | `/var/lib/timecodin/timecodin.db` |
+| Backups, the last 14 nights | `/var/lib/timecodin/backups` |
+| Logs | `sudo journalctl -u timecodin` |
+
+## After you sign in
+
+- **Connect your editor.** On your own computer, get the program for it from
+  the [releases](https://github.com/davidamunga/timecodin/releases), and run
+  `timecodin login -server https://time.example.com`. Then install the
+  [editor extension](../README.md#connect-your-editor).
+- **Turn on 2FA or add a passkey** on your account page. Your account is the
+  server's admin.
+- **Invite people** from **Members** in an organization. To let anyone sign
+  up, set `TIMECODIN_SIGNUP=true`.
+- **Set up email** if others use the server, so they can reset a password. See
+  [Email](../README.md#email).
+
+Every setting is in the [README](../README.md#settings). After changing one:
+
+```bash
+docker compose up -d --wait           # with Docker
+sudo systemctl restart timecodin      # without
+```
+
+## Keep a copy somewhere else
+
+The nightly copies are on the same server, so they don't help if you lose it.
+Now and then, copy one to your computer. Without Docker:
+
+```bash
+ssh -t you@time.example.com 'sudo cp "$(sudo ls -t /var/lib/timecodin/backups/*.db | head -1)" /tmp/timecodin.db && sudo chown $USER /tmp/timecodin.db'
+scp you@time.example.com:/tmp/timecodin.db . && ssh you@time.example.com rm /tmp/timecodin.db
+```
+
+A copy holds everyone's data, so keep it as safe as the server.
+
+## Restore a backup
+
+The names here are examples. What was there before is kept next to the
+database, with `before-restore` in its name.
+
+Without Docker:
+
+```bash
+sudo ls /var/lib/timecodin/backups
+sudo systemctl stop timecodin
+sudo -u timecodin timecodin restore -db /var/lib/timecodin/timecodin.db /var/lib/timecodin/backups/timecodin-2026-12-22-033000.db
+sudo systemctl start timecodin
+```
+
+With Docker, from the folder with `compose.yaml`:
+
+```bash
+docker compose cp timecodin:/data/backups ./backups && ls backups
+docker compose stop timecodin
+docker compose run --rm timecodin restore /data/backups/timecodin-2026-12-22-033000.db
+docker compose up -d --wait
+```
+
+## Behind your own web server
+
+Send the domain to TimeCodin's port, and pass on the visitor's address. **Set
+`X-Forwarded-For` to the visitor's address instead of adding to what they
+sent**, since TimeCodin limits sign-ins by it.
+
+With Docker, take the `caddy` service out of `compose.yaml` and give
+`timecodin` a port that only this machine can reach:
+
+```yaml
+    ports:
+      - "127.0.0.1:8080:8080"
+```
+
+nginx (then run `certbot --nginx -d time.example.com` for HTTPS):
+
+```nginx
+server {
+    listen 80;
+    listen [::]:80;
+    server_name time.example.com;
+    client_max_body_size 64m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 35m;
+        proxy_send_timeout 35m;
+    }
+}
+```
+
+Caddy:
+
+```
+time.example.com {
+	reverse_proxy 127.0.0.1:8080
+}
+```
+
+## When something is wrong
+
+| What you see | What to do |
+| --- | --- |
+| The browser can't connect | Check that ports 80 and 443 are open in your host's firewall, and that `dig +short` prints the server's address. |
+| A certificate warning | Look at why it couldn't be made: `docker compose logs caddy`, or `sudo journalctl -u caddy`. Usually DNS, or a closed port 80. |
+| "502 Bad Gateway" | TimeCodin isn't running: `docker compose logs timecodin`, or `sudo journalctl -u timecodin`. |
+| Everyone is locked out after a few wrong passwords | TimeCodin sees one address for all visitors. Check `TIMECODIN_PROXY_HEADER` and the web server's `X-Forwarded-For`. |
+| You forgot your password | Set a new one with the `user password` command above. |
+
+## Remove it
+
+Both of these **delete the data for good**, so copy a backup first if you may
+want it.
+
+With Docker: `docker compose down --volumes`. Without:
+
+```bash
+sudo systemctl disable --now timecodin timecodin-backup.timer
+sudo rm -rf /etc/systemd/system/timecodin* /etc/timecodin /var/lib/timecodin /usr/local/bin/timecodin*
+sudo systemctl daemon-reload && sudo userdel timecodin
+```

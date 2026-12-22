@@ -3,6 +3,18 @@
 What changed in each version of the TimeCodin server and program, newest
 first. The VS Code extension has [its own](editors/vscode/CHANGELOG.md).
 
+## 0.3.0
+
+- **A [server guide](docs/self-hosting.md)** from an empty server to TimeCodin
+  on your own domain with HTTPS, with or without Docker.
+- **Docker images** for ordinary and ARM servers come with each release, with a
+  Compose file that sets up HTTPS.
+- **An install script** for servers without Docker, with a nightly backup.
+- `timecodin restore` puts a backup back, and keeps what was there.
+- `timecodin backup` can write to a folder, and keep only the newest copies.
+- `timecodin health` says whether the server answers. Checks that find it well
+  are no longer logged.
+
 ## 0.2.0
 
 The first numbered release.

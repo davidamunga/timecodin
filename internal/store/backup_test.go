@@ -41,3 +41,43 @@ func TestBackup(t *testing.T) {
 		t.Fatal("postgres must point at pg_dump")
 	}
 }
+
+func TestRestore(t *testing.T) {
+	ctx, dir := t.Context(), t.TempDir()
+	db, copied := filepath.Join(dir, "live.db"), filepath.Join(dir, "copy.db")
+	st, err := OpenSQLite(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.CreateUser(ctx, "first")
+	if err := Backup(ctx, db, copied); err != nil {
+		t.Fatal(err)
+	}
+	st.CreateUser(ctx, "second")
+	if _, err := Restore(ctx, copied, db); err == nil {
+		t.Fatal("restored under a running server")
+	}
+	if n, err := st.UserCount(ctx); n != 2 || err != nil {
+		t.Fatalf("a refused restore changed something: %d %v", n, err)
+	}
+	st.Close()
+	junk := filepath.Join(dir, "junk")
+	os.WriteFile(junk, []byte("not a database"), 0o600)
+	if _, err := Restore(ctx, junk, db); err == nil {
+		t.Fatal("restored a file that isn't a backup")
+	}
+	kept, err := Restore(ctx, copied, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]int{db: 1, kept: 2} {
+		st, err := OpenSQLite(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n, _ := st.UserCount(ctx); n != want {
+			t.Errorf("%s has %d users, want %d", filepath.Base(path), n, want)
+		}
+		st.Close()
+	}
+}

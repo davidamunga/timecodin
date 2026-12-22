@@ -1,0 +1,41 @@
+# TimeCodin with HTTPS, on a server of your own. See docs/self-hosting.md.
+# Your settings go in .env next to this file; start from env.example.
+name: timecodin
+
+services:
+  timecodin:
+    image: ghcr.io/davidamunga/timecodin:${TIMECODIN_VERSION:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TIMECODIN_ADDR: ":8080"
+      TIMECODIN_PUBLIC_URL: https://${DOMAIN:?set DOMAIN in .env}
+      TIMECODIN_ADMINS: ${TIMECODIN_ADMINS:?set TIMECODIN_ADMINS in .env}
+      # Caddy, below, says who each visitor is. Nothing else can reach this port.
+      TIMECODIN_PROXY_HEADER: x-forwarded-for
+      GOMEMLIMIT: 300MiB
+    mem_limit: 400m
+    volumes:
+      - data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Gets the certificate for your domain by itself, and renews it.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN} --to timecodin:8080
+    depends_on:
+      timecodin:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy:/data
+
+volumes:
+  data:
+  caddy:

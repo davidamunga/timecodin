@@ -392,6 +392,9 @@ func (s *Server) logging(next http.Handler) http.Handler {
 		req := r.WithContext(context.WithValue(r.Context(), ctxKey{}, start))
 		next.ServeHTTP(sw, req)
 		s.metrics.observe(r.Method, req.Pattern, sw.status, time.Since(start))
+		if r.URL.Path == "/healthz" && sw.status == http.StatusOK {
+			return // Docker and monitors ask all day
+		}
 		s.log.Info("request", "method", r.Method, "path", logPath(r.URL.Path), "status", sw.status, "dur", time.Since(start).Round(time.Microsecond))
 	})
 }
