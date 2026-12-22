@@ -96,7 +96,16 @@ func (o *sqlOrgs) GroupBySlug(ctx context.Context, slug string) (Group, error) {
 
 // GroupByInvite finds the private group a link leads to.
 func (o *sqlOrgs) GroupByInvite(ctx context.Context, token string) (Group, error) {
-	return scanGroup(o.db.QueryRowContext(ctx, o.q(groupSelect+` WHERE g.private = 1 AND g.invite_hash = ?`), hashKey(token)))
+	return o.GroupByInviteHash(ctx, HashToken(token))
+}
+
+// GroupByInviteHash is GroupByInvite for someone who may know of the link but
+// not use it.
+func (o *sqlOrgs) GroupByInviteHash(ctx context.Context, hash string) (Group, error) {
+	if hash == "" { // what a group without a link has
+		return Group{}, ErrNotFound
+	}
+	return scanGroup(o.db.QueryRowContext(ctx, o.q(groupSelect+` WHERE g.private = 1 AND g.invite_hash = ?`), hash))
 }
 
 // NewGroupInvite makes the group's link, ending the one before it. Only its

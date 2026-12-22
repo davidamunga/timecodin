@@ -131,6 +131,10 @@ func keepPrivate(path string) error {
 
 func (s *sqliteStore) Close() error { return s.db.Close() }
 
+// HashToken is what is kept of a secret token. It names the token without
+// letting anyone use it.
+func HashToken(token string) string { return hashKey(token) }
+
 func hashKey(key string) string {
 	sum := sha256.Sum256([]byte(key))
 	return hex.EncodeToString(sum[:])

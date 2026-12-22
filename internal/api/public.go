@@ -87,11 +87,15 @@ var errNotPublic = errors.New("not public")
 // publicUser resolves a username whose owner made their profile public.
 // Private and unknown users look the same from outside.
 func (s *Server) publicUser(r *http.Request) (store.User, store.Profile, error) {
-	u, _, err := s.store.UserForLogin(r.Context(), r.PathValue("user"))
+	return s.publicUserNamed(r.Context(), r.PathValue("user"))
+}
+
+func (s *Server) publicUserNamed(ctx context.Context, name string) (store.User, store.Profile, error) {
+	u, _, err := s.store.UserForLogin(ctx, name)
 	if err != nil {
 		return store.User{}, store.Profile{}, errNotPublic
 	}
-	p, err := s.store.Profile(r.Context(), u.ID)
+	p, err := s.store.Profile(ctx, u.ID)
 	if err != nil {
 		return store.User{}, store.Profile{}, err
 	}

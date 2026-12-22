@@ -47,8 +47,8 @@ func (s *Server) spa() http.Handler {
 		if name == "_shell.html" && csp != "" {
 			w.Header().Set("Content-Security-Policy", csp)
 		}
-		if h, ok := boardHead(path.Clean(r.URL.Path)); ok && name == "_shell.html" && page != "" {
-			writePage(w, s.withHead(page, h))
+		if name == "_shell.html" && page != "" {
+			writePage(w, s.withHead(page, s.head(r)))
 			return
 		}
 		http.ServeFileFS(w, r, s.cfg.UI, name)

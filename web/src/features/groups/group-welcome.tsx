@@ -4,6 +4,7 @@ import { RouterButton } from '@/components/ui/router-button'
 import { Brace } from '../../components/braced-total'
 import { Wordmark } from '../../components/logo'
 import { SourceNote } from '../../components/source-note'
+import { useTitle } from '../../hooks/use-title'
 import type { Group } from '../../lib/api'
 import { plural } from '../../lib/format'
 import { configQuery } from '../../lib/queries'
@@ -11,6 +12,7 @@ import { configQuery } from '../../lib/queries'
 /** What an invite to a group opens: the group, one button to join, and for
  * someone new, how to get from here to their first coding time in it. */
 export function GroupWelcome({ group: g, next, children }: { group: Group; next: string; children?: ReactNode }) {
+  useTitle(g.private ? `You’re invited to ${g.name}` : `Join ${g.name}`)
   return (
     <main className="invite">
       <span className="wordmark" role="img" aria-label="TimeCodin">

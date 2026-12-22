@@ -9,6 +9,7 @@ import { SectionHead } from '../components/masthead'
 import { PersonAvatar } from '../components/person-avatar'
 import { LoadError } from '../components/ui/feedback'
 import { Segmented } from '../components/ui/segmented'
+import { useTitle } from '../hooks/use-title'
 import { ApiError, type PublicProfile } from '../lib/api'
 import { countryName } from '../lib/countries'
 import { duration, label } from '../lib/format'
@@ -34,6 +35,7 @@ function Profile() {
   const { days = 30 } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const q = useQuery(publicProfileQuery(username, days))
+  useTitle(q.data && `${q.data.display_name || q.data.username}’s coding time`)
 
   return (
     <main className="stage public">

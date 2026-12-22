@@ -51,5 +51,5 @@ export const placeName = (country: string) => englishNames.get(country) ?? count
 export function boardTitle(country?: string, language?: string) {
   if (country && language) return `${language} coders in ${placeName(country)}`
   if (country) return `Top coders in ${placeName(country)}`
-  return language ? `Top ${language} coders` : 'Leaderboard'
+  return language ? `Top ${language} coders` : 'Coding leaderboard'
 }

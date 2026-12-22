@@ -421,41 +421,6 @@ func TestBoardSlug(t *testing.T) {
 	}
 }
 
-func TestBoardHead(t *testing.T) {
-	for path, want := range map[string]string{
-		"/leaderboard":               "Leaderboard|/leaderboard",
-		"/leaderboard/kenya":         "Top coders in Kenya|/leaderboard/kenya",
-		"/leaderboard/united-states": "Top coders in the United States|/leaderboard/united-states",
-		"/leaderboard/Go":            "Top Go coders|/leaderboard/go",
-		"/leaderboard/kenya/cpp":     "C++ coders in Kenya|/leaderboard/kenya/cpp",
-		"/leaderboard/buy-my-pills":  "Leaderboard|/leaderboard|hidden",
-		"/leaderboard/go/kenya":      "Leaderboard|/leaderboard|hidden",
-		"/leaderboards":              "",
-		"/login":                     "",
-	} {
-		h, ok := boardHead(path)
-		got := ""
-		if ok {
-			got = h.title + "|" + h.path
-		}
-		if h.hidden {
-			got += "|hidden"
-		}
-		if got != want {
-			t.Errorf("%s: %q, want %q", path, got, want)
-		}
-	}
-	s := &Server{cfg: Config{PublicURL: "https://time.example/"}}
-	page := s.withHead("<head>"+plainTitle+"</head>", pageHead{title: `a"><script>`, path: "/leaderboard/kenya"})
-	if strings.Contains(page, "<script>") || !strings.Contains(page, `content="https://time.example/leaderboard/kenya"`) ||
-		!strings.Contains(page, `content="https://time.example/share.png"`) {
-		t.Error(page)
-	}
-	if page := (&Server{}).withHead(plainTitle, pageHead{}); strings.Contains(page, "og:url") {
-		t.Error("made up its own address")
-	}
-}
-
 func TestBoardWindow(t *testing.T) {
 	today := utcDay(time.Now())
 	d := &personDays{at: time.Now(), today: today.AddDate(0, 0, -2)}

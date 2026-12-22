@@ -125,6 +125,8 @@ type Server struct {
 	boardViews   *failureLimiter // rankings opened from one address or by one person
 	avatarTries  *failureLimiter // pictures copied for one person
 	avatarSlot   chan struct{}
+	pageViews    *failureLimiter // pages and link pictures that need looking up, for one address
+	cards        cardCache
 	newGroups    *failureLimiter // groups one account makes
 
 	forwardKick chan struct{}
@@ -147,7 +149,7 @@ type Server struct {
 }
 
 func New(s store.Store, log *slog.Logger, cfg Config) *Server {
-	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), passwordGuesses: newWindowLimiter(accountPasswords, failureWindow), codeGuesses: newWindowLimiter(accountCodes, codeWindow), passkeyStarts: newWindowLimiter(passkeyStartMax, failureWindow), signups: newWindowLimiter(signupMax, signupWindow), keyFails: newWindowLimiter(keyFailures, keyWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), mailKick: make(chan struct{}, 1), deviceStarts: newWindowLimiter(deviceStarts, time.Hour), deviceGuess: newWindowLimiter(deviceGuesses, 15*time.Minute), touched: map[string]time.Time{}, emailSends: newWindowLimiter(emailSendMax, emailSendWindow), metrics: newMetrics(), usage: newUsage(), historySlots: make(chan struct{}, 2), asks: newWindowLimiter(asksMax, asksWindow), hookTests: newWindowLimiter(10, time.Hour), profileViews: newWindowLimiter(60, time.Minute), publicCache: insightsCache{ttl: publicInsightsTTL}, boardViews: newWindowLimiter(120, time.Minute), avatarTries: newWindowLimiter(avatarTries, avatarAge), avatarSlot: make(chan struct{}, 1), newGroups: newWindowLimiter(groupsOwned, newGroupsWindow)}
+	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), passwordGuesses: newWindowLimiter(accountPasswords, failureWindow), codeGuesses: newWindowLimiter(accountCodes, codeWindow), passkeyStarts: newWindowLimiter(passkeyStartMax, failureWindow), signups: newWindowLimiter(signupMax, signupWindow), keyFails: newWindowLimiter(keyFailures, keyWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), mailKick: make(chan struct{}, 1), deviceStarts: newWindowLimiter(deviceStarts, time.Hour), deviceGuess: newWindowLimiter(deviceGuesses, 15*time.Minute), touched: map[string]time.Time{}, emailSends: newWindowLimiter(emailSendMax, emailSendWindow), metrics: newMetrics(), usage: newUsage(), historySlots: make(chan struct{}, 2), asks: newWindowLimiter(asksMax, asksWindow), hookTests: newWindowLimiter(10, time.Hour), profileViews: newWindowLimiter(60, time.Minute), publicCache: insightsCache{ttl: publicInsightsTTL}, boardViews: newWindowLimiter(120, time.Minute), avatarTries: newWindowLimiter(avatarTries, avatarAge), avatarSlot: make(chan struct{}, 1), pageViews: newWindowLimiter(120, time.Minute), cards: cardCache{slot: make(chan struct{}, 1)}, newGroups: newWindowLimiter(groupsOwned, newGroupsWindow)}
 }
 
 type ctxKey struct{}
@@ -184,6 +186,7 @@ func (s *Server) Handler() http.Handler {
 	s.avatarRoutes(mux)
 	s.boardRoutes(mux)
 	s.groupRoutes(mux)
+	s.shareRoutes(mux)
 	s.insightsRoutes(mux)
 	s.mailReportRoutes(mux)
 	s.rulesRoutes(mux)

@@ -263,7 +263,10 @@ introduction and a country, all optional.
 **The leaderboard** at `/leaderboard` ranks everyone on the server who joined
 it, by time coded in the last 7 or 30 days. Every country and language has a page of
 its own to share, such as `/leaderboard/kenya`, `/leaderboard/go` and
-`/leaderboard/kenya/go`, which invites visitors to join. Joining is a separate switch. Your country is the one you pick; the
+`/leaderboard/kenya/go`, which invites visitors to join. Set `TIMECODIN_PUBLIC_URL`
+so that links to these pages, public profiles, groups and invites show a preview
+with a picture in chat apps, and search engines get a sitemap at `/sitemap.xml`.
+Everything else on the server asks search engines to stay away. Joining is a separate switch. Your country is the one you pick; the
 server never guesses it. Time typed in by hand doesn't count. An admin can keep
 an account off the leaderboard from the **Server** page.
 

@@ -10,6 +10,7 @@ import { CredentialsForm, type Mode } from '../features/auth/credentials-form'
 import { DemoPanel } from '../features/auth/demo-panel'
 import { KeyReveal } from '../features/auth/key-reveal'
 import { OutsideSignIn } from '../features/auth/outside-sign-in'
+import { useTitle } from '../hooks/use-title'
 import { api } from '../lib/api'
 import { passkeysWork } from '../lib/passkey'
 
@@ -56,6 +57,7 @@ function Login() {
   const config = Route.useLoaderData()
   const { next, error, challenge: fromProvider, reset, signup } = Route.useSearch()
   const navigate = useNavigate()
+  useTitle('TimeCodin: see where your coding time goes')
   const router = useRouter()
   const qc = useQueryClient()
   const [mode, setMode] = useState<Mode>(signup && config.signup ? 'signup' : 'signin')
