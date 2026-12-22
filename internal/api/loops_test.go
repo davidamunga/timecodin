@@ -304,7 +304,7 @@ func TestLoopsTemplatesAreValid(t *testing.T) {
 		"Button":     "href align bgColor textColor borderRadius innerXPadding innerYPadding fontSize" + pad,
 		"Divider":    "align width borderWidth color" + pad,
 		"Columns":    "gap widths verticalAlignment stackOnMobile" + pad,
-		"ColumnItem": "", "For": "variable", "Strong": "textColor", "Text": "textColor", "Link": "href",
+		"ColumnItem": "", "For": "variable", "Strong": "textColor", "Underline": "textColor", "Text": "textColor", "Link": "href",
 	}
 	for _, tpl := range loopsTemplates {
 		d := xml.NewDecoder(strings.NewReader("<doc>" + tpl.lmx + "</doc>"))

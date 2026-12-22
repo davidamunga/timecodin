@@ -151,8 +151,8 @@ func (m loopsMailer) Send(ctx context.Context, e Message) error {
 }
 
 // noTags swaps < and > for look-alikes in every value. People choose the
-// names of organizations and projects, and Loops doesn't say whether it keeps
-// markup in a value from becoming part of the email.
+// names of organizations and projects, and Loops puts a value into the email as
+// it is, so markup in one would become part of it.
 func noTags(v any) any {
 	switch v := v.(type) {
 	case string:
