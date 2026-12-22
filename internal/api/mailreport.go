@@ -76,13 +76,16 @@ func (s *Server) queueWeeklyReport(ctx context.Context, uid int64, username, to 
 	base := strings.TrimRight(s.cfg.PublicURL, "/")
 	week := thisWeek.AddDate(0, 0, -7)
 	summary := digestText(in, week)
-	text, page := weeklyReport(username, summary, in, base, base+"/unsubscribe#token="+key)
+	stop := base + "/unsubscribe#token=" + key
+	text, page := weeklyReport(username, summary, in, base, stop)
+	heading, _, _ := strings.Cut(summary, "\n")
 	return s.queue(ctx, store.Mail{
 		Kind:    store.MailReport,
 		To:      to,
 		Subject: fmt.Sprintf("Your week in code: %s", hm(in.Goal.Done)),
 		Body:    text,
 		HTML:    page,
+		Data:    reportData(heading, in, base, stop),
 		Unsub:   base + "/api/mail/unsubscribe?key=" + url.QueryEscape(key),
 	})
 }
@@ -122,17 +125,7 @@ func reportPage(heading string, in heartbeat.Insights, base, unsub string) strin
 		total = fmt.Sprintf("%d%s %02d%s", mins/60, unit("h"), mins%60, unit("m"))
 	}
 
-	line := "" // a first week has nothing to compare with
-	if before := in.Goal.LastWk; before > 0 {
-		switch change := math.Round((in.Goal.Done - before) / before * 100); {
-		case change > 0:
-			line = fmt.Sprintf("Up %.0f%% on the week before", change)
-		case change < 0:
-			line = fmt.Sprintf("Down %.0f%% on the week before", -change)
-		default:
-			line = "The same as the week before"
-		}
-	}
+	line := weekChange(in)
 
 	var b strings.Builder
 	b.WriteString(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>`)
@@ -149,9 +142,39 @@ func reportPage(heading string, in heartbeat.Insights, base, unsub string) strin
 	}
 
 	b.WriteString(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:28px;border-collapse:collapse">`)
-	row := func(name, value string) {
-		fmt.Fprintf(&b, `<tr><td style="%scolor:#66696f">%s</td><td align="right" style="%sfont-weight:500">%s</td></tr>`, cell, html.EscapeString(name), cell, html.EscapeString(value))
+	for _, r := range reportRows(in) {
+		fmt.Fprintf(&b, `<tr><td style="%scolor:#66696f">%s</td><td align="right" style="%sfont-weight:500">%s</td></tr>`, cell, html.EscapeString(r.name), cell, html.EscapeString(r.value))
 	}
+	b.WriteString(`</table>`)
+	fmt.Fprintf(&b, `<p style="margin:28px 0 0;text-align:center"><a href="%s/" style="display:inline-block;background:#14161b;color:#fcfbf9;text-decoration:none;padding:11px 18px;border-radius:8px;font-size:14px;font-weight:500">See the whole week</a></p>`, html.EscapeString(base))
+	b.WriteString(`</div>`)
+	fmt.Fprintf(&b, `<p style="max-width:488px;margin:20px auto 0;font-size:12px;line-height:1.5;color:#66696f;text-align:center">You get this on Mondays because weekly reports are on for your TimeCodin account. <a href="%s" style="color:#66696f">Stop these emails</a>.</p>`, html.EscapeString(unsub))
+	b.WriteString(`</body></html>`)
+	return b.String()
+}
+
+// weekChange compares the week with the one before, or is empty when that one
+// had no coding.
+func weekChange(in heartbeat.Insights) string {
+	if before := in.Goal.LastWk; before > 0 {
+		switch change := math.Round((in.Goal.Done - before) / before * 100); {
+		case change > 0:
+			return fmt.Sprintf("Up %.0f%% on the week before", change)
+		case change < 0:
+			return fmt.Sprintf("Down %.0f%% on the week before", -change)
+		default:
+			return "The same as the week before"
+		}
+	}
+	return ""
+}
+
+type reportRow struct{ name, value string }
+
+// reportRows are the facts under the week's total.
+func reportRows(in heartbeat.Insights) []reportRow {
+	var rows []reportRow
+	row := func(name, value string) { rows = append(rows, reportRow{name, value}) }
 	var best heartbeat.GoalDay
 	for _, d := range in.Goal.Days {
 		if d.Seconds > best.Seconds {
@@ -185,12 +208,22 @@ func reportPage(heading string, in heartbeat.Insights, base, unsub string) strin
 			row("New record", r.Label)
 		}
 	}
-	b.WriteString(`</table>`)
-	fmt.Fprintf(&b, `<p style="margin:28px 0 0;text-align:center"><a href="%s/" style="display:inline-block;background:#14161b;color:#fcfbf9;text-decoration:none;padding:11px 18px;border-radius:8px;font-size:14px;font-weight:500">See the whole week</a></p>`, html.EscapeString(base))
-	b.WriteString(`</div>`)
-	fmt.Fprintf(&b, `<p style="max-width:488px;margin:20px auto 0;font-size:12px;line-height:1.5;color:#66696f;text-align:center">You get this on Mondays because weekly reports are on for your TimeCodin account. <a href="%s" style="color:#66696f">Stop these emails</a>.</p>`, html.EscapeString(unsub))
-	b.WriteString(`</body></html>`)
-	return b.String()
+	return rows
+}
+
+// reportData is the report for a template to fill in.
+func reportData(heading string, in heartbeat.Insights, base, unsub string) string {
+	change := weekChange(in)
+	if change == "" {
+		change = "No coding time the week before"
+	}
+	var rows []map[string]string
+	for _, r := range reportRows(in) {
+		rows = append(rows, map[string]string{"name": r.name, "value": r.value})
+	}
+	return mailData(map[string]any{
+		"heading": heading, "total": hm(in.Goal.Done), "change": change, "rows": rows, "link": base + "/", "unsubscribe": unsub,
+	})
 }
 
 func (s *Server) putMailReports(w http.ResponseWriter, r *http.Request, u store.User) {

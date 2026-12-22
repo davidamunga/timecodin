@@ -104,6 +104,7 @@ their `api_url` at `http://<server>/api/v1` to use them instead.
 | `timecodin restore <file>` | Puts a backup back, and keeps what was there. Stop the server first. |
 | `timecodin health` | Says whether the server on this machine answers. |
 | `timecodin update` | Gets the newest release and restarts the server. See [Updates](#updates). |
+| `timecodin loops` | Sets up [Loops](#loops) to send the emails. |
 | `timecodin login` | Connects this computer to a server through the browser. `-paste` asks for a key instead. |
 | `timecodin heartbeat -entity <file>` | Sends one heartbeat. Editor extensions run this. |
 | `timecodin today` | Prints today's coding time. Add `-json` for status bars. |
@@ -126,7 +127,7 @@ Every flag has an environment variable. The flag wins when you give both.
 | `-max-requests` | `TIMECODIN_MAX_REQUESTS` | `512` | Requests handled at once. Past this, TimeCodin answers 503 at once. `0` turns the limit off. |
 | `-key-sign-in` | `TIMECODIN_KEY_SIGN_IN` | `auto` | Lets people sign in to the dashboard with their API key: `on`, `off`, or `auto`, which is on only for a private server that listens on this computer alone (no `-signup`, no `-proxy-header`). |
 | `-public-url` | `TIMECODIN_PUBLIC_URL` | none | The address people reach this server at, like `https://time.example.com`. Used in sign-in callbacks and email links. |
-| `-smtp` | `TIMECODIN_SMTP` | none | Mail server for every email: `smtp://user:password@host:587` (STARTTLS) or `smtps://user:password@host:465`. `log` writes the emails to the log instead, for trying it out. Prefer the variable, so the password stays out of `ps`. See [Email](#email) for each service's value. |
+| `-smtp` | `TIMECODIN_SMTP` | none | Mail server for every email: `smtp://user:password@host:587` (STARTTLS) or `smtps://user:password@host:465`, or the `loops://` line that `timecodin loops` prints. `log` writes the emails to the log instead, for trying it out. Prefer the variable, so the password stays out of `ps`. See [Email](#email) for each service's value. |
 | `-mail-from` | `TIMECODIN_MAIL_FROM` | none | The address emails come from, like `timecodin@example.com`. |
 | `-smtp-reports` | `TIMECODIN_SMTP_REPORTS` | `-smtp` | A second mail server, used for the weekly reports only. |
 | `-mail-from-reports` | `TIMECODIN_MAIL_FROM_REPORTS` | `-mail-from` | The address reports come from, like `reports@updates.example.com`. |
@@ -305,7 +306,8 @@ it already.
 
 Email is off until you set `-smtp` and `-mail-from`. On a server others reach,
 set `-public-url` too, so the links in emails point to it. TimeCodin sends
-through plain SMTP, so any mail service works, or a mail server of your own:
+through plain SMTP, so any mail service works, or a mail server of your own.
+For [Loops](#loops), see below.
 
 | Service | `-smtp` | Free plan (check theirs) |
 | --- | --- | --- |
@@ -326,6 +328,30 @@ Mail services only deliver for a domain that proves the mail is really from
 it: add the SPF and DKIM records the service shows you to your DNS, and a
 DMARC record such as `_dmarc  TXT  "v=DMARC1; p=none"`. Gmail and Yahoo
 deliver mail without them to spam, or not at all.
+
+### Loops
+
+[Loops](https://loops.so) keeps the design of each email on its own site, so it
+needs two templates before it can send. Verify your sending domain there, make
+an API key under **Settings → API**, and run:
+
+```bash
+timecodin loops -test you@example.com
+```
+
+It asks for the key, makes and publishes the templates, sends you a test email,
+and prints the `TIMECODIN_SMTP` line to start TimeCodin with. You don't need
+`-mail-from`: emails come from `hello@` your sending domain, or the name you
+give with `-from`. You can change the design on Loops, as long as the variables
+stay. Running the command again leaves your design alone; `-reset` puts
+TimeCodin's back.
+
+Two things work less well than with a mail server. Loops shows most bounces only
+on its own site, so TimeCodin doesn't stop sending to those addresses. And
+weekly reports have a link that stops them, but not the Unsubscribe button that
+mail apps show.
+
+### What it sends
 
 With email on:
 

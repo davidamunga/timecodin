@@ -42,6 +42,7 @@ type Mail struct {
 	Body     string // plain text
 	HTML     string // optional HTML version of Body
 	Unsub    string // for reports: the one-click unsubscribe address
+	Data     string // the parts as JSON, for a service with its own templates
 	Attempts int
 	Created  int64
 }
@@ -166,14 +167,14 @@ func (o *sqlOrgs) QueueMail(ctx context.Context, m Mail) error {
 		m.Kind = MailAccount
 	}
 	now := time.Now().Unix()
-	_, err := o.db.ExecContext(ctx, o.q(`INSERT INTO outbox (to_addr, subject, body, html, unsub, kind, created_at, next_try) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
-		m.To, m.Subject, m.Body, m.HTML, m.Unsub, m.Kind, now, now)
+	_, err := o.db.ExecContext(ctx, o.q(`INSERT INTO outbox (to_addr, subject, body, html, unsub, data, kind, created_at, next_try) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+		m.To, m.Subject, m.Body, m.HTML, m.Unsub, m.Data, m.Kind, now, now)
 	return err
 }
 
 // DueMail lists unsent messages whose next try has come, account mail first.
 func (o *sqlOrgs) DueMail(ctx context.Context, now time.Time, limit int) ([]Mail, error) {
-	rows, err := o.db.QueryContext(ctx, o.q(`SELECT id, kind, to_addr, subject, body, html, unsub, attempts, created_at FROM outbox
+	rows, err := o.db.QueryContext(ctx, o.q(`SELECT id, kind, to_addr, subject, body, html, unsub, data, attempts, created_at FROM outbox
 		WHERE sent_at = 0 AND next_try <= ? ORDER BY CASE WHEN kind = 'report' THEN 1 ELSE 0 END, id LIMIT ?`), now.Unix(), limit)
 	if err != nil {
 		return nil, err
@@ -182,7 +183,7 @@ func (o *sqlOrgs) DueMail(ctx context.Context, now time.Time, limit int) ([]Mail
 	var out []Mail
 	for rows.Next() {
 		var m Mail
-		if err := rows.Scan(&m.ID, &m.Kind, &m.To, &m.Subject, &m.Body, &m.HTML, &m.Unsub, &m.Attempts, &m.Created); err != nil {
+		if err := rows.Scan(&m.ID, &m.Kind, &m.To, &m.Subject, &m.Body, &m.HTML, &m.Unsub, &m.Data, &m.Attempts, &m.Created); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -193,7 +194,7 @@ func (o *sqlOrgs) DueMail(ctx context.Context, now time.Time, limit int) ([]Mail
 // MailSent marks a message delivered and forgets its body, which may hold a
 // link that signs in.
 func (o *sqlOrgs) MailSent(ctx context.Context, id int64, at time.Time) error {
-	_, err := o.db.ExecContext(ctx, o.q(`UPDATE outbox SET sent_at = ?, body = '', html = '', last_error = '' WHERE id = ?`), at.Unix(), id)
+	_, err := o.db.ExecContext(ctx, o.q(`UPDATE outbox SET sent_at = ?, body = '', html = '', data = '', last_error = '' WHERE id = ?`), at.Unix(), id)
 	return err
 }
 
@@ -204,7 +205,7 @@ func (o *sqlOrgs) MailFailed(ctx context.Context, id int64, next time.Time, errM
 		errMsg = errMsg[:300]
 	}
 	if next.IsZero() {
-		_, err := o.db.ExecContext(ctx, o.q(`UPDATE outbox SET attempts = attempts + 1, sent_at = -1, body = '', html = '', last_error = ? WHERE id = ?`), errMsg, id)
+		_, err := o.db.ExecContext(ctx, o.q(`UPDATE outbox SET attempts = attempts + 1, sent_at = -1, body = '', html = '', data = '', last_error = ? WHERE id = ?`), errMsg, id)
 		return err
 	}
 	_, err := o.db.ExecContext(ctx, o.q(`UPDATE outbox SET attempts = attempts + 1, next_try = ?, last_error = ? WHERE id = ?`), next.Unix(), errMsg, id)

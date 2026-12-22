@@ -132,16 +132,12 @@ func (s *Server) sendVerify(w http.ResponseWriter, r *http.Request, u store.User
 		s.fail(w, err, "email")
 		return
 	}
-	body := fmt.Sprintf(`Hi %s,
-
-Open this link to use %s for your TimeCodin account on %s:
-
-%s
-
-The link works once and stops working in 24 hours. If you didn’t ask for
-this, you can ignore this email.
-`, u.Username, addr, s.host(), s.emailLink("/verify", tok))
-	if err := s.sendMail(ctx, addr, "Confirm your email for TimeCodin", body); err != nil {
+	if err := s.sendMail(ctx, addr, "Confirm your email for TimeCodin", letter{
+		Intro: []string{"Hi " + u.Username + ",", fmt.Sprintf("Open this link to use %s for your TimeCodin account on %s:", addr, s.host())},
+		Label: "Confirm email",
+		Link:  s.emailLink("/verify", tok),
+		Outro: []string{"The link works once and stops working in 24 hours. If you didn’t ask for this, you can ignore this email."},
+	}); err != nil {
 		s.fail(w, err, "email")
 		return
 	}
@@ -246,17 +242,12 @@ func (s *Server) forgotPassword(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err, "reset")
 		return
 	}
-	body := fmt.Sprintf(`Hi %s,
-
-Someone asked to reset the password for your TimeCodin account on %s.
-To choose a new one, open this link:
-
-%s
-
-The link works once and stops working in 30 minutes. If you didn’t ask,
-ignore this email: your password stays the same.
-`, u.Username, s.host(), s.emailLink("/reset", tok))
-	if err := s.sendMail(ctx, e.Email, "Reset your TimeCodin password", body); err != nil {
+	if err := s.sendMail(ctx, e.Email, "Reset your TimeCodin password", letter{
+		Intro: []string{"Hi " + u.Username + ",", fmt.Sprintf("Someone asked to reset the password for your TimeCodin account on %s. To choose a new one, open this link:", s.host())},
+		Label: "Choose a new password",
+		Link:  s.emailLink("/reset", tok),
+		Outro: []string{"The link works once and stops working in 30 minutes. If you didn’t ask, ignore this email: your password stays the same."},
+	}); err != nil {
 		s.fail(w, err, "reset")
 		return
 	}
@@ -357,17 +348,18 @@ func (s *Server) notify(r *http.Request, uid int64, subject, what string) {
 }
 
 func (s *Server) notifyAt(r *http.Request, u store.User, to, subject, what string) {
-	body := fmt.Sprintf(`Hi %s,
-
-%s
-
-When: %s
-From: %s
-
-If this was you, there’s nothing to do. If it wasn’t, reset your password
-at %s, then check the sign-ins and computers on your account page.
-`, u.Username, what, time.Now().UTC().Format("2 January 2006, 15:04 UTC"), s.clientIP(r), strings.TrimRight(s.cfg.PublicURL, "/")+"/forgot")
-	if err := s.sendMail(r.Context(), to, "TimeCodin: "+subject, body); err != nil {
+	if err := s.sendMail(r.Context(), to, "TimeCodin: "+subject, letter{
+		Intro: []string{
+			"Hi " + u.Username + ",",
+			what,
+			"When: " + time.Now().UTC().Format("2 January 2006, 15:04 UTC"),
+			"From: " + s.clientIP(r),
+			"If this was you, there’s nothing to do. If it wasn’t, reset your password here:",
+		},
+		Label: "Reset password",
+		Link:  strings.TrimRight(s.cfg.PublicURL, "/") + "/forgot",
+		Outro: []string{"Then check the sign-ins and computers on your account page."},
+	}); err != nil {
 		s.log.Warn("notify", "user", u.ID, "err", err)
 	}
 }

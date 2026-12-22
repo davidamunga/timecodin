@@ -1,0 +1,10 @@
+<Style backgroundColor="#f3f3f0" backgroundXPadding="16" backgroundYPadding="32" bodyColor="#ffffff" bodyXPadding="36" bodyYPadding="36" bodyFontFamily="Hanken Grotesk" bodyFontCategory="sans-serif" borderRadius="14" textBaseColor="#14161b" textBaseFontSize="16" textBaseLineHeight="150" textLinkColor="#2769c6" />
+<Paragraph paddingBottom="16"><Strong>timecodin</Strong></Paragraph>
+<For variable="{data.intro}">
+  <Paragraph paddingBottom="12">{data.intro[].text}</Paragraph>
+</For>
+<Button href="{data.link}" align="left" bgColor="#14161b" textColor="#fcfbf9" borderRadius="8" innerXPadding="18" innerYPadding="11" paddingTop="8" paddingBottom="20">{data.label}</Button>
+<For variable="{data.outro}">
+  <Paragraph fontSize="14" paddingBottom="8">{data.outro[].text}</Paragraph>
+</For>
+<Paragraph fontSize="12" paddingTop="16"><Text textColor="#66696f">If the button doesn’t work, open this address: {data.link}</Text></Paragraph>

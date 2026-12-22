@@ -94,16 +94,13 @@ func (s *Server) createInvite(w http.ResponseWriter, r *http.Request, u store.Us
 	}
 	detail := fmt.Sprintf("%s, %d days, %s", in.Role, in.Days, uses)
 	if to != "" {
-		body := fmt.Sprintf(`%s invited you to join %s on TimeCodin as %s.
-
-Open this link to join:
-
-%s
-
-The invite works once and stops working on %s.
-`, u.Username, org.Name, article(string(in.Role)), strings.TrimRight(s.cfg.PublicURL, "/")+"/join/"+tok, time.Unix(inv.ExpiresAt, 0).UTC().Format("2 January 2006"))
 		subject := oneLine(fmt.Sprintf("%s invited you to %s on TimeCodin", u.Username, org.Name))
-		if err := s.sendMail(r.Context(), to, subject, body); err != nil {
+		if err := s.sendMail(r.Context(), to, subject, letter{
+			Intro: []string{fmt.Sprintf("%s invited you to join %s on TimeCodin as %s.", u.Username, org.Name, article(string(in.Role))), "Open this link to join:"},
+			Label: "Join",
+			Link:  strings.TrimRight(s.cfg.PublicURL, "/") + "/join/" + tok,
+			Outro: []string{"The invite works once and stops working on " + time.Unix(inv.ExpiresAt, 0).UTC().Format("2 January 2006") + "."},
+		}); err != nil {
 			s.fail(w, err, "invite")
 			return
 		}
