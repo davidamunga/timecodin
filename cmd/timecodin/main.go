@@ -55,6 +55,8 @@ func main() {
 		err = hook(os.Args[2:])
 	case "agent":
 		err = agentCmd(os.Args[2:])
+	case "loops":
+		err = loopsCmd(os.Args[2:])
 	case "login":
 		err = login(os.Args[2:])
 	case "heartbeat":
@@ -82,6 +84,7 @@ func usage() {
   timecodin restore [-db path] <file>        put a backup back; stop the server first
   timecodin health                           say whether the server here answers
   timecodin update [version] [-check]        get a release and restart the server
+  timecodin loops [-test you@example.com]    set up Loops (loops.so) to send the emails
   timecodin login [-server url] [-paste]     connect this computer to a server
   timecodin heartbeat -entity <file> [-write] called by editor plugins
   timecodin today [-json]                    today's coding time
@@ -109,7 +112,7 @@ func serve(args []string) error {
 	keySignIn := fs.String("key-sign-in", envOr("TIMECODIN_KEY_SIGN_IN", "auto"), `let people sign in to the dashboard with their API key: "on", "off", or "auto" (on only for a private server on this computer)`)
 	maxRequests := fs.Int("max-requests", envInt("TIMECODIN_MAX_REQUESTS", 512), "requests handled at once before answering 503 busy (0: no limit)")
 	publicURL := fs.String("public-url", os.Getenv("TIMECODIN_PUBLIC_URL"), "address people reach this server at, e.g. https://timecodin.example.com (for sign-in callbacks)")
-	smtpURL := fs.String("smtp", os.Getenv("TIMECODIN_SMTP"), `mail server for confirmation, password reset, invite and report emails: smtp://user:password@host:587, smtps://user:password@host:465, or "log" to print emails to the log instead (prefer the env var)`)
+	smtpURL := fs.String("smtp", os.Getenv("TIMECODIN_SMTP"), `mail server for confirmation, password reset, invite and report emails: smtp://user:password@host:587, smtps://user:password@host:465, the loops:// line from "timecodin loops", or "log" to print emails to the log instead (prefer the env var)`)
 	sourceURL := fs.String("source-url", envOr("TIMECODIN_SOURCE_URL", upstreamSource), "where people get this server's source code; set it to yours if you run a changed copy")
 	mailFrom := fs.String("mail-from", os.Getenv("TIMECODIN_MAIL_FROM"), "address emails come from, e.g. timecodin@example.com")
 	smtpReports := fs.String("smtp-reports", os.Getenv("TIMECODIN_SMTP_REPORTS"), "optional second mail server, like -smtp, for the weekly reports only (default: -smtp)")

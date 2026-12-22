@@ -1,0 +1,18 @@
+<Style backgroundColor="#f3f3f0" backgroundXPadding="16" backgroundYPadding="32" bodyColor="#ffffff" bodyXPadding="36" bodyYPadding="36" bodyFontFamily="Hanken Grotesk" bodyFontCategory="sans-serif" borderRadius="14" textBaseColor="#14161b" textBaseFontSize="14" textBaseLineHeight="150" textLinkColor="#66696f" />
+<Paragraph fontSize="16" paddingBottom="24"><Strong>timecodin</Strong></Paragraph>
+<Paragraph align="center"><Text textColor="#66696f">{data.heading}</Text></Paragraph>
+<H1 align="center" fontSize="52" lineHeight="120">{data.total}</H1>
+<Paragraph align="center" fontSize="18" paddingBottom="20"><Strong>{data.change}</Strong></Paragraph>
+<For variable="{data.rows}">
+  <Divider color="#e4e3e0" borderWidth="1" paddingTop="0" paddingBottom="0" />
+  <Columns gap="12" widths="40,60" stackOnMobile="false" paddingTop="4" paddingBottom="4">
+    <ColumnItem>
+      <Paragraph><Text textColor="#66696f">{data.rows[].name}</Text></Paragraph>
+    </ColumnItem>
+    <ColumnItem>
+      <Paragraph align="right">{data.rows[].value}</Paragraph>
+    </ColumnItem>
+  </Columns>
+</For>
+<Button href="{data.link}" align="center" bgColor="#14161b" textColor="#fcfbf9" borderRadius="8" innerXPadding="18" innerYPadding="11" paddingTop="24" paddingBottom="24">See the whole week</Button>
+<Paragraph align="center" fontSize="12"><Text textColor="#66696f">You get this on Mondays because weekly reports are on for your TimeCodin account. </Text><Link href="{data.unsubscribe}"><Underline>Stop these emails</Underline></Link><Text textColor="#66696f">.</Text></Paragraph>

@@ -330,7 +330,8 @@ CREATE TABLE IF NOT EXISTS outbox (
 	last_error TEXT NOT NULL DEFAULT '',
 	kind       TEXT NOT NULL DEFAULT 'account',
 	html       TEXT NOT NULL DEFAULT '',
-	unsub      TEXT NOT NULL DEFAULT ''
+	unsub      TEXT NOT NULL DEFAULT '',
+	data       TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS outbox_due ON outbox(sent_at, next_try);
 CREATE TABLE IF NOT EXISTS mail_bounces (
@@ -503,6 +504,7 @@ var addedColumns = []struct{ table, column, def string }{
 	{"outbox", "kind", "TEXT NOT NULL DEFAULT 'account'"},
 	{"outbox", "html", "TEXT NOT NULL DEFAULT ''"},
 	{"outbox", "unsub", "TEXT NOT NULL DEFAULT ''"},
+	{"outbox", "data", "TEXT NOT NULL DEFAULT ''"},
 	{"profiles", "display_name", "TEXT NOT NULL DEFAULT ''"},
 	{"profiles", "bio", "TEXT NOT NULL DEFAULT ''"},
 	{"profiles", "country", "TEXT NOT NULL DEFAULT ''"},

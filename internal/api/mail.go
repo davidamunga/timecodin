@@ -24,10 +24,12 @@ import (
 
 // Message is one email. Text is always sent; HTML, when set, goes with it
 // as the version mail apps show. Unsubscribe, set on reports, is the address
-// a mail app posts to when someone presses its Unsubscribe button.
+// a mail app posts to when someone presses its Unsubscribe button. Kind and
+// Data are for a service that fills in templates of its own.
 type Message struct {
 	To, Subject, Text, HTML string
 	Unsubscribe             string
+	Kind, Data              string
 }
 
 // Mailer delivers one email.
@@ -42,13 +44,17 @@ type BounceError struct{ Reason string }
 func (e *BounceError) Error() string { return "refused: " + e.Reason }
 
 // NewMailer reads the -smtp setting: "smtp://user:pass@host:587" (STARTTLS),
-// "smtps://user:pass@host:465" (TLS from the start), or "log", which writes
-// each email to the server log instead of sending it, for trying things out.
+// "smtps://user:pass@host:465" (TLS from the start), the "loops://" line that
+// "timecodin loops" prints, or "log", which writes each email to the server
+// log instead of sending it, for trying things out.
 func NewMailer(raw, from string, log *slog.Logger) (Mailer, error) {
 	if raw == "log" {
 		return logMailer{log}, nil
 	}
 	u, err := url.Parse(raw)
+	if err == nil && u.Scheme == "loops" {
+		return newLoopsMailer(u) // the sender's address is in the templates
+	}
 	if err != nil || u.Host == "" || (u.Scheme != "smtp" && u.Scheme != "smtps") {
 		return nil, errors.New(`-smtp must look like smtp://user:password@host:587, smtps://user:password@host:465, or "log"`)
 	}
@@ -295,7 +301,7 @@ func (s *Server) MailOnce(ctx context.Context, now time.Time) {
 			s.store.MailFailed(ctx, m.ID, time.Time{}, "the address bounced before: "+r)
 			continue
 		}
-		err := s.mailerFor(m.Kind).Send(ctx, Message{To: m.To, Subject: m.Subject, Text: m.Body, HTML: m.HTML, Unsubscribe: m.Unsub})
+		err := s.mailerFor(m.Kind).Send(ctx, Message{To: m.To, Subject: m.Subject, Text: m.Body, HTML: m.HTML, Unsubscribe: m.Unsub, Kind: m.Kind, Data: m.Data})
 		if err != nil {
 			var bounce *BounceError
 			var next time.Time
@@ -331,8 +337,8 @@ func (s *Server) MailOnce(ctx context.Context, now time.Time) {
 }
 
 // sendMail puts an account message in the outbox and wakes the sender.
-func (s *Server) sendMail(ctx context.Context, to, subject, body string) error {
-	return s.queue(ctx, store.Mail{Kind: store.MailAccount, To: to, Subject: subject, Body: body})
+func (s *Server) sendMail(ctx context.Context, to, subject string, l letter) error {
+	return s.queue(ctx, store.Mail{Kind: store.MailAccount, To: to, Subject: subject, Body: l.text(), Data: l.data()})
 }
 
 func (s *Server) queue(ctx context.Context, m store.Mail) error {
