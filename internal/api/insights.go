@@ -101,18 +101,14 @@ func (s *Server) insightsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/insights", s.signedIn(s.getInsights))
 	mux.HandleFunc("GET /api/account/prefs", s.signedIn(s.getPrefs))
 	mux.HandleFunc("PUT /api/account/prefs", s.signedIn(s.putPrefs))
+	mux.HandleFunc("PUT /api/account/timezone", s.signedIn(s.putTimezone))
 	mux.HandleFunc("POST /api/account/prefs/digest-test", s.signedIn(s.postDigestTest))
 }
 
 func (s *Server) getInsights(w http.ResponseWriter, r *http.Request, u store.User) {
-	loc := time.Local
-	if tz := r.URL.Query().Get("timezone"); tz != "" {
-		l, err := time.LoadLocation(tz)
-		if err != nil {
-			writeErr(w, http.StatusBadRequest, "invalid timezone")
-			return
-		}
-		loc = l
+	loc, ok := s.zoneFor(w, r, u.ID)
+	if !ok {
+		return
 	}
 	in, err := s.insights(r, u, loc)
 	if err != nil {

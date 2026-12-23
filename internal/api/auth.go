@@ -46,6 +46,9 @@ func (s *Server) authRoutes(mux *http.ServeMux) {
 			if v, err := s.store.AvatarVersion(r.Context(), u.ID); err == nil && v != 0 {
 				me["avatar"] = v
 			}
+			if p, err := s.store.Prefs(r.Context(), u.ID); err == nil {
+				me["timezone"] = p.Timezone
+			}
 			writeJSON(w, http.StatusOK, me)
 		}
 	})

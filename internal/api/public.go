@@ -117,8 +117,8 @@ func (s *Server) publicUserNamed(ctx context.Context, name string) (store.User, 
 }
 
 // publicRange is the last n days ending today, in the visitor's timezone
-// when they send one.
-func publicRange(r *http.Request, def int) (dateRange, int) {
+// when they send one. A badge's visitor can't, so it follows its owner.
+func (s *Server) publicRange(r *http.Request, userID int64, def int) (dateRange, int) {
 	days := def
 	if n, err := strconv.Atoi(r.URL.Query().Get("days")); err == nil {
 		days = n
@@ -131,11 +131,10 @@ func publicRange(r *http.Request, def int) (dateRange, int) {
 	default:
 		days = 365
 	}
-	loc := time.Local
-	if tz := r.URL.Query().Get("timezone"); tz != "" {
-		if l, err := time.LoadLocation(tz); err == nil {
-			loc = l
-		}
+	tz := r.URL.Query().Get("timezone")
+	loc, err := time.LoadLocation(tz)
+	if tz == "" || err != nil {
+		loc = s.savedZone(r, userID)
 	}
 	now := time.Now().In(loc)
 	end := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
@@ -158,7 +157,7 @@ func (s *Server) publicProfile(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	rg, days := publicRange(r, 30)
+	rg, days := s.publicRange(r, u.ID, 30)
 	spans, err := s.userSpans(r.Context(), u.ID, rg, heartbeat.DefaultTimeout)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "query failed")
@@ -266,7 +265,7 @@ func (s *Server) badge(w http.ResponseWriter, r *http.Request) {
 		w.Write(badgeSVG("timecodin", "private"))
 		return
 	}
-	rg, days := publicRange(r, 30)
+	rg, days := s.publicRange(r, u.ID, 30)
 	project := r.URL.Query().Get("project")
 	if project != "" && !p.ShowProjects {
 		w.WriteHeader(http.StatusNotFound)

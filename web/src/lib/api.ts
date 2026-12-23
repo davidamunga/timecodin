@@ -373,6 +373,8 @@ export type Me = {
   admin?: boolean
   update?: string
   avatar?: number
+  /** The zone saved for emails, editors and their public page. */
+  timezone?: string
   /** An admin who has to turn on two-step sign-in before the Server page opens. */
   needs_two_factor?: boolean
 }
@@ -674,6 +676,7 @@ export const api = {
   },
   insights: () => request<Insights>(`/api/insights?timezone=${encodeURIComponent(TZ)}`),
   prefs: () => request<Prefs>('/api/account/prefs'),
+  setTimezone: (timezone: string) => send('PUT', '/api/account/timezone', { timezone }),
   setPrefs: (body: PrefsChange) => send<Prefs>('PUT', '/api/account/prefs', body),
   rules: () => request<RulesView>('/api/account/rules'),
   addRule: (r: Omit<Rule, 'id'>) => send<Rule>('POST', '/api/account/rules', r),

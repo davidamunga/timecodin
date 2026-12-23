@@ -104,6 +104,10 @@ The [extension](editors/vscode) runs `timecodin heartbeat` when you edit, save o
 and shows today's time in the status bar. When the server cannot be reached,
 heartbeats wait in `~/.timecodin/heartbeats.jsonl` and are sent later.
 
+Times are stored in UTC. Days begin at midnight in your own time zone, which
+your browser and editor tell the server. The leaderboard counts in UTC days, the same for
+everyone.
+
 To give a folder a project name other than its own, put the name on the first
 line of a `.timecodin-project` file in it.
 

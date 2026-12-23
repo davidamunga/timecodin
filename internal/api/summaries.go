@@ -15,9 +15,9 @@ const maxSummaryDays = 366
 
 // getSummaries serves per-day breakdowns by project, language, editor, OS,
 // category and machine. Query: start and end (YYYY-MM-DD, inclusive; default
-// the last 7 days) and timezone (IANA name; default the server's).
+// the last 7 days) and timezone (IANA name; default the person's own).
 func (s *Server) getSummaries(w http.ResponseWriter, r *http.Request, u store.User) {
-	rg, ok := parseRange(w, r)
+	rg, ok := s.parseRange(w, r, u)
 	if !ok {
 		return
 	}
@@ -36,16 +36,11 @@ type dateRange struct {
 }
 
 // parseRange reads start, end (YYYY-MM-DD, inclusive; default the last 7
-// days) and timezone (IANA name; default the server's).
-func parseRange(w http.ResponseWriter, r *http.Request) (dateRange, bool) {
-	loc := time.Local
-	if tz := r.URL.Query().Get("timezone"); tz != "" {
-		l, err := time.LoadLocation(tz)
-		if err != nil {
-			writeErr(w, http.StatusBadRequest, "invalid timezone")
-			return dateRange{}, false
-		}
-		loc = l
+// days) and timezone (IANA name; default the person's own).
+func (s *Server) parseRange(w http.ResponseWriter, r *http.Request, u store.User) (dateRange, bool) {
+	loc, ok := s.zoneFor(w, r, u.ID)
+	if !ok {
+		return dateRange{}, false
 	}
 	today := time.Now().In(loc)
 	today = time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, loc)
@@ -141,7 +136,7 @@ type memberTotal struct {
 // the org restricts member stats to admins, a plain member sees only
 // themselves.
 func (s *Server) getOrgSummaries(w http.ResponseWriter, r *http.Request, u store.User, org store.Org, role store.Role) {
-	rg, ok := parseRange(w, r)
+	rg, ok := s.parseRange(w, r, u)
 	if !ok {
 		return
 	}
@@ -284,7 +279,7 @@ const maxProjectFiles = 15
 // languages and people, over the visible members.
 func (s *Server) getOrgProject(w http.ResponseWriter, r *http.Request, u store.User, org store.Org, role store.Role) {
 	project := r.PathValue("project")
-	rg, ok := parseRange(w, r)
+	rg, ok := s.parseRange(w, r, u)
 	if !ok {
 		return
 	}
