@@ -1,6 +1,7 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { RouterButton } from '@/components/ui/router-button'
 import { Masthead, SectionHead } from '../components/masthead'
 import { AboutYou } from '../features/account/about-you'
 import { AccountActivity } from '../features/account/activity'
@@ -41,18 +42,18 @@ function Account() {
 
   return (
     <div className="page">
-      <Masthead crumbs={[{ label: 'Account' }]} title="Account">
-        Signed in as <b>{me.username}</b>.
-        {me.admin && (
-          <>
-            {' '}
-            You run this server:{' '}
-            <Link to="/o/$org/admin" params={{ org }}>
-              accounts and signups
-            </Link>
-            .
-          </>
-        )}
+      <Masthead
+        crumbs={[{ label: 'Account' }]}
+        title="Account"
+        actions={
+          me.admin && (
+            <RouterButton to="/o/$org/admin" params={{ org }} variant="secondary" size="small">
+              Server page
+            </RouterButton>
+          )
+        }
+      >
+        Signed in as <b>{me.username}</b>.{me.admin && ' You run this server.'}
       </Masthead>
 
       <Part title="Profile">

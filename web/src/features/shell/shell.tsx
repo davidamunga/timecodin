@@ -23,6 +23,7 @@ export function Shell({
   username,
   avatar,
   demo,
+  admin,
   org,
   orgs,
   children,
@@ -30,6 +31,7 @@ export function Shell({
   username: string
   avatar?: number
   demo?: boolean
+  admin?: boolean
   org: OrgListItem
   orgs: OrgListItem[]
   children: ReactNode
@@ -62,6 +64,7 @@ export function Shell({
   useHotkey(['G', 'A'], () => go('/o/$org/account'))
   useHotkey(['G', 'T'], () => go('/o/$org/teams'), { enabled: !org.personal })
   useHotkey(['G', 'M'], () => go('/o/$org/members'), { enabled: !org.personal })
+  useHotkey(['G', 'V'], () => go('/o/$org/admin'), { enabled: Boolean(admin) })
   useHotkey('Shift+T', () => cycleTheme())
 
   return (
@@ -122,8 +125,8 @@ export function Shell({
       </main>
       <SourceNote />
 
-      <Palette org={org} orgs={orgs} onSignOut={signOut} />
-      <HelpSheet org={org} />
+      <Palette org={org} orgs={orgs} admin={admin} onSignOut={signOut} />
+      <HelpSheet org={org} admin={admin} />
     </div>
   )
 }

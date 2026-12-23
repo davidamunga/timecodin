@@ -15,7 +15,17 @@ const SECTIONS: Section[] = [
 ]
 
 /** Reached from the username in the top bar and the palette, not the tabs. */
-export const ACCOUNT: Section = { key: 'account', label: 'Account', to: '/o/$org/account', keys: 'G A', personal: true }
+const ACCOUNT: Section = { key: 'account', label: 'Account', to: '/o/$org/account', keys: 'G A', personal: true }
+
+/** How the server is doing, for the people who run it. */
+const SERVER: Section = { key: 'server', label: 'Server', to: '/o/$org/admin', keys: 'G V', personal: true }
 
 /** The pages this organization has. Personal workspaces have no people. */
 export const sectionsFor = (org: OrgListItem) => SECTIONS.filter((s) => s.personal || !org.personal)
+
+/** Every page this person can jump to, with those that aren't tabs. */
+export const placesFor = (org: OrgListItem, admin?: boolean) => [
+  ...sectionsFor(org),
+  ACCOUNT,
+  ...(admin ? [SERVER] : []),
+]
