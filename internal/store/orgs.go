@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -138,6 +139,8 @@ func ValidSlug(s string) bool { return slugRE.MatchString(s) && !reservedSlugs[s
 type sqlOrgs struct {
 	db *sql.DB
 	pg bool
+	// box encrypts names and secrets; nil on a Postgres server without a key.
+	box *box
 }
 
 // q rewrites ? placeholders to $1, $2 ... for Postgres.
@@ -954,12 +957,12 @@ func (o *sqlOrgs) RemoveTeamMember(ctx context.Context, teamID, userID int64) er
 
 func (o *sqlOrgs) Folders(ctx context.Context, orgID int64) ([]Folder, error) {
 	rows, err := o.db.QueryContext(ctx, o.q(
-		`SELECT id, parent_id, name, color FROM folders WHERE org_id = ? ORDER BY name`), orgID)
+		`SELECT id, parent_id, name, color FROM folders WHERE org_id = ? ORDER BY id`), orgID)
 	if err != nil {
 		return nil, err
 	}
 	out := []Folder{}
-	idx := map[int64]int{}
+	names := o.box.opener()
 	for rows.Next() {
 		f := Folder{OrgID: orgID, Projects: []string{}}
 		var parent sql.NullInt64
@@ -970,13 +973,19 @@ func (o *sqlOrgs) Folders(ctx context.Context, orgID int64) ([]Folder, error) {
 		if parent.Valid {
 			f.ParentID = &parent.Int64
 		}
-		idx[f.ID] = len(out)
+		names.open(labelFolder, orgID, &f.Name)
 		out = append(out, f)
 	}
 	rows.Close()
+	// The database sees only encrypted names, so it can't sort by them.
+	slices.SortStableFunc(out, func(a, b Folder) int { return strings.Compare(a.Name, b.Name) })
+	idx := map[int64]int{}
+	for i, f := range out {
+		idx[f.ID] = i
+	}
 
 	prows, err := o.db.QueryContext(ctx, o.q(
-		`SELECT folder_id, project FROM folder_projects WHERE org_id = ? ORDER BY project`), orgID)
+		`SELECT folder_id, project FROM folder_projects WHERE org_id = ?`), orgID)
 	if err != nil {
 		return nil, err
 	}
@@ -987,11 +996,15 @@ func (o *sqlOrgs) Folders(ctx context.Context, orgID int64) ([]Folder, error) {
 		if err := prows.Scan(&fid, &p); err != nil {
 			return nil, err
 		}
+		names.open(labelProject, orgID, &p)
 		if i, ok := idx[fid]; ok {
 			out[i].Projects = append(out[i].Projects, p)
 		}
 	}
-	return out, prows.Err()
+	for _, f := range out {
+		slices.Sort(f.Projects)
+	}
+	return out, errors.Join(prows.Err(), names.err)
 }
 
 func (o *sqlOrgs) folderOrg(ctx context.Context, folderID int64) (int64, error) {
@@ -1024,7 +1037,7 @@ func (o *sqlOrgs) CreateFolder(ctx context.Context, orgID int64, parentID *int64
 	var id int64
 	err := o.db.QueryRowContext(ctx, o.q(
 		`INSERT INTO folders (org_id, parent_id, name, color, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id`),
-		orgID, parentID, name, color, time.Now().Unix()).Scan(&id)
+		orgID, parentID, o.box.seal(labelFolder, orgID, name), color, time.Now().Unix()).Scan(&id)
 	if err != nil {
 		return Folder{}, err
 	}
@@ -1033,7 +1046,11 @@ func (o *sqlOrgs) CreateFolder(ctx context.Context, orgID int64, parentID *int64
 
 func (o *sqlOrgs) UpdateFolder(ctx context.Context, folderID int64, name, color *string) error {
 	if name != nil {
-		if _, err := o.db.ExecContext(ctx, o.q(`UPDATE folders SET name = ? WHERE id = ?`), *name, folderID); err != nil {
+		org, err := o.folderOrg(ctx, folderID)
+		if err != nil {
+			return err
+		}
+		if _, err := o.db.ExecContext(ctx, o.q(`UPDATE folders SET name = ? WHERE id = ?`), o.box.seal(labelFolder, org, *name), folderID); err != nil {
 			return err
 		}
 	}
@@ -1097,6 +1114,7 @@ func (o *sqlOrgs) SetFolderProjects(ctx context.Context, orgID, folderID int64, 
 			continue
 		}
 		seen[p] = true
+		p = o.box.seal(labelProject, orgID, p)
 		if _, err := tx.ExecContext(ctx, o.q(`DELETE FROM folder_projects WHERE org_id = ? AND project = ?`), orgID, p); err != nil {
 			return err
 		}

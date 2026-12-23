@@ -126,6 +126,7 @@ func serve(args []string) error {
 	oidcID := fs.String("oidc-client-id", os.Getenv("TIMECODIN_OIDC_CLIENT_ID"), "OIDC client ID")
 	oidcSecret := fs.String("oidc-client-secret", os.Getenv("TIMECODIN_OIDC_CLIENT_SECRET"), "OIDC client secret (prefer the env var)")
 	oidcName := fs.String("oidc-name", envOr("TIMECODIN_OIDC_NAME", "SSO"), "label for the OIDC sign-in button")
+	keyFile := fs.String("key-file", os.Getenv("TIMECODIN_KEY_FILE"), "file with the key that encrypts names and secrets in the database (default: next to a SQLite database, made the first time)")
 	maxStored := fs.Int("max-stored", envInt("TIMECODIN_MAX_STORED", -1), "most heartbeats one account may keep (0: no limit; default: 2000000 with -signup, else no limit)")
 	maxDB := fs.Int("max-db-mb", envInt("TIMECODIN_MAX_DB_MB", -1), "stop taking heartbeats when the database reaches this many MB, so it can't fill the disk (0: no limit; default: 2048 with -signup, else no limit)")
 	updateCheck := fs.Bool("update-check", os.Getenv("TIMECODIN_UPDATE_CHECK") != "false", "ask GitHub once a day whether a newer version is out, and tell the admin (it installs nothing)")
@@ -145,7 +146,7 @@ func serve(args []string) error {
 	}
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	st, err := store.Open(context.Background(), *dbPath)
+	st, err := store.Open(context.Background(), *dbPath, store.KeySource{Value: os.Getenv("TIMECODIN_KEY"), File: *keyFile})
 	if err != nil {
 		return err
 	}
@@ -270,6 +271,7 @@ func serve(args []string) error {
 	app.StartDigests(ctx)
 	app.StartMailer(ctx)
 	app.StartUpdateCheck(ctx)
+	go cleanUp(ctx, st, log)
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -281,6 +283,20 @@ func serve(args []string) error {
 		return err
 	}
 	return nil
+}
+
+// cleanUp lets the store tidy up once the server has settled, and every day.
+func cleanUp(ctx context.Context, st store.Store, log *slog.Logger) {
+	for wait := time.Minute; ; wait = 24 * time.Hour {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		if err := st.CleanUp(ctx); err != nil && ctx.Err() == nil {
+			log.Error("database clean-up", "err", err)
+		}
+	}
 }
 
 // restore puts a backup in the database's place. What was there is kept.
@@ -367,8 +383,9 @@ func user(args []string) error {
 	}
 	fs := flag.NewFlagSet("user", flag.ExitOnError)
 	dbPath := fs.String("db", defaultDB(), "SQLite file path, or a postgres:// URL")
+	keyFile := fs.String("key-file", os.Getenv("TIMECODIN_KEY_FILE"), "file with the key that encrypts names and secrets in the database (default: next to a SQLite database, made the first time)")
 	fs.Parse(args[2:])
-	st, err := store.Open(context.Background(), *dbPath)
+	st, err := store.Open(context.Background(), *dbPath, store.KeySource{Value: os.Getenv("TIMECODIN_KEY"), File: *keyFile})
 	if err != nil {
 		return err
 	}

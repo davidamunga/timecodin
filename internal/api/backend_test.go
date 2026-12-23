@@ -36,13 +36,13 @@ func openTestStore(t *testing.T) store.Store {
 		if strings.Contains(dsn, "?") {
 			sep = "&"
 		}
-		st, err := store.OpenPostgres(context.Background(), dsn+sep+"search_path="+schema)
+		st, err := store.OpenPostgres(context.Background(), dsn+sep+"search_path="+schema, store.KeySource{Value: "dGVzdHMgb25seSwgbmV2ZXIgYSByZWFsIHNlcnZlciE="})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return st
 	}
-	st, err := store.OpenSQLite(":memory:")
+	st, err := store.OpenSQLite(":memory:", store.KeySource{})
 	if err != nil {
 		t.Fatal(err)
 	}

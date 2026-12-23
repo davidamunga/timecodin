@@ -126,6 +126,7 @@ doesn't start. See [Updates](../README.md#updates).
 | Settings | `/etc/timecodin/timecodin.env` |
 | Data | `/var/lib/timecodin/timecodin.db` |
 | Backups, the last 14 nights | `/var/lib/timecodin/backups` |
+| The key that decrypts the data | `/var/lib/timecodin/timecodin.db.key` |
 | Logs | `sudo journalctl -u timecodin` |
 
 ## After you sign in
@@ -160,12 +161,22 @@ ssh -t you@time.example.com 'sudo cp "$(sudo ls -t /var/lib/timecodin/backups/*.
 scp you@time.example.com:/tmp/timecodin.db . && ssh you@time.example.com rm /tmp/timecodin.db
 ```
 
-A copy holds everyone's data, so keep it as safe as the server.
+A copy holds everyone's data, so keep it as safe as the server. Project names
+and secrets in it are [encrypted](../README.md#encryption), and the key isn't in
+the copy. **Save the key once, apart from the copies**, such as in your password
+manager:
+
+```bash
+sudo cat /var/lib/timecodin/timecodin.db.key                                   # without Docker
+docker compose cp timecodin:/data/timecodin.db.key - | tar -xO                 # with Docker
+```
 
 ## Restore a backup
 
 The names here are examples. What was there before is kept next to the
-database, with `before-restore` in its name.
+database, with `before-restore` in its name. On a new server, first put the key
+you saved at `timecodin.db.key` next to the database, owned by the user that runs
+TimeCodin and readable only by it.
 
 Without Docker:
 
@@ -235,6 +246,7 @@ time.example.com {
 | A certificate warning | Look at why it couldn't be made: `docker compose logs caddy`, or `sudo journalctl -u caddy`. Usually DNS, or a closed port 80. |
 | "502 Bad Gateway" | TimeCodin isn't running: `docker compose logs timecodin`, or `sudo journalctl -u timecodin`. |
 | Everyone is locked out after a few wrong passwords | TimeCodin sees one address for all visitors. Check `TIMECODIN_PROXY_HEADER` and the web server's `X-Forwarded-For`. |
+| "this database is encrypted, and its key isn't at …" | Put the key you saved back in that file. Without it, restore a backup from before the encryption. |
 | You forgot your password | Set a new one with the `user password` command above. |
 
 ## Remove it

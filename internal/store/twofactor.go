@@ -28,6 +28,9 @@ func (o *sqlOrgs) TwoFactor(ctx context.Context, userID int64) (TwoFactor, error
 	if errors.Is(err, sql.ErrNoRows) {
 		return TwoFactor{}, ErrNotFound
 	}
+	if err == nil {
+		t.Secret, err = o.box.unseal(labelTOTP, userID, t.Secret)
+	}
 	t.Enabled = enabled == 1
 	if rec != "" {
 		t.Recovery = strings.Split(rec, ",")
@@ -49,7 +52,7 @@ func (o *sqlOrgs) SetTwoFactor(ctx context.Context, userID int64, t TwoFactor) e
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, o.q(`INSERT INTO two_factor (user_id, secret, enabled, last_step, recovery, created_at) VALUES (?, ?, ?, ?, ?, ?)`),
-		userID, t.Secret, enabled, t.LastStep, strings.Join(t.Recovery, ","), time.Now().Unix()); err != nil {
+		userID, o.box.seal(labelTOTP, userID, t.Secret), enabled, t.LastStep, strings.Join(t.Recovery, ","), time.Now().Unix()); err != nil {
 		return err
 	}
 	return tx.Commit()

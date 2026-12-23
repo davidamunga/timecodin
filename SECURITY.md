@@ -44,8 +44,11 @@ These are known and not treated as bugs:
   without saying yes, by accepting an invitation or opening an invite link.
 - With open sign-up, one account can use up to its share of the storage
   (`-max-stored`), and many accounts together can reach `-max-db-mb`.
-- Problems that need someone to already control the server, its database or
-  the computer the editor runs on.
+- Problems that need someone to already control the server, or the computer the
+  editor runs on. The server holds the key to its database.
+- What [stays readable](README.md#encryption) in a copy of the database, such as
+  usernames, email addresses and times. Reading an encrypted name or secret
+  without the key is a bug, so please report that.
 
 ## Please don't
 

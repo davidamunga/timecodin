@@ -5,8 +5,9 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -62,11 +63,12 @@ CREATE INDEX IF NOT EXISTS heartbeats_user_time ON heartbeats (user_id, time);
 type sqliteStore struct {
 	db *sql.DB
 	*sqlOrgs
+	path string // of its file; empty for one in memory
 }
 
 // OpenSQLite opens (creating if needed) a SQLite database at path. Use
-// ":memory:" for tests.
-func OpenSQLite(path string) (Store, error) {
+// ":memory:" for tests; without a key, one of those gets a throwaway one.
+func OpenSQLite(path string, key KeySource) (Store, error) {
 	dsn := path
 	if path != ":memory:" {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -99,6 +101,15 @@ func OpenSQLite(path string) (Store, error) {
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	st := &sqliteStore{db: db, sqlOrgs: &sqlOrgs{db: db}}
+	if path != ":memory:" {
+		st.path = path
+	} else if key == (KeySource{}) {
+		key.Value = base64.StdEncoding.EncodeToString(randomKey())
+	}
+	if err := st.startEncryption(context.Background(), key, st.path); err != nil {
+		db.Close()
+		return nil, err
+	}
 	if err := st.backfillPersonalOrgs(context.Background()); err != nil {
 		db.Close()
 		return nil, err
@@ -213,9 +224,9 @@ func (s *sqliteStore) InsertHeartbeats(ctx context.Context, userID int64, hbs []
 	ids := make([]int64, 0, len(hbs))
 	added := 0
 	for _, h := range hbs {
-		deps, _ := json.Marshal(append([]string{}, h.Dependencies...))
+		h, deps := s.box.heartbeat(userID, h)
 		res, err := ins.ExecContext(ctx, userID, h.Time, h.Entity, h.Type, h.Category, h.Project,
-			h.Branch, h.Language, string(deps), h.Lines, h.LineNo, h.CursorPos, h.IsWrite,
+			h.Branch, h.Language, packDeps(deps), h.Lines, h.LineNo, h.CursorPos, h.IsWrite,
 			h.Machine, h.UserAgent, h.Editor, h.OS, h.AILineChange, h.HumanLineChg)
 		if err != nil {
 			return nil, 0, err
@@ -250,6 +261,7 @@ func (s *sqliteStore) HeartbeatsPage(ctx context.Context, userID int64, from flo
 	defer rows.Close()
 
 	var out []heartbeat.Heartbeat
+	names := s.box.opener()
 	for rows.Next() {
 		var h heartbeat.Heartbeat
 		var deps string
@@ -259,12 +271,13 @@ func (s *sqliteStore) HeartbeatsPage(ctx context.Context, userID int64, from flo
 			&h.Editor, &h.OS, &aiLines, &humanLines); err != nil {
 			return nil, err
 		}
-		_ = json.Unmarshal([]byte(deps), &h.Dependencies)
+		h.Dependencies = unpackDeps(deps)
+		names.heartbeat(userID, &h)
 		h.Lines, h.LineNo, h.CursorPos = intPtr(lines), intPtr(lineno), intPtr(cursor)
 		h.AILineChange, h.HumanLineChg = intPtr(aiLines), intPtr(humanLines)
 		out = append(out, h)
 	}
-	return out, rows.Err()
+	return out, errors.Join(rows.Err(), names.err)
 }
 
 func intPtr(n sql.NullInt64) *int {

@@ -62,7 +62,7 @@ type pgStore struct {
 
 // OpenPostgres connects to Postgres using a connection URL such as
 // postgres://user:pass@host:5432/TimeCodin and applies the schema.
-func OpenPostgres(ctx context.Context, dsn string) (Store, error) {
+func OpenPostgres(ctx context.Context, dsn string, key KeySource) (Store, error) {
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		return nil, err
@@ -80,6 +80,10 @@ func OpenPostgres(ctx context.Context, dsn string) (Store, error) {
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	st := &pgStore{pool: pool, sqlOrgs: &sqlOrgs{db: stdlib.OpenDBFromPool(pool), pg: true}}
+	if err := st.startEncryption(ctx, key, ""); err != nil {
+		pool.Close()
+		return nil, err
+	}
 	if err := st.backfillPersonalOrgs(ctx); err != nil {
 		pool.Close()
 		return nil, err
@@ -103,11 +107,11 @@ func withAdvisoryLock(ctx context.Context, pool *pgxpool.Pool, fn func(*pgxpool.
 
 // Open picks the backend from the DSN: postgres:// or postgresql:// URLs use
 // Postgres, anything else is a SQLite file path.
-func Open(ctx context.Context, dsn string) (Store, error) {
+func Open(ctx context.Context, dsn string, key KeySource) (Store, error) {
 	if len(dsn) >= 11 && (dsn[:11] == "postgres://" || (len(dsn) >= 13 && dsn[:13] == "postgresql://")) {
-		return OpenPostgres(ctx, dsn)
+		return OpenPostgres(ctx, dsn, key)
 	}
-	return OpenSQLite(dsn)
+	return OpenSQLite(dsn, key)
 }
 
 func (s *pgStore) Close() error { s.sqlOrgs.db.Close(); s.pool.Close(); return nil }
@@ -163,10 +167,7 @@ func (s *pgStore) InsertHeartbeats(ctx context.Context, userID int64, hbs []hear
 		RETURNING id, (xmax = 0)`
 	batch := &pgx.Batch{}
 	for _, h := range hbs {
-		deps := h.Dependencies
-		if deps == nil {
-			deps = []string{}
-		}
+		h, deps := s.box.heartbeat(userID, h)
 		batch.Queue(q, userID, h.Time, h.Entity, h.Type, h.Category, h.Project, h.Branch, h.Language,
 			deps, h.Lines, h.LineNo, h.CursorPos, h.IsWrite, h.Machine, h.UserAgent, h.Editor, h.OS,
 			h.AILineChange, h.HumanLineChg)
@@ -215,6 +216,7 @@ func (s *pgStore) HeartbeatsPage(ctx context.Context, userID int64, from float64
 	defer rows.Close()
 
 	var out []heartbeat.Heartbeat
+	names := s.box.opener()
 	for rows.Next() {
 		var h heartbeat.Heartbeat
 		var deps []string
@@ -224,7 +226,8 @@ func (s *pgStore) HeartbeatsPage(ctx context.Context, userID int64, from float64
 			return nil, err
 		}
 		h.Dependencies = deps
+		names.heartbeat(userID, &h)
 		out = append(out, h)
 	}
-	return out, rows.Err()
+	return out, errors.Join(rows.Err(), names.err)
 }

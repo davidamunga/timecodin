@@ -97,7 +97,7 @@ func (o *sqlOrgs) InsertAgentEvent(ctx context.Context, userID int64, e AgentEve
 	totals, _ := json.Marshal(e.Totals)
 	res, err := o.db.ExecContext(ctx, o.q(`INSERT INTO agent_events (user_id, agent, session, kind, time, project, branch, tools, usage, cost, totals, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`),
-		userID, e.Agent, e.Session, e.Kind, e.Time, e.Project, e.Branch, e.Tools, string(usage), e.Cost, string(totals), time.Now().Unix())
+		userID, e.Agent, e.Session, e.Kind, e.Time, o.box.seal(labelProject, userID, e.Project), o.box.seal(labelBranch, userID, e.Branch), e.Tools, string(usage), e.Cost, string(totals), time.Now().Unix())
 	if err != nil {
 		return false, err
 	}
@@ -114,12 +114,15 @@ func (o *sqlOrgs) AgentEvents(ctx context.Context, userID int64, from, to float6
 	}
 	defer rows.Close()
 	out := []AgentEvent{}
+	names := o.box.opener()
 	for rows.Next() {
 		var e AgentEvent
 		var usage, totals string
 		if err := rows.Scan(&e.Agent, &e.Session, &e.Kind, &e.Time, &e.Project, &e.Branch, &e.Tools, &usage, &e.Cost, &totals); err != nil {
 			return nil, err
 		}
+		names.open(labelProject, userID, &e.Project)
+		names.open(labelBranch, userID, &e.Branch)
 		_ = json.Unmarshal([]byte(usage), &e.Usage)
 		if len(e.Usage) == 0 {
 			e.Usage = nil
@@ -127,5 +130,5 @@ func (o *sqlOrgs) AgentEvents(ctx context.Context, userID int64, from, to float6
 		_ = json.Unmarshal([]byte(totals), &e.Totals)
 		out = append(out, e)
 	}
-	return out, rows.Err()
+	return out, errors.Join(rows.Err(), names.err)
 }

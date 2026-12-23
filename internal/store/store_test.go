@@ -14,7 +14,7 @@ import (
 func backends(t *testing.T) map[string]func(*testing.T) Store {
 	m := map[string]func(*testing.T) Store{
 		"sqlite": func(t *testing.T) Store {
-			s, err := OpenSQLite(":memory:")
+			s, err := OpenSQLite(":memory:", KeySource{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -23,7 +23,7 @@ func backends(t *testing.T) map[string]func(*testing.T) Store {
 	}
 	if dsn := os.Getenv("TIMECODIN_TEST_PG_DSN"); dsn != "" {
 		m["postgres"] = func(t *testing.T) Store {
-			s, err := OpenPostgres(context.Background(), dsn)
+			s, err := OpenPostgres(context.Background(), dsn, KeySource{Value: testKey})
 			if err != nil {
 				t.Fatal(err)
 			}
