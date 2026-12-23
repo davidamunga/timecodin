@@ -2,10 +2,18 @@
   "name": "timecodin",
   "version": "0.7.0",
   "private": true,
-  "description": "The version of everything TimeCodin releases. Changesets changes it; see Releasing in README.md.",
+  "description": "The version of everything TimeCodin releases. Changesets changes it; see docs/releasing.md.",
   "license": "AGPL-3.0-only",
   "packageManager": "pnpm@10.7.0",
+  "scripts": {
+    "prepare": "husky",
+    "check": "scripts/check.sh"
+  },
   "devDependencies": {
-    "@changesets/cli": "^3.2.0"
+    "@changesets/cli": "^3.2.0",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.1"
   }
 }
