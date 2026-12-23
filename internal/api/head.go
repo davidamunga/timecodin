@@ -21,7 +21,7 @@ import (
 type pageHead struct {
 	title, description string
 	path               string // the one address this page should be known by
-	picture            string // below /share; fixed, but for leaderboards and groups
+	picture            string // below /share; fixed, but for public groups
 	alt                string // the picture in words
 	hidden             bool   // from search engines
 	data               map[string]any
@@ -104,12 +104,12 @@ func boardHead(rest string) pageHead {
 		h.title = "Leaderboard"
 		return h
 	}
-	return pageHead{title: b.title(), path: b.path, picture: b.path + ".png",
+	return pageHead{title: b.title(), path: b.path, picture: "/board.png",
 		description: b.pick("Who coded the most this week? See the top coders by country and language, and find out where you stand.",
 			"Who codes the most in %c? See this week’s top coders and their languages, and find out where you stand.",
 			"Who writes the most %l? See this week’s top %l coders around the world, and find out where you stand.",
 			"Who writes the most %l in %c? See this week’s top coders, and find out where you stand."),
-		alt: b.title() + ", ranked by time coded in the last 7 days"}
+		alt: "Who coded the most? This week’s top coders, by country and language."}
 }
 
 func (s *Server) personHead(r *http.Request, name string) (pageHead, bool) {

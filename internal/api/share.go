@@ -16,7 +16,7 @@ import (
 	"github.com/davidamunga/timecodin/internal/store"
 )
 
-// The pictures for links to a leaderboard or a group, and the two files search engines ask for.
+// The pictures for links to a group, and the two files search engines ask for.
 
 const (
 	cardsHeld  = 50 // drawn pictures kept in memory, about 70 KB each
@@ -25,15 +25,13 @@ const (
 )
 
 func (s *Server) shareRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /share/leaderboard/{path...}", s.getBoardCard)
-	mux.HandleFunc("GET /share/leaderboard.png", s.getBoardCard)
 	mux.HandleFunc("GET /share/groups/{file}", s.getGroupCard)
 	mux.HandleFunc("GET /robots.txt", s.robots)
 	mux.HandleFunc("GET /sitemap.xml", s.sitemap)
 }
 
 // cardCache keeps drawn pictures by what is on them. So one is drawn again as
-// soon as something on it changes, and someone who left is not shown.
+// soon as something on it changes.
 type cardCache struct {
 	mu    sync.Mutex
 	drawn map[string][]byte
@@ -42,11 +40,8 @@ type cardCache struct {
 
 var errCardBusy = errors.New("too many pictures to draw")
 
-// drawing is a picture that a comparison of its text tells apart from others.
-type drawing interface{ PNG() ([]byte, error) }
-
-func (c *cardCache) png(ctx context.Context, d drawing) ([]byte, error) {
-	key := fmt.Sprintf("%T%+v", d, d)
+func (c *cardCache) png(ctx context.Context, d card.Invite) ([]byte, error) {
+	key := fmt.Sprintf("%+v", d)
 	look := func() []byte {
 		c.mu.Lock()
 		defer c.mu.Unlock()
@@ -114,32 +109,7 @@ func (s *Server) getGroupCard(w http.ResponseWriter, r *http.Request) {
 	s.sendCard(w, r, card.Invite{Name: name, About: card.Clean(g.Description, ""), Size: groupSize(g), Address: host + "/groups/" + g.Slug})
 }
 
-// getBoardCard draws the top of a leaderboard. One without anyone on it has a
-// fixed picture, like most pages.
-func (s *Server) getBoardCard(w http.ResponseWriter, r *http.Request) {
-	if !s.mayDraw(w, r) {
-		return
-	}
-	what, ok := strings.CutSuffix(r.URL.Path, ".png")
-	b, known := readBoard(strings.TrimPrefix(what, "/share/leaderboard"))
-	if !ok || !known {
-		writeErr(w, http.StatusNotFound, "no picture")
-		return
-	}
-	d, err := s.boardCard(r.Context(), b)
-	if err != nil {
-		s.fail(w, err, "picture")
-		return
-	}
-	w.Header().Set("Cache-Control", "public, max-age=600")
-	if len(d.Rows) == 0 {
-		http.ServeFileFS(w, r, s.cfg.UI, "share/open.png")
-		return
-	}
-	s.sendCard(w, r, d)
-}
-
-func (s *Server) sendCard(w http.ResponseWriter, r *http.Request, d drawing) {
+func (s *Server) sendCard(w http.ResponseWriter, r *http.Request, d card.Invite) {
 	img, err := s.cards.png(r.Context(), d)
 	if err != nil {
 		w.Header().Del("Cache-Control")
@@ -154,48 +124,6 @@ func (s *Server) sendCard(w http.ResponseWriter, r *http.Request, d drawing) {
 	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Content-Length", strconv.Itoa(len(img)))
 	w.Write(img)
-}
-
-// boardCard has no rows when nobody is on the leaderboard.
-func (s *Server) boardCard(ctx context.Context, b boardPlace) (card.Card, error) {
-	all, err := s.store.BoardPeople(ctx)
-	if err != nil {
-		return card.Card{}, err
-	}
-	var people []store.Person
-	for _, p := range all {
-		if b.country == "" || p.Country == b.country {
-			people = append(people, p)
-		}
-	}
-	got, _ := s.daysOf(ctx, people)
-	rows := rank(people, got, 7, b.language, false, 0)
-	if len(rows) == 0 {
-		return card.Card{}, nil
-	}
-	_, host, _ := strings.Cut(s.publicBase(), "://")
-	d := card.Card{Address: host + b.path, Title: b.pick("Who coded the most this week?", "Top coders in %c", "Top %l coders", "%l coders in %c"),
-		Under: "Time coded in the last 7 days",
-		Call:  b.pick("Where do you stand?", "Code in %c? Get on the board", "Write %l? Get on the board", "Write %l too? Get on the board")}
-	for _, row := range rows[:min(3, len(rows))] {
-		d.Rows = append(d.Rows, card.Row{Name: card.Clean(row.DisplayName, row.Username), Time: shortTime(row.Total), Share: row.Total / rows[0].Total})
-	}
-	for len(d.Rows) < 3 {
-		d.Rows = append(d.Rows, card.Row{Name: "This could be you"})
-	}
-	return d, nil
-}
-
-// shortTime writes time the way the dashboard does.
-func shortTime(secs float64) string {
-	h, m := int(secs)/3600, int(secs)%3600/60
-	switch {
-	case h > 0:
-		return fmt.Sprintf("%dh %dm", h, m)
-	case m == 0 && secs > 0:
-		return "<1m"
-	}
-	return fmt.Sprintf("%dm", m)
 }
 
 // robots lets search engines in everywhere: the pages that are not for them

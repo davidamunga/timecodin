@@ -55,7 +55,7 @@ func TestLinkPreviews(t *testing.T) {
 	ui := fstest.MapFS{"_shell.html": {Data: []byte("<html><head>" + plainTitle + "</head></html>")}}
 	var blank bytes.Buffer
 	png.Encode(&blank, image.NewGray(image.Rect(0, 0, 1200, 630)))
-	for _, name := range []string{"home", "profile", "group", "invite", "open"} {
+	for _, name := range []string{"home", "profile", "group", "invite", "board"} {
 		if _, err := os.Stat("../../web/public/share/" + name + ".png"); err != nil {
 			t.Error(err)
 		}
@@ -144,10 +144,10 @@ func TestLinkPreviews(t *testing.T) {
 	if anon.must(200, "GET", "/share/groups/"+open+".png", "") == blank.String() {
 		t.Error("a public group has no picture of its own")
 	}
-	// Only a leaderboard with someone on it is drawn.
-	for path, drawn := range map[string]bool{"/share/leaderboard.png": true, "/share/leaderboard/kenya/go.png": true, "/share/leaderboard/japan.png": false} {
-		if got := anon.must(200, "GET", path, "") != blank.String(); got != drawn {
-			t.Errorf("%s: drawn %v", path, got)
+	// Leaderboards share one picture, so a link never names anyone.
+	for _, path := range []string{"/leaderboard", "/leaderboard/kenya/go", "/leaderboard/japan"} {
+		if got := meta(anon.must(200, "GET", path, ""), "og:image"); got != "https://time.example/share/board.png" {
+			t.Errorf("%s: picture %s", path, got)
 		}
 	}
 

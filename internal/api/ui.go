@@ -32,7 +32,8 @@ func (s *Server) spa() http.Handler {
 		if fi, err := fs.Stat(s.cfg.UI, name); err != nil || fi.IsDir() {
 			// A missing hashed asset (usually a stale tab after a deploy) must
 			// not get HTML back: the browser would try to run it as a script.
-			if strings.HasPrefix(name, "assets/") {
+			// Nor must a picture for links that is gone.
+			if strings.HasPrefix(name, "assets/") || strings.HasPrefix(name, "share/") {
 				http.NotFound(w, r)
 				return
 			}

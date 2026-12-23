@@ -3,8 +3,8 @@
 //
 //   node scripts/share-pictures.mjs
 //
-// CHROME can name another Chromium browser. Leaderboards and public groups
-// have pictures drawn by the server, in internal/card.
+// CHROME can name another Chromium browser. The server draws those of
+// public groups, in internal/card.
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -45,8 +45,8 @@ const pictures = {
   profile: `<main class="low"><h1>Every hour of code,<br>on the record.</h1><p>See what they build with, and how often</p></main>${year()}`,
   group: `<main class="center">${side('left')}${faces(['grace', 'linus', 'otto', 'ken'])}${side('right')}
     <h1>You’re invited.</h1><p>Join the group, connect your editor, see where you stand</p></main>`,
-  // For a leaderboard without anyone on it.
-  open: `<main class="low"><h1>First place<br>is still open.</h1><p>Connect your editor and it could be yours</p></main>
+  // For every leaderboard, so it names nobody.
+  board: `<main class="low"><h1>Who coded<br>the most?</h1><p>This week’s top coders, by country and language</p></main>
     <ol><li><b>you</b></li><li></li><li></li></ol>`,
   invite: `<main class="split"><div><h1>Your team<br>saved you<br>a seat.</h1><p>Accept, and see your time add up</p></div>
     <div class="seats">${['mira', 'grace', 'otto', 'linus', '', 'ada', 'june', 'ken', 'zola'].map((n) => (n ? `<img src="${patternUrl(n)}">` : '<b>you</b>')).join('')}</div></main>`,
