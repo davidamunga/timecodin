@@ -64,6 +64,8 @@ func (s *Server) head(r *http.Request) pageHead {
 	switch p {
 	case "/about":
 		return textHead(p, "About", "What TimeCodin is, who makes it, and how to help. "+homeAbout)
+	case "/changelog":
+		return textHead(p, "What’s new", "What changed in each version of TimeCodin, newest first.")
 	case "/help":
 		return textHead(p, "Help", "How to connect your editor, why your time may not show up, how it is counted, and what TimeCodin sends.")
 	}

@@ -1,16 +1,19 @@
 import { Link } from '@tanstack/react-router'
 import { useSource } from '../hooks/use-source'
+import { useVersion } from '../hooks/use-version'
 import { GitHubMark } from './github'
 
 /** The foot of every page: TimeCodin is AGPL software, and this is where
  * this server's source is. The server says where, with -source-url. */
 export function SourceNote() {
   const source = useSource()
+  const version = useVersion()
   return (
     <footer className="site-foot">
       <p>
         <Link to="/about">About</Link>
         <Link to="/help">Help</Link>
+        <Link to="/changelog">What’s new</Link>
         {source && (
           <a href={source.url} rel="noreferrer" target="_blank">
             {source.github && <GitHubMark />}
@@ -22,6 +25,11 @@ export function SourceNote() {
         </a>
       </p>
       <p>
+        {version && (
+          <>
+            <Link to="/changelog">TimeCodin {version}</Link> ·{' '}
+          </>
+        )}
         Free software under the{' '}
         <a href="https://www.gnu.org/licenses/agpl-3.0.html" rel="noreferrer" target="_blank">
           AGPL

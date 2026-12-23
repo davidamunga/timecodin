@@ -9,6 +9,8 @@ COPY web/package.json web/pnpm-lock.yaml ./
 # A private registry, if you use one: docker build --secret id=npmrc,src=$HOME/.npmrc .
 RUN --mount=type=secret,id=npmrc,target=/root/.npmrc pnpm install --frozen-lockfile
 COPY web/ ./
+# The What’s new page is made from it.
+COPY CHANGELOG.md ../
 ENV BOARDUI_TELEMETRY_DISABLED=1
 RUN pnpm build
 

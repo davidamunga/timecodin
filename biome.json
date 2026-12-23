@@ -16,6 +16,7 @@
       "!web/src/routeTree.gen.ts",
       "!web/src/components/base",
       "!web/src/components/foundations",
+      "!web/src/logos",
       "!web/src/styles"
     ]
   },

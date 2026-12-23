@@ -60,7 +60,13 @@ export type SessionInfo = {
   current: boolean
 }
 
-export type Item = { name: string; total_seconds: number; percent: number }
+export type Item = {
+  name: string
+  total_seconds: number
+  percent: number
+  /** Machines only: the operating system. */
+  system?: string
+}
 
 export type DaySummary = {
   date: string
@@ -549,6 +555,7 @@ export const api = {
       email: boolean
       passkeys: boolean
       source?: string
+      version?: string
     }>('/api/auth/config'),
   confirmStatus: () =>
     request<{ fresh: boolean; password: boolean; two_factor: boolean; passkey: boolean; providers: Provider[] }>(

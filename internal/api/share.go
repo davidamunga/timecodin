@@ -206,11 +206,11 @@ func (s *Server) sitemap(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	paths := []string{"/", "/about", "/help", "/leaderboard"}
+	paths := []string{"/", "/about", "/changelog", "/help", "/leaderboard"}
 	for p := range boards {
 		paths = append(paths, p)
 	}
-	sort.Strings(paths[4:])
+	sort.Strings(paths[5:])
 	sort.Strings(users)
 
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")

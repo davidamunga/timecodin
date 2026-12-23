@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import { Pagination } from '@/components/base/pagination/pagination'
 import { RowsSkeleton } from '../../components/loading'
 import { SectionHead } from '../../components/masthead'
+import { Language, TechLogo } from '../../components/tech-logo'
 import { CountryField } from '../../components/ui/country-field'
 import { LoadError } from '../../components/ui/feedback'
 import { SelectField } from '../../components/ui/fields'
@@ -59,7 +60,11 @@ export function Leaderboard({ view, onView, org }: Props) {
           onChange={(v) => change({ language: v === ANY ? undefined : v })}
           options={[
             { value: ANY, label: 'Any language' },
-            ...[...languages].map(([value, label]) => ({ value, label })),
+            ...[...languages].map(([value, label]) => ({
+              value,
+              label,
+              icon: <TechLogo kind="language" name={label} />,
+            })),
           ]}
         />
       </div>
@@ -117,7 +122,7 @@ export function Leaderboard({ view, onView, org }: Props) {
                 {b.languages.map((l) => (
                   <li key={l}>
                     <BoardLink {...place} org={org} language={boardSlug(l)}>
-                      {l}
+                      <Language name={l} />
                     </BoardLink>
                   </li>
                 ))}

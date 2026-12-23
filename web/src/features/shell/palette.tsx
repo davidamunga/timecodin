@@ -82,6 +82,9 @@ export function Palette({ org, orgs, onSignOut }: { org: OrgListItem; orgs: OrgL
         <CommandPaletteItem id="page:/help" textValue="Help questions support docs">
           Help
         </CommandPaletteItem>
+        <CommandPaletteItem id="page:/changelog" textValue="What’s new changelog version releases">
+          What’s new
+        </CommandPaletteItem>
         <CommandPaletteItem id="page:/about" textValue="About TimeCodin contributors GitHub">
           About TimeCodin
         </CommandPaletteItem>

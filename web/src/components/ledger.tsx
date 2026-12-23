@@ -6,6 +6,8 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { type ReactNode, useRef } from 'react'
 import type { Item } from '../lib/api'
 import { duration } from '../lib/format'
+import { editorName, type LogoKind } from '../lib/logos'
+import { TechLogo } from './tech-logo'
 
 const ROW = 46
 const TONES = ['var(--ts-chart-1)', 'var(--ts-chart-2)', 'var(--ts-chart-3)', 'var(--ts-chart-4)', 'var(--ts-chart-5)']
@@ -18,12 +20,15 @@ export function Ledger({
   noun,
   matchChart = false,
   renderName,
+  logo,
 }: {
   items: Item[]
   noun: string
   matchChart?: boolean
   /** Wraps a name, for example in a link to its own page. */
   renderName?: (name: string) => ReactNode
+  /** Puts a logo before each name. A machine gets its system's. */
+  logo?: LogoKind
 }) {
   const scroller = useRef<HTMLDivElement>(null)
   const v = useVirtualizer({
@@ -62,8 +67,9 @@ export function Ledger({
                   transform: `translateY(${row.start}px)`,
                 }}
               >
-                <span role="cell" className="ledger-name" title={it.name}>
-                  {renderName ? renderName(it.name) : it.name}
+                <span role="cell" className={logo ? 'ledger-name with-logo' : 'ledger-name'} title={it.name}>
+                  {logo && <TechLogo kind={logo} name={logo === 'system' ? (it.system ?? '') : it.name} />}
+                  {renderName ? renderName(it.name) : logo === 'editor' ? editorName(it.name) : it.name}
                 </span>
                 <span role="cell" className="ledger-time num">
                   {duration(it.total_seconds)}

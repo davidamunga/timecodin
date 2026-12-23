@@ -86,7 +86,7 @@ export function SelectField<T extends string>({
   value: T
   onChange: (value: T) => void
   error?: ReactNode
-  options: { value: T; label: string }[]
+  options: { value: T; label: string; icon?: ReactNode }[]
 }) {
   const id = useId()
   return (
@@ -102,8 +102,15 @@ export function SelectField<T extends string>({
         triggerClassName="h-9 border-transparent bg-background-tertiary-default shadow-none hover:bg-background-tertiary-hover"
       >
         {options.map((o) => (
-          <SelectItem key={o.value} id={o.value}>
-            {o.label}
+          <SelectItem key={o.value} id={o.value} textValue={o.label}>
+            {o.icon ? (
+              <span className="with-logo">
+                {o.icon}
+                {o.label}
+              </span>
+            ) : (
+              o.label
+            )}
           </SelectItem>
         ))}
       </Select>

@@ -66,15 +66,15 @@ function Tools({ s }: { s: Summaries }) {
     <section className="section split two" aria-label="Languages and editors">
       <div>
         <SectionHead title="Languages" />
-        <Ledger items={topItems(languages)} noun="language" />
+        <Ledger items={topItems(languages)} noun="language" logo="language" />
       </div>
       <div>
         <SectionHead title="Editors" />
-        <Ledger items={topItems(editors)} noun="editor" />
+        <Ledger items={topItems(editors)} noun="editor" logo="editor" />
         {machines.length > 1 && (
           <div className="ov-sub">
             <SectionHead title="Machines" />
-            <Ledger items={topItems(machines)} noun="machine" />
+            <Ledger items={topItems(machines)} noun="machine" logo="system" />
           </div>
         )}
       </div>

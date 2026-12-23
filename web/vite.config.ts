@@ -30,6 +30,8 @@ function bundledPackages(): Plugin {
 export default defineConfig({
   server: {
     port: 3000,
+    // The What's new page is made from the changelog, one folder up.
+    fs: { allow: ['.', '../CHANGELOG.md'] },
     // `timecodin serve` on :8080 handles the API during development.
     proxy: { '/api': process.env.TIMECODIN_API ?? 'http://127.0.0.1:8080' },
   },
