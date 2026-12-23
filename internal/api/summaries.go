@@ -299,6 +299,7 @@ func (s *Server) getOrgProject(w http.ResponseWriter, r *http.Request, u store.U
 	var spans []heartbeat.Span
 	branches, files := map[string]float64{}, map[string]float64{}
 	lives := map[string]*branchLife{}
+	work := branchWorks{}
 	people := make([]memberTotal, 0, len(members))
 	for _, m := range members {
 		all, _, err := s.userActivity(r.Context(), m.UserID, rg, timeout, true)
@@ -308,6 +309,7 @@ func (s *Server) getOrgProject(w http.ResponseWriter, r *http.Request, u store.U
 		}
 		mt := memberTotal{Username: m.Username}
 		days := map[string]bool{}
+		coded := map[string]bool{} // the branches they coded on themselves
 		for _, sp := range all {
 			if sp.Project != project || sp.Start+sp.Duration <= lo || sp.Start >= hi {
 				continue
@@ -318,6 +320,8 @@ func (s *Server) getOrgProject(w http.ResponseWriter, r *http.Request, u store.U
 			mt.TotalSeconds += d
 			days[time.Unix(int64(sp.Start), 0).In(rg.loc).Format(time.DateOnly)] = true
 			branches[sp.Branch] += d
+			work.of(sp.Branch).You += d
+			coded[sp.Branch] = true
 			if sp.Branch != "" {
 				bl := lives[sp.Branch]
 				if bl == nil {
@@ -334,6 +338,21 @@ func (s *Server) getOrgProject(w http.ResponseWriter, r *http.Request, u store.U
 				files[projectPath(sp.Entity, project)] += d
 			}
 		}
+		turns, err := s.userTurns(r.Context(), m.UserID, rg)
+		if err != nil {
+			s.fail(w, err, "agent events")
+			return
+		}
+		// What someone's agents do stays theirs, as in getOrgAgents: others see the
+		// name of a branch only when the person coded on it too.
+		if m.UserID != u.ID {
+			for i := range turns {
+				if !coded[turns[i].Branch] {
+					turns[i].Branch = ""
+				}
+			}
+		}
+		work.addTurns(turns, project, lo, hi)
 		mt.Days = len(days)
 		if optOut[m.UserID] {
 			if m.UserID != u.ID {
@@ -360,6 +379,7 @@ func (s *Server) getOrgProject(w http.ResponseWriter, r *http.Request, u store.U
 	resp["project"] = project
 	resp["branches"] = heartbeat.Breakdown(branches, total)
 	resp["branch_lives"] = topLives(lives, maxBranchLives)
+	resp["branch_work"] = work.list()
 	resp["files"] = topFiles
 	resp["tree"] = heartbeat.FileTree(files, 16)
 	resp["files_hidden"] = org.Settings.HideFileNames
