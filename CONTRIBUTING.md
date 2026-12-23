@@ -1,7 +1,16 @@
 # Contributing
 
-This is for people and for coding agents. Agents also read
-[AGENTS.md](AGENTS.md). Report security problems [privately](SECURITY.md).
+Thank you for helping. This guide is for people and for coding agents; agents
+also read [AGENTS.md](AGENTS.md). Report security problems
+[in private](SECURITY.md).
+
+- [Setting up](#setting-up)
+- [Where things are](#where-things-are)
+- [Commit messages](#commit-messages)
+- [Changesets](#changesets)
+- [Pull requests](#pull-requests)
+- [What checks what](#what-checks-what)
+- [Guides and pictures](#guides-and-pictures)
 
 ## In short
 
@@ -47,6 +56,7 @@ code --install-extension timecodin-<version>.vsix
 | `web` | The web interface. See [web/AGENTS.md](web/AGENTS.md) and [.impeccable.md](.impeccable.md) | `web` |
 | `editors/vscode` | The editor extension | `vscode` |
 | `deploy`, `Dockerfile` | Installing a server | `deploy` |
+| `docs` | The [guides](docs/README.md) | none |
 
 ## Commit messages
 
@@ -137,3 +147,16 @@ After adding or updating a library, build the web app and run
 
 **If a hook can't find `pnpm` or `node`** in an editor or a git app, load them in
 `~/.config/husky/init.sh`.
+
+## Guides and pictures
+
+The [README](README.md) is for someone who has never seen TimeCodin, so keep it
+short. Everything else goes in one of the [guides](docs/README.md), in one place
+only.
+
+- Use plain words and short sentences. Start with what to do, then why.
+- Give each command its own block, with nothing in it to remove first.
+- Pictures in `docs/images` show the sample data (`timecodin serve -demo`), once
+  in light and once in dark. Never use a real person's time.
+- The app and older versions link to the README's `#connect-your-editor`,
+  `#encryption`, `#the-server-page` and `#activity`. Keep those working.

@@ -6,9 +6,9 @@ else, or take a server down, please tell us privately first.
 
 ## Reporting a problem
 
-Use **Report a vulnerability** on the repository's **Security** tab. That
-opens a private report that only the maintainers can see. Please don't open a
-public issue, pull request or discussion for it.
+[**Report a vulnerability**](https://github.com/davidamunga/timecodin/security/advisories/new).
+Only the maintainers can see it. Please don't open a public issue, pull request
+or discussion.
 
 Tell us:
 
@@ -46,7 +46,7 @@ These are known and not treated as bugs:
   (`-max-stored`), and many accounts together can reach `-max-db-mb`.
 - Problems that need someone to already control the server, or the computer the
   editor runs on. The server holds the key to its database.
-- What [stays readable](README.md#encryption) in a copy of the database, such as
+- What [stays readable](docs/maintenance.md#encryption) in a copy of the database, such as
   usernames, email addresses and times. Reading an encrypted name or secret
   without the key is a bug, so please report that.
 

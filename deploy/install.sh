@@ -50,7 +50,7 @@ if [ -f /etc/timecodin/timecodin.env ]; then
 else
   (umask 077; cat >/etc/timecodin/timecodin.env <<ENV)
 # TimeCodin's settings. After a change: sudo systemctl restart timecodin
-# The README lists them all.
+# docs/settings.md lists them all.
 TIMECODIN_ADDR=127.0.0.1:8080
 TIMECODIN_DB=/var/lib/timecodin/timecodin.db
 TIMECODIN_PUBLIC_URL=https://$domain
