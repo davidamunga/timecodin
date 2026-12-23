@@ -28,14 +28,14 @@ type pageHead struct {
 }
 
 const (
-	homeTitle = "TimeCodin · Time tracking for developers"
-	homeAbout = "Time tracking for developers. Your editor counts the time by itself. See your languages, projects and streaks, and compare with friends. Open source."
+	homeTitle = "TimeCodin · Time tracking for Developers and Agents"
+	homeAbout = "Time tracking for Developers and Agents. Your editor counts the time by itself. See your languages, projects, streaks and AI spend, and compare with friends."
 )
 
 // homeHead is for the front page. Everything without a head of its own
 // borrows its picture, so a link to it still looks like something.
 func homeHead() pageHead {
-	return pageHead{title: homeTitle, description: homeAbout, path: "/", picture: "/home.png", alt: "Where did your coding time go? Time tracking for developers.",
+	return pageHead{title: homeTitle, description: homeAbout, path: "/", picture: "/home.png", alt: "Where did your coding time go? Time tracking for Developers and Agents.",
 		data: map[string]any{
 			"@type": "SoftwareApplication", "name": "TimeCodin", "description": homeAbout,
 			"applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux, Windows",

@@ -3,36 +3,49 @@
 This takes about 15 minutes. At the end you have TimeCodin on your own domain
 with HTTPS, a backup every night, and one command to update it.
 
-To only try it on your laptop, use the quick start in the
-[README](../README.md#quick-start) instead.
+To run it only on your laptop, use the
+[one command in the README](../README.md#on-your-own-computer) instead.
 
-## What you need
+1. [Get ready](#get-ready)
+2. Install it, [with Docker](#with-docker) or [without](#without-docker)
+3. [After you sign in](#after-you-sign-in)
+4. [Keep a copy somewhere else](#keep-a-copy-somewhere-else)
+
+Later: [Restore a backup](#restore-a-backup) ·
+[Behind your own web server](#behind-your-own-web-server) ·
+[When something is wrong](#when-something-is-wrong) · [Remove it](#remove-it)
+
+## Get ready
+
+You need:
 
 - **A Linux server** with a public address. The smallest one most hosts sell,
   with 1 GB of memory, is enough for a team.
 - **A domain or subdomain**, like `time.example.com`.
 - **Ports 80 and 443 open**, also in your host's firewall if it has one.
 
-First, point the domain at the server: where you manage its DNS, add an **A
-record** with the server's IPv4 address. Check it from your computer; this
-must print the server's address before you go on:
+Point the domain at the server: where you manage its DNS, add an **A record**
+with the server's IPv4 address. Then check it from your computer. This must print
+the server's address before you go on:
 
 ```bash
 dig +short time.example.com
 ```
 
-If the domain also has an AAAA (IPv6) record that points somewhere else,
-remove it, or the certificate can't be made.
+> [!TIP]
+> If the domain also has an AAAA (IPv6) record that points somewhere else, remove
+> it, or the certificate can't be made.
 
-Then pick one way:
+Then choose one way:
 
 | | Choose it if |
 | --- | --- |
 | [With Docker](#with-docker) | you already use Docker, or run other things in it |
 | [Without Docker](#without-docker) | the server is only for this, or is small |
 
-In everything below, put your own domain and username in place of
-`time.example.com` and `you`.
+> [!NOTE]
+> In every command below, put your own domain and username in place of
+> `time.example.com` and `you`.
 
 ## With Docker
 
@@ -41,7 +54,7 @@ You need Docker with Compose 2.20 or newer
 443 must be free; if a web server is here already, see
 [Behind your own web server](#behind-your-own-web-server).
 
-**1. Get the two files.**
+### 1. Get the two files
 
 ```bash
 mkdir timecodin && cd timecodin
@@ -50,10 +63,11 @@ curl -fsSL -o .env https://raw.githubusercontent.com/davidamunga/timecodin/main/
 chmod 600 .env
 ```
 
-**2. Put your domain and username in `.env`:** the lines `DOMAIN=` and
-`TIMECODIN_ADMINS=`.
+### 2. Name your domain and yourself
 
-**3. Start it, and set your password.**
+In `.env`, change the lines `DOMAIN=` and `TIMECODIN_ADMINS=`.
+
+### 3. Start it, and set your password
 
 ```bash
 docker compose up -d --wait
@@ -63,8 +77,9 @@ docker compose exec timecodin /timecodin user password you
 Open `https://time.example.com` and sign in. The first visit can take a few
 seconds while the certificate is made.
 
-**4. Back up every night.** Add this line with `crontab -e`, with the folder
-from step 1:
+### 4. Back up every night
+
+Add this line with `crontab -e`, with the folder from step 1:
 
 ```
 30 3 * * * cd /home/you/timecodin && docker compose exec -T timecodin /timecodin backup -keep 14 /data/backups/
@@ -76,7 +91,9 @@ The copies are inside the `data` volume. To get them out:
 docker compose cp timecodin:/data/backups ./backups
 ```
 
-**To update,** make a copy, then get the new image:
+### Update later
+
+Make a copy, then get the new image:
 
 ```bash
 docker compose exec timecodin /timecodin backup /data/backups/
@@ -90,7 +107,7 @@ To go back, set `TIMECODIN_VERSION` in `.env` to the version before, like
 
 This works on a server with systemd, such as Ubuntu 24.04 or Debian 12.
 
-**1. Get the install script, read it, and run it.**
+### 1. Get the install script, read it, and run it
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/davidamunga/timecodin/main/deploy/install.sh
@@ -98,13 +115,17 @@ less install.sh
 sudo bash install.sh time.example.com you
 ```
 
-It installs the newest release after checking its checksum, runs it as a user
-of its own that can write only to its own folder, backs up the database every
-night, and sets up [Caddy](https://caddyserver.com) for HTTPS. If a web server
-is here already, it leaves that alone; see
+The script:
+
+- installs the newest release after checking its checksum
+- runs it as a user of its own, which can write only to its own folder
+- backs up the database every night
+- sets up [Caddy](https://caddyserver.com) for HTTPS
+
+If a web server is here already, it leaves that alone. See
 [Behind your own web server](#behind-your-own-web-server).
 
-**2. Set your password.**
+### 2. Set your password
 
 ```bash
 sudo -u timecodin timecodin user password you -db /var/lib/timecodin/timecodin.db
@@ -112,14 +133,16 @@ sudo -u timecodin timecodin user password you -db /var/lib/timecodin/timecodin.d
 
 Open `https://time.example.com` and sign in.
 
-**To update:**
+### Update later
 
 ```bash
 sudo timecodin update
 ```
 
 It copies the database first, and goes back by itself if the new version
-doesn't start. See [Updates](../README.md#updates).
+doesn't start. See [Updates](maintenance.md#updates).
+
+### Where things are
 
 | What | Where |
 | --- | --- |
@@ -133,15 +156,15 @@ doesn't start. See [Updates](../README.md#updates).
 
 - **Connect your computer.** Sign in to your server's site: the overview shows
   one command to paste on the computer you code on. It installs the program and
-  the [editor extension](../README.md#connect-your-editor), and signs in.
+  the [editor extension](editor.md), and signs in.
 - **Turn on 2FA or add a passkey** on your account page. Your account is the
   server's admin.
 - **Invite people** from **Members** in an organization. To let anyone sign
   up, set `TIMECODIN_SIGNUP=true`.
 - **Set up email** if others use the server, so they can reset a password. See
-  [Email](../README.md#email).
+  [Email](email.md).
 
-Every setting is in the [README](../README.md#settings). After changing one:
+Every setting is in [Settings](settings.md). After changing one:
 
 ```bash
 docker compose up -d --wait           # with Docker
@@ -162,9 +185,12 @@ scp you@time.example.com:/tmp/timecodin.db . && ssh you@time.example.com rm /tmp
 ```
 
 A copy holds everyone's data, so keep it as safe as the server. Project names
-and secrets in it are [encrypted](../README.md#encryption), and the key isn't in
-the copy. **Save the key once, apart from the copies**, such as in your password
-manager:
+and secrets in it are [encrypted](maintenance.md#encryption), and the key isn't in
+the copy.
+
+> [!IMPORTANT]
+> Save the key once, apart from the copies, such as in your password manager.
+> Without it, a backup can't be used.
 
 ```bash
 sudo cat /var/lib/timecodin/timecodin.db.key                                   # without Docker
@@ -174,9 +200,10 @@ docker compose cp timecodin:/data/timecodin.db.key - | tar -xO                 #
 ## Restore a backup
 
 The names here are examples. What was there before is kept next to the
-database, with `before-restore` in its name. On a new server, first put the key
-you saved at `timecodin.db.key` next to the database, owned by the user that runs
-TimeCodin and readable only by it.
+database, with `before-restore` in its name.
+
+**On a new server,** first put the key you saved at `timecodin.db.key` next to
+the database, owned by the user that runs TimeCodin and readable only by it.
 
 Without Docker:
 
@@ -198,9 +225,11 @@ docker compose up -d --wait
 
 ## Behind your own web server
 
-Send the domain to TimeCodin's port, and pass on the visitor's address. **Set
-`X-Forwarded-For` to the visitor's address instead of adding to what they
-sent**, since TimeCodin limits sign-ins by it.
+Send the domain to TimeCodin's port, and pass on the visitor's address.
+
+> [!IMPORTANT]
+> Set `X-Forwarded-For` to the visitor's address instead of adding to what they
+> sent, since TimeCodin limits sign-ins by it.
 
 With Docker, take the `caddy` service out of `compose.yaml` and give
 `timecodin` a port that only this machine can reach:
@@ -210,7 +239,7 @@ With Docker, take the `caddy` service out of `compose.yaml` and give
       - "127.0.0.1:8080:8080"
 ```
 
-nginx (then run `certbot --nginx -d time.example.com` for HTTPS):
+**nginx** (then run `certbot --nginx -d time.example.com` for HTTPS):
 
 ```nginx
 server {
@@ -230,7 +259,7 @@ server {
 }
 ```
 
-Caddy:
+**Caddy:**
 
 ```
 time.example.com {
@@ -251,10 +280,16 @@ time.example.com {
 
 ## Remove it
 
-Both of these **delete the data for good**, so copy a backup first if you may
-want it.
+> [!CAUTION]
+> Both of these delete the data for good. Copy a backup first if you may want it.
 
-With Docker: `docker compose down --volumes`. Without:
+With Docker:
+
+```bash
+docker compose down --volumes
+```
+
+Without Docker:
 
 ```bash
 sudo systemctl disable --now timecodin timecodin-backup.timer

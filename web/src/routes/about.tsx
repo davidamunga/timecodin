@@ -9,7 +9,7 @@ export const Route = createFileRoute('/about')({ component: About })
 function About() {
   useTitle('About')
   return (
-    <InfoPage title="About TimeCodin" intro="Time tracking for developers">
+    <InfoPage title="About TimeCodin" intro="Time tracking for Developers and Agents">
       <section className="section">
         <SectionHead title="What it is" />
         <p>
@@ -19,7 +19,7 @@ function About() {
         <p>
           Your code never leaves your computer, and nothing about you is public until you turn it on. TimeCodin is free
           and open source: use it on <a href="https://timecodin.com">timecodin.com</a>, or{' '}
-          <a href={`${REPO}#quick-start`} target="_blank" rel="noreferrer">
+          <a href={`${REPO}#start`} target="_blank" rel="noreferrer">
             run your own
           </a>
           .
