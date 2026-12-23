@@ -37,7 +37,8 @@ export function TextField({
       className="grow basis-52"
     >
       <Label>{label}</Label>
-      <InputBase {...input} />
+      {/* A name or code that isn't words: a phone must not capitalize or correct it. */}
+      <InputBase {...(input.spellCheck === false && { autoCapitalize: 'none', autoCorrect: 'off' })} {...input} />
       {error ? (
         <HintText isInvalid role="alert">
           {error}

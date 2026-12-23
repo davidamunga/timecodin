@@ -40,6 +40,7 @@ export function DeleteOrg({ org }: { org: OrgListItem }) {
           </>
         }
         autoComplete="off"
+        spellCheck={false}
         value={typed}
         onChange={setTyped}
       />

@@ -40,6 +40,7 @@ export function DeleteAccount({ username, hasPassword }: { username: string; has
         value={typed}
         onChange={setTyped}
         autoComplete="off"
+        spellCheck={false}
       />
       {hasPassword && <SecretField label="Current password" value={password} onChange={setPassword} />}
       <div className="actions">

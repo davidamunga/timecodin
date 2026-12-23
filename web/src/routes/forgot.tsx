@@ -51,6 +51,7 @@ function Forgot() {
             value={login}
             onChange={setLogin}
             autoComplete="username"
+            spellCheck={false}
             error={empty ? 'Enter your username or email.' : send.error}
           />
           <Button type="submit" disabled={send.busy}>

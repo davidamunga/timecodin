@@ -38,6 +38,9 @@ export const ui = createStore({
   helpOpen: false,
 })
 
+/** The page's background, for the bars around it: `--paper` in each theme. */
+export const BAR_COLOR = { light: '#ffffff', dark: '#121212' }
+
 const darkQuery = typeof window === 'undefined' ? null : window.matchMedia('(prefers-color-scheme: dark)')
 
 /** BoardUI components switch on a `.dark` class; ours follow color-scheme.
@@ -47,6 +50,17 @@ function syncDarkClass() {
   const pref = root.getAttribute('data-theme')
   root.classList.toggle('dark', pref ? pref === 'dark' : !!darkQuery?.matches)
 }
+
+/** The colour a phone gives the bars around the page. The tags follow the
+ * phone's own theme; a theme picked here has to win over it. */
+export function syncBarColor() {
+  const pref = document.documentElement.getAttribute('data-theme')
+  for (const tag of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    const scheme = tag.content === BAR_COLOR.dark ? 'dark' : 'light'
+    if (!pref) tag.media = `(prefers-color-scheme: ${scheme})`
+    else tag.media = pref === scheme ? 'all' : 'not all'
+  }
+}
 darkQuery?.addEventListener('change', syncDarkClass)
 
 export function applyTheme(pref: ThemePref) {
@@ -54,6 +68,7 @@ export function applyTheme(pref: ThemePref) {
   if (pref === 'system') root.removeAttribute('data-theme')
   else root.setAttribute('data-theme', pref)
   syncDarkClass()
+  syncBarColor()
 }
 
 export function setTheme(theme: ThemePref) {
