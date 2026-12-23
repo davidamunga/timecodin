@@ -2,6 +2,7 @@
 
 - [Teams](#teams)
 - [Your public page](#your-public-page)
+- [Your week as a picture](#your-week-as-a-picture)
 - [Leaderboards](#leaderboards)
 - [Groups](#groups)
 - [Levels and achievements](#levels-and-achievements)
@@ -48,6 +49,19 @@ and a badge for a README:
 in with, such as GitHub. The server keeps its own copy, so visitors' browsers
 never contact GitHub or Google for it. Without one, a picture is drawn from your
 username.
+
+## Your week as a picture
+
+**Share my week** on the overview turns seven days into a picture to post. It
+shows your hours, the busiest day, your top languages and how long your AI
+agents worked. You can leave the agents out, or add what they cost.
+
+- It is always your own time, also when an organization is open.
+- It never names a project, a computer or you.
+- It shows the week on screen, or the last seven days when the period is longer
+  or shorter.
+- Your browser draws it. Nothing is uploaded, and nobody sees it until you post
+  it.
 
 ## Leaderboards
 

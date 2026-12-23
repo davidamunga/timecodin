@@ -9,6 +9,7 @@ import { CustomPeriod, PeriodControls } from '../components/ui/period-controls'
 import { Compare } from '../features/overview/compare'
 import { FirstRun } from '../features/overview/first-run'
 import { Report } from '../features/overview/report'
+import { ShareWeek } from '../features/overview/share-week'
 import { Today } from '../features/overview/today'
 import { useOrg } from '../hooks/use-org'
 import { periodSearch, usePeriod } from '../hooks/use-period'
@@ -62,6 +63,8 @@ function Overview() {
               >
                 CSV
               </LinkButton>
+              {' · '}
+              <ShareWeek shown={p.period} />
             </>
           )}
         </p>
