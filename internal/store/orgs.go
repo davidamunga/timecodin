@@ -439,7 +439,8 @@ CREATE TABLE IF NOT EXISTS profiles (
 	bio           TEXT NOT NULL DEFAULT '',
 	country       TEXT NOT NULL DEFAULT '',
 	leaderboard   INTEGER NOT NULL DEFAULT 0,
-	plain_picture INTEGER NOT NULL DEFAULT 0
+	plain_picture INTEGER NOT NULL DEFAULT 0,
+	hireable      INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS board_bans (
 	user_id    BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -510,6 +511,7 @@ var addedColumns = []struct{ table, column, def string }{
 	{"profiles", "country", "TEXT NOT NULL DEFAULT ''"},
 	{"profiles", "leaderboard", "INTEGER NOT NULL DEFAULT 0"},
 	{"profiles", "plain_picture", "INTEGER NOT NULL DEFAULT 0"},
+	{"profiles", "hireable", "INTEGER NOT NULL DEFAULT 0"},
 }
 
 // addSQLiteColumns adds the missing addedColumns. SQLite has no ADD COLUMN

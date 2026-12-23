@@ -29,14 +29,28 @@ export function PublicProfile({ username }: { username: string }) {
           label="Share my coding time"
           checked={shared}
           disabled={!p}
-          onChange={(v) => save.run(v ? { public: true } : { public: false, show_projects: false, leaderboard: false })}
+          onChange={(v) =>
+            save.run(
+              v ? { public: true } : { public: false, show_projects: false, leaderboard: false, hireable: false },
+            )
+          }
         >
           {shared ? 'Public' : 'Private'}
         </SwitchField>
         {shared && (
-          <CheckField checked={!!p?.show_projects} onChange={(v) => save.run({ show_projects: v })}>
-            Also show project names
-          </CheckField>
+          <>
+            <CheckField checked={!!p?.show_projects} onChange={(v) => save.run({ show_projects: v })}>
+              Also show project names
+            </CheckField>
+            <CheckField checked={!!p?.hireable} onChange={(v) => save.run({ hireable: v })}>
+              Show that I’m open to work
+            </CheckField>
+            {p?.hireable && (
+              <p className="muted small">
+                A badge beside your name on your page and the leaderboard. Say how to reach you in your introduction.
+              </p>
+            )}
+          </>
         )}
         <FormError>{save.error}</FormError>
       </Setting>

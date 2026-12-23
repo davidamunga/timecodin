@@ -108,7 +108,7 @@ their `api_url` at `http://<server>/api/v1` to use them instead.
 | `timecodin login` | Connects this computer to a server through the browser. `-paste` asks for a key instead. |
 | `timecodin heartbeat -entity <file>` | Sends one heartbeat. Editor extensions run this. |
 | `timecodin today` | Prints today's coding time. Add `-json` for status bars. |
-| `timecodin agent install` | Tracks Claude Code sessions. |
+| `timecodin agent install` | Tracks Claude Code sessions, and what their tokens cost at list API prices. |
 
 ## Settings
 
@@ -259,10 +259,12 @@ README:
 
 Add `?days=7` or `?days=365` to change the period. If you also allow project
 names, `?project=<name>` shows the time for one project. You can add a name, an
-introduction and a country, all optional.
+introduction and a country, all optional. **Show that I'm open to work** puts a
+badge beside your name on your page and the leaderboard.
 
 **The leaderboard** at `/leaderboard` ranks everyone on the server who joined
-it, by time coded in the last 7 or 30 days. Every country and language has a page of
+it, by time coded in the last 7 or 30 days, 50 to a page, and can be searched by
+name. Every country and language has a page of
 its own to share, such as `/leaderboard/kenya`, `/leaderboard/go` and
 `/leaderboard/kenya/go`, which invites visitors to join. Set `TIMECODIN_PUBLIC_URL`
 so that links to these pages, public profiles, groups and invites show a preview
@@ -271,8 +273,9 @@ Everything else on the server asks search engines to stay away. Joining is a sep
 server never guesses it. Time typed in by hand doesn't count. An admin can keep
 an account off the leaderboard from the **Server** page.
 
-**Your picture** is copied from the account you sign in with, such as GitHub,
-and shrunk. The server keeps its own copy, so visitors' browsers never contact
+**Your picture** is one you upload on the **Account** page, or a copy of the one on
+the account you sign in with, such as GitHub. Your browser crops and shrinks an
+upload before sending it. The server keeps its own copy, so visitors' browsers never contact
 GitHub or Google for it. Without one, or if you prefer, a picture is drawn from
 your username.
 

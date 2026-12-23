@@ -31,6 +31,7 @@ func (s *Server) agentRoutes(mux *http.ServeMux) {
 	}
 	mux.HandleFunc("GET /api/agents", s.signedIn(s.getAgents))
 	mux.HandleFunc("GET /api/orgs/{org}/agents", s.withOrg(store.RoleMember, s.getOrgAgents))
+	mux.HandleFunc("GET /api/orgs/{org}/spend", s.withOrg(store.RoleMember, s.getOrgSpend))
 }
 
 // agentEventIn is what an agent hook sends. Tools, Usage and Cost are the
@@ -390,21 +391,26 @@ func newAgentReport(rg dateRange) *agentReport {
 	return a
 }
 
-// userAgentData loads a person's agent turns, with their rules applied,
-// and their own tracked time.
+// userAgentData loads a person's agent turns and their own tracked time.
 func (s *Server) userAgentData(ctx context.Context, userID int64, rg dateRange, timeout float64) ([]agentTurn, []heartbeat.Span, error) {
-	from, to := float64(rg.start.Unix()), float64(rg.end.AddDate(0, 0, 1).Unix())
-	events, err := s.store.AgentEvents(ctx, userID, from-maxAgentTurn, to)
-	if err != nil {
-		return nil, nil, err
-	}
-	rules, err := s.userRules(ctx, userID)
+	turns, err := s.userTurns(ctx, userID, rg)
 	if err != nil {
 		return nil, nil, err
 	}
 	spans, _, err := s.userActivity(ctx, userID, rg, timeout, false)
+	return turns, spans, err
+}
+
+// userTurns loads a person's agent turns, with their rules applied.
+func (s *Server) userTurns(ctx context.Context, userID int64, rg dateRange) ([]agentTurn, error) {
+	from, to := float64(rg.start.Unix()), float64(rg.end.AddDate(0, 0, 1).Unix())
+	events, err := s.store.AgentEvents(ctx, userID, from-maxAgentTurn, to)
+	if err != nil || len(events) == 0 {
+		return nil, err
+	}
+	rules, err := s.userRules(ctx, userID)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	var turns []agentTurn
 	for _, t := range agentTurns(events, float64(time.Now().Unix())) {
@@ -420,7 +426,7 @@ func (s *Server) userAgentData(ctx context.Context, userID int64, rg dateRange, 
 		}
 		turns = append(turns, t)
 	}
-	return turns, spans, nil
+	return turns, nil
 }
 
 func (a *agentReport) dayOf(t float64) int {
@@ -651,6 +657,53 @@ func (s *Server) getOrgAgents(w http.ResponseWriter, r *http.Request, u store.Us
 	out := rep.json()
 	out["scope"] = scope
 	writeJSON(w, http.StatusOK, out)
+}
+
+// getOrgSpend is what coding agents cost, by day and by project, to show
+// beside the time. It is the cost from getOrgAgents without the time, which
+// is what takes long to add up, and covers the same people.
+func (s *Server) getOrgSpend(w http.ResponseWriter, r *http.Request, u store.User, org store.Org, role store.Role) {
+	rg, ok := parseRange(w, r)
+	if !ok {
+		return
+	}
+	members, _, err := s.visibleMembers(r, u, org, role)
+	if err != nil {
+		s.fail(w, err, "members")
+		return
+	}
+	type day struct {
+		Date string  `json:"date"`
+		Cost float64 `json:"cost"`
+	}
+	rep := newAgentReport(rg)
+	var total float64
+	var unpriced int64
+	projects := map[string]float64{}
+	for _, m := range members {
+		turns, err := s.userTurns(r.Context(), m.UserID, rg)
+		if err != nil {
+			s.fail(w, err, "agent events")
+			return
+		}
+		for _, t := range turns {
+			cost, up := t.cost()
+			unpriced += up
+			if cost == 0 {
+				continue
+			}
+			total += cost
+			rep.Days[rep.dayOf(max(t.Start, rep.from))].Cost += cost
+			if t.Project != "" {
+				projects[t.Project] += cost
+			}
+		}
+	}
+	days := make([]day, len(rep.Days))
+	for i, d := range rep.Days {
+		days[i] = day{d.Date, d.Cost}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"total": total, "unpriced_tokens": unpriced, "days": days, "projects": projects})
 }
 
 func orEmpty[T any](xs []T) []T {

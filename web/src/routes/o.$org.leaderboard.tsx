@@ -13,7 +13,7 @@ function BoardPage() {
   const { org } = Route.useParams()
   const { join, ...view } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
-  const { data: b } = useQuery(leaderboardQuery(view.days ?? 7, view.country, view.language))
+  const { data: b } = useQuery(leaderboardQuery(view))
   const path = boardPath(view)
   return (
     <div className="page">

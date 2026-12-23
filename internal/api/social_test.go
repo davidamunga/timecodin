@@ -47,6 +47,10 @@ type boardReply struct {
 	Countries []boardCountry
 	Languages []string
 	Language  string
+	Matches   int
+	Page      int
+	Pages     int
+	You       *boardRow
 }
 
 func board(t *testing.T, c *client, query string) boardReply {
@@ -113,6 +117,14 @@ func TestLeaderboard(t *testing.T) {
 		t.Fatalf("Rust: %+v", b.Data)
 	}
 	anon.must(400, "GET", "/api/public/leaderboard?country=XX", "")
+	// Someone found by name keeps their place among everyone.
+	for find, want := range map[string]string{"BOB": "bobo", "amina+o.": "amina", "an": "cyan", "nobody": "", "quiet": ""} {
+		b := board(t, bo, "?q="+find)
+		if names(b.Data) != want || b.People != 3 || b.You != nil || want == "bobo" && b.Data[0].Rank != 3 {
+			t.Errorf("looking for %s: %+v", find, b)
+		}
+	}
+	anon.must(400, "GET", "/api/public/leaderboard?q="+strings.Repeat("a", boardFind+1), "")
 
 	// Leaving works at once, though the days are kept for a while.
 	cy.must(200, "PUT", "/api/account/profile", `{"leaderboard":false}`)
@@ -158,6 +170,19 @@ func TestProfileDetails(t *testing.T) {
 	if out = c.must(200, "PUT", "/api/account/profile", `{"show_projects":false}`); !strings.Contains(out, `"country":"TZ"`) || !strings.Contains(out, `"public":true`) {
 		t.Fatalf("kept: %s", out)
 	}
+	// Open to work is said only on a public page, and off until chosen.
+	page := func() string { return newClient(t, srv).must(200, "GET", "/api/public/users/dora", "") }
+	if strings.Contains(page(), "hireable") {
+		t.Error("open to work without saying so")
+	}
+	c.must(200, "PUT", "/api/account/profile", `{"hireable":true,"leaderboard":true}`)
+	if !strings.Contains(page(), `"hireable":true`) || !board(t, c, "").Data[0].Hireable {
+		t.Error("doesn't say open to work")
+	}
+	if out := c.must(200, "PUT", "/api/account/profile", `{"public":false}`); !strings.Contains(out, `"hireable":false`) {
+		t.Errorf("open to work while private: %s", out)
+	}
+	c.must(200, "PUT", "/api/account/profile", `{"public":true}`)
 	out = newClient(t, srv).must(200, "GET", "/api/public/users/dora", "")
 	for _, want := range []string{`"level":{"level":1`, `"achievements":[`, `"streak":{"current":`, `"country":"TZ"`} {
 		if !strings.Contains(out, want) {
@@ -385,6 +410,36 @@ func TestPictureFromSignIn(t *testing.T) {
 	anon.must(404, "GET", pic, "")
 	ben.must(404, "GET", pic, "")
 
+	// Their own picture shows at once, in place of the drawn one, and a later
+	// sign-in leaves it.
+	ana.must(200, "PUT", "/api/account/profile", `{"public":false}`)
+	anon.must(401, "PUT", "/api/account/picture", string(testPicture(300, 200)))
+	ana.must(204, "PUT", "/api/account/picture", string(testPicture(300, 200)))
+	if out := ana.must(200, "GET", "/api/account/profile", ""); !strings.Contains(out, `"own_picture":true`) || !strings.Contains(out, `"plain_picture":false`) {
+		t.Fatalf("after uploading: %s", out)
+	}
+	ben.must(200, "GET", pic, "")
+	anon.must(404, "GET", pic, "")
+	u, _, err := st.UserForLogin(context.Background(), "ana-lee")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetAvatar(context.Background(), u.ID, store.Avatar{Provider: "oidc", Image: []byte("x"), Updated: 1}); err != nil {
+		t.Fatal(err)
+	}
+	first, _ := st.Avatar(context.Background(), u.ID)
+	if first.Provider != store.OwnPicture {
+		t.Fatal("a sign-in replaced the uploaded picture")
+	}
+	ana.must(204, "PUT", "/api/account/picture", string(testPicture(64, 64)))
+	if second, _ := st.Avatar(context.Background(), u.ID); second.Updated <= first.Updated {
+		t.Fatal("a new picture has the old one's address")
+	}
+	ana.must(400, "PUT", "/api/account/picture", "<svg onload=alert(1)>")
+	ana.must(413, "PUT", "/api/account/picture", strings.Repeat("x", avatarMaxBytes+1))
+	ana.must(204, "DELETE", "/api/account/picture", "")
+	ana.must(404, "GET", pic, "")
+
 	// On a public server, a picture address can't reach into the network.
 	s.cfg.ForwardPrivate = false
 	if err := s.saveAvatar(context.Background(), 99, "oidc", strings.Replace(pics.URL, "http://", "https://", 1)); err == nil || !strings.Contains(err.Error(), "blocked address") {
@@ -418,6 +473,25 @@ func TestBoardSlug(t *testing.T) {
 		if got := boardSlug(name); got != want {
 			t.Errorf("%s: %q, want %q", name, got, want)
 		}
+	}
+}
+
+func TestBoardPages(t *testing.T) {
+	rows := make([]boardRow, 2*boardPage+1)
+	for i := range rows {
+		rows[i].Rank = i + 1
+	}
+	for _, c := range []struct {
+		asked             string
+		page, first, size int
+	}{{"", 1, 1, boardPage}, {"2", 2, boardPage + 1, boardPage}, {"3", 3, 2*boardPage + 1, 1}, {"99", 3, 2*boardPage + 1, 1}, {"-1", 1, 1, boardPage}, {"x", 1, 1, boardPage}} {
+		cut, page, pages := pageOf(rows, c.asked)
+		if pages != 3 || page != c.page || len(cut) != c.size || cut[0].Rank != c.first {
+			t.Errorf("page %q: %d of %d, %d rows", c.asked, page, pages, len(cut))
+		}
+	}
+	if cut, page, pages := pageOf(nil, "2"); len(cut) != 0 || page != 1 || pages != 1 {
+		t.Errorf("an empty board: %d of %d", page, pages)
 	}
 }
 

@@ -1,11 +1,11 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { PublicBoard } from '../features/community/public-board'
 import { boardPath, readBoardPath } from '../lib/board-address'
-import { boardDays } from '../lib/board-search'
+import { boardPart } from '../lib/board-search'
 
 /** One country, one language, or both: /leaderboard/kenya/go. */
 export const Route = createFileRoute('/leaderboard/$')({
-  validateSearch: boardDays,
+  validateSearch: boardPart,
   beforeLoad: ({ params, search }) => {
     const path = params._splat ?? ''
     const place = readBoardPath(path)

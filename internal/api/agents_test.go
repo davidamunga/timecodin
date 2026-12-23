@@ -47,14 +47,18 @@ func TestAgentTurns(t *testing.T) {
 func TestPriceFor(t *testing.T) {
 	for model, input := range map[string]float64{
 		"claude-opus-5-5": 4, "claude-opus-5": 5, "claude-opus-5-20260101": 5, "us.anthropic.claude-sonnet-5-5": 2, "claude-haiku-4-5-20251001": 1,
+		"claude-opus-5-6": 4, "claude-sonnet-5-6[1m]": 2, "claude-sonnet-4-20250514": 3, "claude-opus-4-1@20250805": 15,
 	} {
 		p, ok := priceFor(model)
 		if !ok || p.input != input {
 			t.Errorf("%s: %+v %v", model, p, ok)
 		}
 	}
-	if _, ok := priceFor("gpt-something"); ok {
-		t.Error("an unknown model has a price")
+	// A version that isn't listed has no price, not that of an earlier one.
+	for _, model := range []string{"gpt-something", "claude-opus-5-9", "claude-opus-5-10-20270101", "claude-sonnet-50"} {
+		if p, ok := priceFor(model); ok {
+			t.Errorf("%s has a price: %+v", model, p)
+		}
 	}
 	c, _ := usageCost("claude-sonnet-5-5", store.AgentUsage{Input: 1e6, Output: 1e6, CacheWrite: 1e6, CacheRead: 1e6})
 	if math.Abs(c-(2+10+2.5+0.1)) > 1e-9 {
@@ -130,6 +134,21 @@ func TestAgentEventsReport(t *testing.T) {
 	}
 	if len(rep.Projects) != 1 || rep.Projects[0].Name != "app" || rep.Projects[0].You != 300 {
 		t.Fatalf("projects %+v", rep.Projects)
+	}
+	// The overview reads the same cost without the time.
+	var spend struct {
+		Total    float64
+		Unpriced int64 `json:"unpriced_tokens"`
+		Days     []struct {
+			Date string
+			Cost float64
+		}
+		Projects map[string]float64
+	}
+	json.Unmarshal([]byte(a.must(200, "GET", "/api/orgs/ana/spend?timezone=UTC&start="+d+"&end="+d, "")), &spend)
+	if math.Abs(spend.Total-12) > 1e-9 || spend.Unpriced != 1000 || len(spend.Days) != 1 || spend.Days[0].Date != d ||
+		math.Abs(spend.Days[0].Cost-12) > 1e-9 || len(spend.Projects) != 1 || math.Abs(spend.Projects["app"]-12) > 1e-9 {
+		t.Fatalf("spend %+v", spend)
 	}
 	if len(rep.Agents) != 2 || rep.Agents[0].Name != "claude-code" || len(rep.Days) != 1 || rep.Days[0].Turns != 3 {
 		t.Fatalf("agents %+v days %+v", rep.Agents, rep.Days)

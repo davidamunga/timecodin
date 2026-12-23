@@ -1,6 +1,7 @@
+import { AiSpend } from '../../components/ai-spend'
 import { BracedTotal } from '../../components/braced-total'
 import { Stat, Stats } from '../../components/ui/stats'
-import type { Item, Summaries } from '../../lib/api'
+import type { Item, Spend, Summaries } from '../../lib/api'
 import { busiestDay, daysCoded, duration, label, percentChange } from '../../lib/format'
 
 const PERIODS: Record<number, string> = { 1: 'day', 7: 'week', 30: 'month', 90: 'quarter' }
@@ -57,7 +58,7 @@ export function Hero({ s, projects, languages, prev, prevLabel }: Props & { prev
   )
 }
 
-export function Facts({ s, projects, languages }: Props) {
+export function Facts({ s, projects, languages, spend }: Props & { spend?: Spend }) {
   const best = busiestDay(s.data)
   return (
     <Stats className="ov-facts">
@@ -67,6 +68,7 @@ export function Facts({ s, projects, languages }: Props) {
       </Stat>
       <Stat name="Projects">{projects.length}</Stat>
       <Stat name="Top language">{topLanguage(languages)?.name ?? '—'}</Stat>
+      {spend && <AiSpend cost={spend.total} unpriced={spend.unpriced_tokens} seconds={s.cumulative_total.seconds} />}
     </Stats>
   )
 }

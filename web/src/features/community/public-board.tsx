@@ -12,7 +12,7 @@ import { Leaderboard } from './leaderboard'
  * language, or both. */
 export function PublicBoard({ view }: { view: BoardView }) {
   const navigate = useNavigate()
-  const { data: b } = useQuery(leaderboardQuery(view.days ?? 7, view.country, view.language))
+  const { data: b } = useQuery(leaderboardQuery(view))
   const missing = !!view.language && b?.language === ''
   // Until the server says how the language is written, its address will do.
   const language = view.language && (b?.language || view.language.replace(/^./, (c) => c.toUpperCase()))
@@ -39,12 +39,12 @@ export function PublicBoard({ view }: { view: BoardView }) {
         </header>
         {!missing && (
           <>
-            <BoardInvite view={view} language={language} empty={!!b && !b.pending && b.data.length === 0} />
+            <BoardInvite view={view} language={language} empty={!!b && !b.pending && b.people === 0} />
             <Leaderboard
               view={view}
               onView={(next) => {
                 const path = boardPath(next)
-                const how = { search: { days: next.days }, resetScroll: false }
+                const how = { search: { days: next.days, q: next.q, page: next.page }, resetScroll: false }
                 if (path) navigate({ to: '/leaderboard/$', params: { _splat: path }, ...how })
                 else navigate({ to: '/leaderboard', ...how })
               }}

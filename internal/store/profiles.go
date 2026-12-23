@@ -18,28 +18,29 @@ type Profile struct {
 	Bio          string `json:"bio"`
 	Country      string `json:"country"` // two-letter code the person picked, or ""
 	Leaderboard  bool   `json:"leaderboard"`
-	PlainPicture bool   `json:"plain_picture"` // the drawn picture, not the one from their sign-in
+	PlainPicture bool   `json:"plain_picture"` // the drawn picture, not the one they have
+	Hireable     bool   `json:"hireable"`      // open to work
 }
 
 func (o *sqlOrgs) Profile(ctx context.Context, userID int64) (Profile, error) {
 	var p Profile
-	var pub, proj, board, plain int
-	err := o.db.QueryRowContext(ctx, o.q(`SELECT public, show_projects, display_name, bio, country, leaderboard, plain_picture
-		FROM profiles WHERE user_id = ?`), userID).Scan(&pub, &proj, &p.DisplayName, &p.Bio, &p.Country, &board, &plain)
+	var pub, proj, board, plain, hire int
+	err := o.db.QueryRowContext(ctx, o.q(`SELECT public, show_projects, display_name, bio, country, leaderboard, plain_picture, hireable
+		FROM profiles WHERE user_id = ?`), userID).Scan(&pub, &proj, &p.DisplayName, &p.Bio, &p.Country, &board, &plain, &hire)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Profile{}, nil
 	}
-	p.Public, p.ShowProjects, p.Leaderboard, p.PlainPicture = pub == 1, proj == 1, board == 1, plain == 1
+	p.Public, p.ShowProjects, p.Leaderboard, p.PlainPicture, p.Hireable = pub == 1, proj == 1, board == 1, plain == 1, hire == 1
 	return p, err
 }
 
 func (o *sqlOrgs) SetProfile(ctx context.Context, userID int64, p Profile) error {
 	_, err := o.db.ExecContext(ctx, o.q(`INSERT INTO profiles
-		(user_id, public, show_projects, display_name, bio, country, leaderboard, plain_picture) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		(user_id, public, show_projects, display_name, bio, country, leaderboard, plain_picture, hireable) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (user_id) DO UPDATE SET public = excluded.public, show_projects = excluded.show_projects,
 		display_name = excluded.display_name, bio = excluded.bio, country = excluded.country,
-		leaderboard = excluded.leaderboard, plain_picture = excluded.plain_picture`),
-		userID, boolInt(p.Public), boolInt(p.ShowProjects), p.DisplayName, p.Bio, p.Country, boolInt(p.Leaderboard), boolInt(p.PlainPicture))
+		leaderboard = excluded.leaderboard, plain_picture = excluded.plain_picture, hireable = excluded.hireable`),
+		userID, boolInt(p.Public), boolInt(p.ShowProjects), p.DisplayName, p.Bio, p.Country, boolInt(p.Leaderboard), boolInt(p.PlainPicture), boolInt(p.Hireable))
 	return err
 }
 
@@ -50,6 +51,7 @@ type Person struct {
 	DisplayName string
 	Country     string
 	Public      bool   // has a page to link to
+	Hireable    bool   // open to work, as their page says
 	Avatar      int64  // version of their picture, 0 without one
 	Role        string // in a group
 }
@@ -59,7 +61,7 @@ type Person struct {
 const (
 	avatarCol  = `COALESCE(CASE WHEN ap.plain_picture = 1 THEN 0 ELSE av.updated_at END, 0)`
 	avatarJoin = `LEFT JOIN avatars av ON av.user_id = u.id LEFT JOIN profiles ap ON ap.user_id = u.id`
-	personCols = `u.id, u.username, COALESCE(ap.display_name, ''), COALESCE(ap.country, ''), COALESCE(ap.public, 0), ` + avatarCol
+	personCols = `u.id, u.username, COALESCE(ap.display_name, ''), COALESCE(ap.country, ''), COALESCE(ap.public, 0), COALESCE(ap.public * ap.hireable, 0), ` + avatarCol
 )
 
 func (o *sqlOrgs) people(ctx context.Context, query string, args ...any) ([]Person, error) {
@@ -71,11 +73,11 @@ func (o *sqlOrgs) people(ctx context.Context, query string, args ...any) ([]Pers
 	var out []Person
 	for rows.Next() {
 		var p Person
-		var pub int
-		if err := rows.Scan(&p.ID, &p.Username, &p.DisplayName, &p.Country, &pub, &p.Avatar, &p.Role); err != nil {
+		var pub, hire int
+		if err := rows.Scan(&p.ID, &p.Username, &p.DisplayName, &p.Country, &pub, &hire, &p.Avatar, &p.Role); err != nil {
 			return nil, err
 		}
-		p.Public = pub == 1
+		p.Public, p.Hireable = pub == 1, hire == 1
 		out = append(out, p)
 	}
 	return out, rows.Err()
@@ -117,7 +119,11 @@ func (o *sqlOrgs) SetBoardBan(ctx context.Context, userID int64, banned bool) er
 	return err
 }
 
-// Avatar is a small picture copied from the account someone signs in with.
+// OwnPicture is the Provider of a picture someone uploaded.
+const OwnPicture = "upload"
+
+// Avatar is a small picture, uploaded or copied from the account someone
+// signs in with.
 type Avatar struct {
 	Provider string
 	Image    []byte
@@ -140,12 +146,47 @@ func (o *sqlOrgs) Avatar(ctx context.Context, userID int64) (Avatar, error) {
 
 func (o *sqlOrgs) SetAvatar(ctx context.Context, userID int64, a Avatar) error {
 	// Only while that sign-in is still connected: it may have been
-	// disconnected while its picture was being copied.
+	// disconnected while its picture was being copied. An uploaded picture
+	// stays.
 	_, err := o.db.ExecContext(ctx, o.q(`INSERT INTO avatars (user_id, provider, image, updated_at)
 		SELECT user_id, provider, CAST(? AS TEXT), CAST(? AS BIGINT) FROM identities WHERE user_id = ? AND provider = ?
-		ON CONFLICT (user_id) DO UPDATE SET provider = excluded.provider, image = excluded.image, updated_at = excluded.updated_at`),
-		base64.StdEncoding.EncodeToString(a.Image), a.Updated, userID, a.Provider)
+		ON CONFLICT (user_id) DO UPDATE SET provider = excluded.provider, image = excluded.image, updated_at = excluded.updated_at
+		WHERE avatars.provider <> ?`),
+		base64.StdEncoding.EncodeToString(a.Image), a.Updated, userID, a.Provider, OwnPicture)
 	return err
+}
+
+// SetOwnPicture stores a picture someone uploaded, and shows it.
+func (o *sqlOrgs) SetOwnPicture(ctx context.Context, userID int64, image []byte) error {
+	tx, err := o.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	// Its version goes in its address, so two within a second must differ.
+	if _, err := tx.ExecContext(ctx, o.q(`INSERT INTO avatars (user_id, provider, image, updated_at) VALUES (?, ?, ?, ?)
+		ON CONFLICT (user_id) DO UPDATE SET provider = excluded.provider, image = excluded.image,
+		updated_at = CASE WHEN avatars.updated_at >= excluded.updated_at THEN avatars.updated_at + 1 ELSE excluded.updated_at END`),
+		userID, OwnPicture, base64.StdEncoding.EncodeToString(image), time.Now().Unix()); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, o.q(`UPDATE profiles SET plain_picture = 0 WHERE user_id = ?`), userID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// DeleteOwnPicture removes an uploaded picture, if there is one.
+func (o *sqlOrgs) DeleteOwnPicture(ctx context.Context, userID int64) error {
+	_, err := o.db.ExecContext(ctx, o.q(`DELETE FROM avatars WHERE user_id = ? AND provider = ?`), userID, OwnPicture)
+	return err
+}
+
+// HasOwnPicture reports whether someone uploaded a picture.
+func (o *sqlOrgs) HasOwnPicture(ctx context.Context, userID int64) (bool, error) {
+	var n int
+	err := o.db.QueryRowContext(ctx, o.q(`SELECT COUNT(*) FROM avatars WHERE user_id = ? AND provider = ?`), userID, OwnPicture).Scan(&n)
+	return n > 0, err
 }
 
 // AvatarVersion is the version of the picture to show for a user, 0 when

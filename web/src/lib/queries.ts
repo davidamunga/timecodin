@@ -4,6 +4,7 @@
 
 import { infiniteQueryOptions, keepPreviousData, queryOptions, skipToken } from '@tanstack/react-query'
 import { api, type BoardDays } from './api'
+import type { BoardView } from './board-search'
 import type { Period } from './period'
 
 export const keys = {
@@ -26,6 +27,7 @@ export const timeKeys = [
   ['insights'],
   ['summaries'],
   ['project'],
+  ['spend'],
   ['projects'],
   ['public'],
   ['leaderboard'],
@@ -60,6 +62,13 @@ export const agentsQuery = (org: string | null, p: Period) =>
     queryFn: () => (org ? api.orgAgents(org, p.start, p.end) : api.agents(p.start, p.end)),
     placeholderData: keepPreviousData,
   })
+/** What an organization's coding agents cost, to show beside its time. */
+export const spendQuery = (org: string, p: Period) =>
+  queryOptions({
+    queryKey: ['spend', org, p.start, p.end],
+    queryFn: () => api.spend(org, p.start, p.end),
+    placeholderData: keepPreviousData,
+  })
 export const publicProfileQuery = (username: string, days: number) =>
   queryOptions({
     queryKey: ['public', username, days],
@@ -73,10 +82,10 @@ export const publicProfileQuery = (username: string, days: number) =>
 const whilePending = {
   refetchInterval: (q: { state: { data?: { pending: boolean } } }) => (q.state.data?.pending ? 3000 : false),
 } as const
-export const leaderboardQuery = (days: BoardDays, country?: string, language?: string) =>
+export const leaderboardQuery = ({ days = 7, country = '', language = '', q = '', page = 1 }: BoardView) =>
   queryOptions({
-    queryKey: ['leaderboard', days, country ?? '', language ?? ''],
-    queryFn: () => api.leaderboard(days, country, language),
+    queryKey: ['leaderboard', days, country, language, q, page],
+    queryFn: () => api.leaderboard({ days, country, language, q, page }),
     placeholderData: keepPreviousData,
     ...whilePending,
   })

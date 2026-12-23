@@ -25,11 +25,13 @@ func (s *Server) publicRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/public/users/{user}/badge.svg", s.badge)
 }
 
-// ownProfile is what someone set, and whether an admin keeps them off the
-// leaderboard, so they aren't told they are on it.
+// ownProfile is what someone set, whether an admin keeps them off the
+// leaderboard, so they aren't told they are on it, and whether their picture
+// is one they uploaded.
 type ownProfile struct {
 	store.Profile
-	Off bool `json:"off_leaderboard"`
+	Off        bool `json:"off_leaderboard"`
+	OwnPicture bool `json:"own_picture"`
 }
 
 func (s *Server) writeProfile(w http.ResponseWriter, r *http.Request, u store.User, p store.Profile) {
@@ -38,7 +40,12 @@ func (s *Server) writeProfile(w http.ResponseWriter, r *http.Request, u store.Us
 		s.fail(w, err, "profile")
 		return
 	}
-	writeJSON(w, http.StatusOK, ownProfile{p, off[u.ID]})
+	own, err := s.store.HasOwnPicture(r.Context(), u.ID)
+	if err != nil {
+		s.fail(w, err, "profile")
+		return
+	}
+	writeJSON(w, http.StatusOK, ownProfile{p, off[u.ID], own})
 }
 
 func (s *Server) getProfile(w http.ResponseWriter, r *http.Request, u store.User) {
@@ -73,7 +80,7 @@ func (s *Server) putProfile(w http.ResponseWriter, r *http.Request, u store.User
 		return
 	}
 	if !p.Public {
-		p.ShowProjects, p.Leaderboard = false, false
+		p.ShowProjects, p.Leaderboard, p.Hireable = false, false, false
 	}
 	if err := s.store.SetProfile(r.Context(), u.ID, p); err != nil {
 		s.fail(w, err, "profile")
@@ -197,6 +204,9 @@ func (s *Server) publicProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	if p.Country != "" {
 		resp["country"] = p.Country
+	}
+	if p.Hireable {
+		resp["hireable"] = true
 	}
 	if v, err := s.store.AvatarVersion(r.Context(), u.ID); err == nil && v != 0 {
 		resp["avatar"] = v
