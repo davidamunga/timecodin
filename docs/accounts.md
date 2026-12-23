@@ -56,7 +56,10 @@ first account; [`TIMECODIN_ADMINS`](settings.md#who-can-sign-in) names others.
 | **Overview** | How many accounts there are, what needs a look, and the last backup, disk, database size and emails |
 | **Accounts** | Find someone, reset their password or 2FA, keep them off the leaderboard, suspend or delete them |
 | **Activity** | What happened, and who did it |
-| **Settings** | Who can sign up, and two steps for the server's admins |
+| **Settings** | Who can sign up, whether visitors see a front page, and two steps for the server's admins |
+
+**The front page** tells visitors what TimeCodin is, with a sample week and a
+sign-up button. It is off at first, so visitors land on the sign-in form.
 
 **What needs a look** is a full disk or database, a backup that is missing or
 older than two days, emails that failed or are stuck, repeated wrong passwords,

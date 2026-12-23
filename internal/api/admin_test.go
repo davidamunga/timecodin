@@ -46,6 +46,22 @@ func TestInstanceAdmin(t *testing.T) {
 	root.must(200, "PATCH", "/api/admin/settings", `{"signup":true}`)
 	newClient(t, srv).must(201, "POST", "/api/auth/register", `{"username":"eve","password":"eve-password"}`)
 
+	// The front page is off until an admin turns it on, and visitors are told.
+	frontPage := func() bool {
+		return strings.Contains(newClient(t, srv).must(200, "GET", "/api/auth/config", ""), `"front_page":true`)
+	}
+	bob.must(403, "PATCH", "/api/admin/settings", `{"front_page":true}`)
+	if frontPage() {
+		t.Fatal("front page on by itself")
+	}
+	if !strings.Contains(root.must(200, "PATCH", "/api/admin/settings", `{"front_page":true}`), `"signup":true`) || !frontPage() {
+		t.Fatal("front page should be on, and signup as it was")
+	}
+	root.must(200, "PATCH", "/api/admin/settings", `{"front_page":false}`)
+	if frontPage() {
+		t.Fatal("front page still on")
+	}
+
 	// A reset password works, the old one doesn't, and bob is signed out.
 	var reset struct{ Password string }
 	json.Unmarshal([]byte(root.must(200, "POST", fmt.Sprintf("/api/admin/users/%d/password", bobID), "")), &reset)

@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { SectionHead } from '../components/masthead'
+import { StartFree } from '../components/start-free'
 import { InfoPage } from '../components/ui/info-page'
 import { useTitle } from '../hooks/use-title'
 import { CONTRIBUTORS, REPO } from '../lib/project'
@@ -57,6 +58,7 @@ function About() {
           .
         </p>
       </section>
+      <StartFree title="See where your week goes" about="One command sets it up, in the editor you already use." />
     </InfoPage>
   )
 }

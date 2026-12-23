@@ -3,12 +3,12 @@ import monoFont from '@fontsource-variable/martian-mono/files/martian-mono-latin
 import { HotkeysProvider } from '@tanstack/react-hotkeys'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useLayoutEffect } from 'react'
 import { AskDialog } from '../components/ask-dialog'
 import { ConfirmGate } from '../components/confirm-gate'
 import { Crashed } from '../components/dead-end'
 import { queryClient } from '../lib/query'
-import { BAR_COLOR, syncBarColor } from '../lib/store'
+import { applyTheme, BAR_COLOR, ui } from '../lib/store'
 import appCss from '../styles.css?url'
 
 // Applied before first paint so a dark-theme user never sees a paper flash.
@@ -47,7 +47,6 @@ export const Route = createRootRoute({
 })
 
 function RootComponent() {
-  useEffect(syncBarColor, [])
   return (
     <RootDocument>
       <QueryClientProvider client={queryClient}>
@@ -63,6 +62,9 @@ function RootComponent() {
 }
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
+  // React builds a new document when it can't take over the one it was sent, or
+  // after a crash. That one lacks what the theme script set.
+  useLayoutEffect(() => applyTheme(ui.state.theme), [])
   return (
     // The theme script may set data-theme before hydration; that is intended.
     <html lang="en" suppressHydrationWarning>

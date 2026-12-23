@@ -39,6 +39,7 @@ const DID: Record<string, string> = {
   'org.delete': 'deleted the organization',
   // What an admin did
   'admin.signup': 'changed who can sign up',
+  'admin.front_page': 'changed what visitors see first',
   'admin.two_factor': 'changed the two-step rule for admins',
   'user.create': 'made the account',
   'user.password': 'set a new password for',
@@ -53,6 +54,7 @@ const DID: Record<string, string> = {
 
 const SETTINGS: Record<string, Record<string, string>> = {
   'admin.signup': { on: 'opened signups to anyone', off: 'closed signups' },
+  'admin.front_page': { on: 'turned on the front page', off: 'turned off the front page' },
   'admin.two_factor': {
     on: 'made two-step sign-in a must for admins',
     off: 'stopped asking admins for two-step sign-in',

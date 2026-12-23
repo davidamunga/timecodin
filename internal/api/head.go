@@ -58,10 +58,9 @@ func hiddenHead() pageHead {
 
 func (s *Server) head(r *http.Request) pageHead {
 	p := path.Clean(r.URL.Path)
-	if p == "/" || p == "/login" { // signed out, the first leads to the second
-		return homeHead()
-	}
 	switch p {
+	case "/", "/login", "/signup", "/register": // the ways in, all known by the first
+		return homeHead()
 	case "/about":
 		return textHead(p, "About", "What TimeCodin is, who makes it, and how to help. "+homeAbout)
 	case "/changelog":

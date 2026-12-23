@@ -99,6 +99,7 @@ func TestLinkPreviews(t *testing.T) {
 	}{
 		"/":                          {homeTitle, false},
 		"/login":                     {homeTitle, false},
+		"/signup":                    {homeTitle, false},
 		"/about":                     {"About", false},
 		"/help":                      {"Help", false},
 		"/changelog":                 {"What’s new", false},

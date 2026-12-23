@@ -104,6 +104,14 @@ func (s *Server) signupOpen(ctx context.Context) bool {
 	return s.cfg.AllowSignup
 }
 
+// frontPage says whether visitors see what TimeCodin is before the sign-in
+// form. It is off until an admin turns it on: most servers are for people who
+// already know.
+func (s *Server) frontPage(ctx context.Context) bool {
+	v, ok, err := s.store.Setting(ctx, "front_page")
+	return err == nil && ok && v == "on"
+}
+
 func (s *Server) getAdmin(w http.ResponseWriter, r *http.Request, me store.User) {
 	users, err := s.store.UserStats(r.Context())
 	if err != nil {
@@ -145,6 +153,7 @@ func (s *Server) getAdmin(w http.ResponseWriter, r *http.Request, me store.User)
 		"disk_bytes":       disk,
 		"signup":           s.signupOpen(r.Context()),
 		"signup_flag":      s.cfg.AllowSignup,
+		"front_page":       s.frontPage(r.Context()),
 		"admin_two_factor": must,
 		"admins_flag":      len(s.cfg.Admins) > 0,
 		"version":          s.cfg.Version,
@@ -157,6 +166,7 @@ func (s *Server) getAdmin(w http.ResponseWriter, r *http.Request, me store.User)
 func (s *Server) patchAdminSettings(w http.ResponseWriter, r *http.Request, me store.User) {
 	var in struct {
 		Signup         *bool `json:"signup"`
+		FrontPage      *bool `json:"front_page"`
 		AdminTwoFactor *bool `json:"admin_two_factor"`
 	}
 	if !readJSON(w, r, &in) {
@@ -197,7 +207,18 @@ func (s *Server) patchAdminSettings(w http.ResponseWriter, r *http.Request, me s
 		}
 		s.adminDid(r, me, store.User{}, "admin.signup", v)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"signup": s.signupOpen(r.Context()), "admin_two_factor": must})
+	if in.FrontPage != nil && *in.FrontPage != s.frontPage(r.Context()) {
+		v := "off"
+		if *in.FrontPage {
+			v = "on"
+		}
+		if err := s.store.SetSetting(r.Context(), "front_page", v); err != nil {
+			s.fail(w, err, "admin settings")
+			return
+		}
+		s.adminDid(r, me, store.User{}, "admin.front_page", v)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"signup": s.signupOpen(r.Context()), "front_page": s.frontPage(r.Context()), "admin_two_factor": must})
 }
 
 // target loads the account an admin action is for. Admins act on others;

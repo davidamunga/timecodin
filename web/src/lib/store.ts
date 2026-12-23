@@ -53,7 +53,7 @@ function syncDarkClass() {
 
 /** The colour a phone gives the bars around the page. The tags follow the
  * phone's own theme; a theme picked here has to win over it. */
-export function syncBarColor() {
+function syncBarColor() {
   const pref = document.documentElement.getAttribute('data-theme')
   for (const tag of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
     const scheme = tag.content === BAR_COLOR.dark ? 'dark' : 'light'

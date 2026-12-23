@@ -435,6 +435,7 @@ export type AdminView = {
   disk_bytes: number
   signup: boolean
   signup_flag: boolean
+  front_page: boolean
   admin_two_factor: boolean
   admins_flag: boolean
   version: string
@@ -549,6 +550,7 @@ export const api = {
   config: () =>
     request<{
       signup: boolean
+      front_page: boolean
       demo?: DemoAccount
       providers: Provider[]
       key_sign_in: boolean
@@ -572,6 +574,7 @@ export const api = {
     request<{ data: AuditEntry[]; more: boolean }>(`/api/orgs/${org}/audit${before ? `?before=${before}` : ''}`),
   admin: () => request<AdminView>('/api/admin'),
   setSignup: (signup: boolean) => send<{ signup: boolean }>('PATCH', '/api/admin/settings', { signup }),
+  setFrontPage: (on: boolean) => send<{ front_page: boolean }>('PATCH', '/api/admin/settings', { front_page: on }),
   setAdminTwoFactor: (on: boolean) =>
     send<{ admin_two_factor: boolean }>('PATCH', '/api/admin/settings', { admin_two_factor: on }),
   serverEvents: (kind: EventKind, before: number) =>

@@ -80,7 +80,7 @@ function Login() {
   ]
   return (
     <>
-      <SiteNav />
+      <SiteNav join={false} />
       <AuthPage
         title={mode === 'signup' ? 'Create your account' : 'Sign in'}
         intro={<p>Time tracking for Developers and Agents</p>}
