@@ -22,7 +22,7 @@ program with the website inside.
 - **Your week at a glance.** Time by day, project, language, editor and
   computer, with goals, streaks and a weekly email.
 - **AI next to your own work.** How much of your code AI wrote, and what your
-  Claude Code sessions would cost at list prices.
+  Claude Code and Codex sessions would cost at list prices.
 - **Teams.** A shared dashboard and ranking, with control over who sees what.
 - **A public side, if you want one.** A profile, a README badge, groups, and
   leaderboards for every country and language.

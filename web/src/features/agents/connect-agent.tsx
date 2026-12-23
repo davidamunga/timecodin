@@ -6,13 +6,17 @@ export function ConnectAgent({ open }: { open: boolean }) {
         TimeCodin uses the server address and API key you gave <code>timecodin login</code>. Only times, the project,
         the branch and token counts are sent, never your prompts or code.
       </p>
-      <h2>Claude Code</h2>
+      <h2>Claude Code and Codex</h2>
       <p>
-        Run this once. It adds three hooks to <code>~/.claude/settings.json</code> and keeps a backup of the old file.
+        Run this once. It adds a few hooks to the settings of each one it finds on your computer, and keeps a backup of
+        the old file.
       </p>
       <pre>
         <code>timecodin agent install</code>
       </pre>
+      <p>
+        In Codex, then type <code>/hooks</code> and trust TimeCodin’s. Codex skips new hooks until you do.
+      </p>
       <p>
         <code>timecodin agent status</code> shows what is set up and anything that went wrong;{' '}
         <code>timecodin agent uninstall</code> takes the hooks out again.

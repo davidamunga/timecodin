@@ -92,7 +92,7 @@ func usage() {
   timecodin heartbeat -entity <file> [-write] called by editor plugins
   timecodin today [-json]                    today's coding time
   timecodin private [on|off] [folder]        keep a project's name on this computer
-  timecodin agent install|uninstall|status   track Claude Code sessions
+  timecodin agent install|uninstall|status   track Claude Code and Codex sessions
   timecodin hook <agent>                     called by an agent's hooks (JSON on stdin)`)
 }
 
