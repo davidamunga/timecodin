@@ -1,6 +1,6 @@
 {
   "name": "timecodin",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "description": "The version of everything TimeCodin releases. Changesets changes it; see docs/releasing.md.",
   "license": "AGPL-3.0-only",
