@@ -64,7 +64,7 @@ export function GroupPage({ slug, days, onDays }: Props) {
           !group.private && <CopyButton label="Copy link" text={`${window.location.origin}/groups/${group.slug}`} />
         }
       >
-        {group.description}
+        {group.description && <bdi>{group.description}</bdi>}
       </Masthead>
       {member ? (
         <GetCounted place={group.name} />

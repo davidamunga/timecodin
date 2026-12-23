@@ -103,14 +103,10 @@ export function SelectField<T extends string>({
       >
         {options.map((o) => (
           <SelectItem key={o.value} id={o.value} textValue={o.label}>
-            {o.icon ? (
-              <span className="with-logo">
-                {o.icon}
-                {o.label}
-              </span>
-            ) : (
-              o.label
-            )}
+            <span className="min-w-0 truncate">
+              {o.icon}
+              {o.label}
+            </span>
           </SelectItem>
         ))}
       </Select>

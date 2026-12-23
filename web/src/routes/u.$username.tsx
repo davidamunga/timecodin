@@ -110,7 +110,7 @@ function Who({ p }: { p: PublicProfile }) {
   const facts = [
     p.display_name && p.username,
     p.level && `Level ${p.level.level}`,
-    p.streak && p.streak.current > 1 && `${p.streak.current}-day streak`,
+    p.streak && p.streak.current > 1 && `${p.streak.current.toLocaleString()}-day streak`,
   ].filter(Boolean)
   return (
     <>
@@ -125,7 +125,11 @@ function Who({ p }: { p: PublicProfile }) {
           {facts.join(' · ')}
         </p>
       )}
-      {p.bio && <p className="public-bio">{p.bio}</p>}
+      {p.bio && (
+        <p className="public-bio">
+          <bdi>{p.bio}</bdi>
+        </p>
+      )}
     </>
   )
 }

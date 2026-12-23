@@ -57,14 +57,18 @@ function RowAbout({ row: r }: { row: Ranked }) {
   return (
     <span className="row-sub row-about">
       {r.country && (
-        <BoardLink country={r.country}>
-          <Country code={r.country} />
-        </BoardLink>
+        <span>
+          <BoardLink country={r.country}>
+            <Country code={r.country} />
+          </BoardLink>
+        </span>
       )}
       {r.languages.map((l) => (
-        <BoardLink key={l} language={boardSlug(l)}>
-          <Language name={l} />
-        </BoardLink>
+        <span key={l}>
+          <BoardLink language={boardSlug(l)}>
+            <Language name={l} />
+          </BoardLink>
+        </span>
       ))}
     </span>
   )

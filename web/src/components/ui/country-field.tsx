@@ -52,7 +52,7 @@ export function CountryField({ label, value, onChange, none }: Props) {
       }}
       leadingIcon={value ? flagIcon(value) : Globe}
       emptyMessage="No country by that name"
-      className="country-field"
+      className="country-field [&_input]:text-ellipsis"
     >
       {(c) => (
         <ComboBoxItem id={c.value} textValue={c.label}>

@@ -23,7 +23,11 @@ export function GroupWelcome({ group: g, next, children }: { group: Group; next:
           <bdi>{g.name}</bdi>
           <Brace side="right" />
         </h1>
-        {g.description && <p className="lede">{g.description}</p>}
+        {g.description && (
+          <p className="lede">
+            <bdi>{g.description}</bdi>
+          </p>
+        )}
         <p className="muted small">
           {g.private ? 'Private' : 'Public'} group · {plural(g.member_count, 'member')}
         </p>
