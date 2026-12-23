@@ -591,6 +591,7 @@ export const api = {
   newRecoveryCodes: (code: string) => send<{ recovery_codes: string[] }>('POST', '/api/account/2fa/recovery', { code }),
   register: (body: { username: string; password: string }) =>
     send<{ username: string; api_key: string }>('POST', '/api/auth/register', body),
+  firstVisit: (token: string) => send<{ username?: string; challenge?: string }>('POST', '/api/auth/start', { token }),
   logout: () => send('POST', '/api/auth/logout'),
   // account
   account: () =>

@@ -15,8 +15,10 @@ import { Route as ForgotRouteImport } from './routes/forgot'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NewRouteImport } from './routes/new'
 import { Route as ResetRouteImport } from './routes/reset'
+import { Route as StartRouteImport } from './routes/start'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as VerifyRouteImport } from './routes/verify'
+import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as GroupsGroupRouteImport } from './routes/groups.$group'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
 import { Route as LeaderboardIndexRouteImport } from './routes/leaderboard.index'
@@ -69,6 +71,11 @@ const ResetRoute = ResetRouteImport.update({
   path: '/reset',
   getParentRoute: () => rootRouteImport,
 } as any)
+const StartRoute = StartRouteImport.update({
+  id: '/start',
+  path: '/start',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UnsubscribeRoute = UnsubscribeRouteImport.update({
   id: '/unsubscribe',
   path: '/unsubscribe',
@@ -77,6 +84,11 @@ const UnsubscribeRoute = UnsubscribeRouteImport.update({
 const VerifyRoute = VerifyRouteImport.update({
   id: '/verify',
   path: '/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeRoute = WelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GroupsGroupRoute = GroupsGroupRouteImport.update({
@@ -192,8 +204,10 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
   '/reset': typeof ResetRoute
+  '/start': typeof StartRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/verify': typeof VerifyRoute
+  '/welcome': typeof WelcomeRoute
   '/groups/$group': typeof GroupsGroupRoute
   '/join/$token': typeof JoinTokenRoute
   '/leaderboard/$': typeof LeaderboardSplatRoute
@@ -223,8 +237,10 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
   '/reset': typeof ResetRoute
+  '/start': typeof StartRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/verify': typeof VerifyRoute
+  '/welcome': typeof WelcomeRoute
   '/groups/$group': typeof GroupsGroupRoute
   '/join/$token': typeof JoinTokenRoute
   '/leaderboard/$': typeof LeaderboardSplatRoute
@@ -254,8 +270,10 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
   '/reset': typeof ResetRoute
+  '/start': typeof StartRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/verify': typeof VerifyRoute
+  '/welcome': typeof WelcomeRoute
   '/groups/$group': typeof GroupsGroupRoute
   '/join/$token': typeof JoinTokenRoute
   '/leaderboard/$': typeof LeaderboardSplatRoute
@@ -287,8 +305,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/new'
     | '/reset'
+    | '/start'
     | '/unsubscribe'
     | '/verify'
+    | '/welcome'
     | '/groups/$group'
     | '/join/$token'
     | '/leaderboard/$'
@@ -318,8 +338,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/new'
     | '/reset'
+    | '/start'
     | '/unsubscribe'
     | '/verify'
+    | '/welcome'
     | '/groups/$group'
     | '/join/$token'
     | '/leaderboard/$'
@@ -348,8 +370,10 @@ export interface FileRouteTypes {
     | '/login'
     | '/new'
     | '/reset'
+    | '/start'
     | '/unsubscribe'
     | '/verify'
+    | '/welcome'
     | '/groups/$group'
     | '/join/$token'
     | '/leaderboard/$'
@@ -380,8 +404,10 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   NewRoute: typeof NewRoute
   ResetRoute: typeof ResetRoute
+  StartRoute: typeof StartRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
   VerifyRoute: typeof VerifyRoute
+  WelcomeRoute: typeof WelcomeRoute
   GroupsGroupRoute: typeof GroupsGroupRoute
   JoinTokenRoute: typeof JoinTokenRoute
   LeaderboardSplatRoute: typeof LeaderboardSplatRoute
@@ -436,6 +462,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/start': {
+      id: '/start'
+      path: '/start'
+      fullPath: '/start'
+      preLoaderRoute: typeof StartRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/unsubscribe': {
       id: '/unsubscribe'
       path: '/unsubscribe'
@@ -448,6 +481,13 @@ declare module '@tanstack/react-router' {
       path: '/verify'
       fullPath: '/verify'
       preLoaderRoute: typeof VerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/welcome': {
+      id: '/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/groups/$group': {
@@ -641,8 +681,10 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   NewRoute: NewRoute,
   ResetRoute: ResetRoute,
+  StartRoute: StartRoute,
   UnsubscribeRoute: UnsubscribeRoute,
   VerifyRoute: VerifyRoute,
+  WelcomeRoute: WelcomeRoute,
   GroupsGroupRoute: GroupsGroupRoute,
   JoinTokenRoute: JoinTokenRoute,
   LeaderboardSplatRoute: LeaderboardSplatRoute,

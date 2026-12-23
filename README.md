@@ -11,10 +11,30 @@ a server with Postgres. The extension is on the
 
 ## Quick start
 
-Download the program for your computer from the
-[releases](https://github.com/davidamunga/timecodin/releases) and run
-`./timecodin serve`, or use [Docker](#docker). For a server of your own, follow
-the [server guide](docs/self-hosting.md). To build it from source instead:
+**On timecodin.com:** [sign up](https://timecodin.com/login). Three short steps
+take you from there to your first tracked minute.
+
+**On your own computer,** with nothing sent anywhere else. For Mac and Linux:
+
+```bash
+curl -fsSL https://timecodin.com/install.sh | TIMECODIN_LOCAL=1 sh
+```
+
+For Windows, in PowerShell:
+
+```powershell
+$env:TIMECODIN_LOCAL = 1; irm https://timecodin.com/install.ps1 | iex
+```
+
+It installs the program and the editor extension, starts TimeCodin, connects
+this computer to it and opens it in your browser, where you choose a password.
+It runs until you close that window; `timecodin serve` starts it again. While
+it is off, your editors keep your time and send it later.
+
+**On a server,** for yourself or a team: follow the
+[server guide](docs/self-hosting.md), or use [Docker](#docker).
+
+**From source:**
 
 ```bash
 cd web && pnpm install && pnpm build && cd ..
@@ -22,9 +42,11 @@ go build -o timecodin ./cmd/timecodin
 ./timecodin serve
 ```
 
-On a new database, `serve` creates a user and prints its API key. Open
-http://127.0.0.1:8080 and sign in with that key. To use a password,
-set one on the **Account** page.
+On a new database, `serve` creates a user and prints a link that signs you in
+once and helps you set up. Until that user has a password or another way to
+sign in, every start prints a new link. Started in a terminal on your own
+computer, it also opens the link, and connects the computer if
+`~/.timecodin/config` doesn't exist yet and the database is in its usual place.
 
 To try it with sample data first:
 
@@ -71,9 +93,9 @@ program with `go install github.com/davidamunga/timecodin/cmd/timecodin@latest`.
 Then run `timecodin login -server <address>`, and pick "Install from VSIX" in the
 editor's Extensions menu.
 
-On a fresh private server, nobody has a password yet: use
-`timecodin login -paste` with the key the server printed when it first started,
-or set a password on your account page first.
+On a fresh private server, nobody has a password yet: open the link the server
+printed when it started and choose one, or use `timecodin login -paste` with the
+key it printed the first time.
 
 The address and key are saved in `~/.timecodin/config`, which is separate from
 any WakaTime setup.

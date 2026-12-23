@@ -11,6 +11,7 @@ Windows PowerShell and PowerShell 7, and changes the user's PATH.
 import hashlib
 import http.server
 import io
+import json
 import os
 import pathlib
 import platform
@@ -114,7 +115,9 @@ def check(shell, script, home, address, files, archive, good):
     else:
         (tools / "code").write_text(f'#!/bin/sh\necho "$@" >> "{called}"\n')
         (tools / "code").chmod(0o755)
-    env = dict(os.environ, HOME=str(home), USERPROFILE=str(home), HOMEDRIVE=home.drive, HOMEPATH=str(home)[len(home.drive):], SHELL="/bin/zsh", PATH=str(tools) + os.pathsep + os.environ["PATH"])
+    # A TimeCodin this computer has already is not the new user's.
+    others = [d for d in os.environ["PATH"].split(os.pathsep) if not (pathlib.Path(d) / EXE).exists()]
+    env = dict(os.environ, HOME=str(home), USERPROFILE=str(home), HOMEDRIVE=home.drive, HOMEPATH=str(home)[len(home.drive):], SHELL="/bin/zsh", PATH=os.pathsep.join([str(tools), *others]))
     env.pop("ZDOTDIR", None)
     program = home / ".timecodin" / "bin" / EXE
 
@@ -156,11 +159,69 @@ def check(shell, script, home, address, files, archive, good):
         rc = (home / ".zshrc").read_text()
         assert rc.count(".timecodin/bin") == 1, rc
 
+    # Keeping everything on this computer: nothing to sign in to.
+    env["TIMECODIN_LOCAL"] = "1"
+    r, out = run()
+    del env["TIMECODIN_LOCAL"]
+    assert r.returncode == 0 and "Now start it:" in out and "serve" in out and "login -server" not in out, out
+
+    if not WINDOWS:
+        start_here(shell, script, home, dict(env, TIMECODIN_LOCAL="1"))
+
     # A release from before the extension was included still installs.
     files["SHA256SUMS"] = b"".join(x for x in good.splitlines(True) if b"vsix" not in x)
     r, out = run()
     files["SHA256SUMS"] = good
     assert r.returncode == 0 and "extension" not in out, out
+
+
+def start_here(shell, script, home, env):
+    """In a terminal, the local install starts the server, connects this
+    computer to it and opens the link that signs in."""
+    import pty
+    import signal
+
+    opened = home / "opened.txt"
+    for name in ("open", "xdg-open"):
+        (home / "tools" / name).write_text(f'#!/bin/sh\necho "$1" >> "{opened}"\n')
+        (home / "tools" / name).chmod(0o755)
+    file = home / "install.sh"
+    file.write_text(script)
+    address = f"127.0.0.1:{free_port()}"
+    for name in [n for n in env if n.startswith("TIMECODIN_") and n != "TIMECODIN_LOCAL"] + ["SSH_CONNECTION"]:
+        env.pop(name, None)
+    env.update(TIMECODIN_ADDR=address, TIMECODIN_UPDATE_CHECK="false")
+    pid, terminal = pty.fork()
+    if pid == 0:
+        os.execvpe("sh", ["sh", "-c", f'cat "{file}" | {shell[0]}'], env)
+    out = []
+
+    def read():
+        try:
+            while part := os.read(terminal, 4096):
+                out.append(part)
+        except OSError:
+            pass  # the terminal closed
+
+    threading.Thread(target=read, daemon=True).start()
+    try:
+        for _ in range(300):
+            if opened.exists() and opened.read_text().endswith("\n"):
+                break
+            time.sleep(0.1)
+        said = b"".join(out).decode(errors="replace")
+        assert opened.exists(), said
+        link = opened.read_text().strip()
+        assert link.startswith(f"http://{address}/start#token="), link
+        body = json.dumps({"token": link.split("token=")[1]}).encode()
+        ask = urllib.request.Request(f"http://{address}/api/auth/start", body, {"Content-Type": "application/json"})
+        assert urllib.request.urlopen(ask).status == 200, said
+        config = (home / ".timecodin" / "config").read_text()
+        assert f"http://{address}/api/v1" in config, config
+    finally:
+        os.killpg(pid, signal.SIGINT)  # as Ctrl-C does
+        os.waitpid(pid, 0)
+        os.close(terminal)
 
 
 if __name__ == "__main__":

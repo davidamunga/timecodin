@@ -166,21 +166,29 @@ func serve(args []string) error {
 		}
 	}
 
-	// Local-first: on a fresh database, create a default user and print the
-	// key so a single-user install works immediately.
+	// Local-first: a fresh database gets a user, and a link that signs in to
+	// it, so a single-user install works immediately.
 	// A demo instance is for visitors, so it skips this.
-	if n, err := st.UserCount(context.Background()); err == nil && n == 0 && !*demoMode {
+	base := strings.TrimRight(*publicURL, "/")
+	if base == "" {
+		base = "http://" + publicAddr(*addr)
+	}
+	var first firstRun
+	if !*demoMode {
 		name := defaultUsername()
 		if len(adminList) > 0 && store.ValidSlug(adminList[0]) {
 			name = adminList[0]
 		}
-		u, key, err := st.CreateUser(context.Background(), name)
-		if err != nil {
+		if first, err = beginFirstRun(context.Background(), st, name, base); err != nil {
 			return err
 		}
-		fmt.Printf("\nCreated user %q. API key: %s\n", u.Username, key)
-		fmt.Printf("To sign in to the dashboard with a password, set one on this machine:\n\n  timecodin user password %s\n\n", u.Username)
-		fmt.Printf("Connect this computer with the command below, and paste the key when it asks:\n\n  timecodin login -server http://%s -paste\n\n", publicAddr(*addr))
+	}
+	// Someone who starts TimeCodin on their own computer means to track it.
+	ownComputer := first.key != "" && loopbackAddr(*addr) && ownScreen()
+	if ownComputer && *dbPath == defaultDB() {
+		if err := first.connectHere(context.Background(), st, base); err != nil {
+			log.Warn("could not connect this computer", "err", err)
+		}
 	}
 
 	// A private instance (no open signup) may forward to its own network, such
@@ -193,6 +201,7 @@ func serve(args []string) error {
 			cfg.BackupDirs = []string{*backups}
 		}
 	}
+	cfg.FirstVisit = first.visit
 	cfg.Version, cfg.UpdateCommand, cfg.ReleaseRepo = version, updateCommand(), updateRepo()
 	// A build of one's own has no version to compare.
 	if *updateCheck && version != "dev" {
@@ -295,8 +304,13 @@ func serve(args []string) error {
 		defer cancel()
 		srv.Shutdown(shutdown)
 	}()
+	ln, err := net.Listen("tcp", *addr)
+	if err != nil {
+		return err
+	}
 	log.Info("listening", "addr", *addr, "db", *dbPath)
-	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	first.print(base, ownComputer && openBrowser(first.link) == nil)
+	if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil

@@ -309,6 +309,23 @@ pre { font-size: 0.75rem; line-height: 1.7; }
 .auth-form.wide { width: min(100%, 28rem); }
 .auth-form .wordmark { justify-self: center; font-size: 1.24rem; gap: 0.55rem; }
 .auth-form .wordmark-mark { width: 30px; height: 30px; }
+.auth-head h1:focus { outline: none; }
+/* Setup wizard: one line for each step, filled as it is done. */
+.wizard-steps { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin: 0 0 0.75rem; padding: 0; }
+.wizard-steps li { display: flex; align-items: center; gap: 0.35em; padding-top: 0.55rem; border-top: 2px solid var(--rule); color: var(--ink-3); font-size: var(--step--1); }
+.wizard-steps li:is([data-done], [aria-current]) { border-color: var(--accent); }
+.wizard-steps li[aria-current] { color: var(--ink); font-weight: 600; }
+.wizard-list { list-style: decimal; margin: 0; padding-inline-start: 1.3rem; color: var(--ink-2); }
+.wizard-list li { padding: 0.2rem 0; }
+.wizard-waiting { display: flex; align-items: baseline; gap: 0.7rem; margin: 0; color: var(--ink-2); }
+.wizard-waiting i { flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--accent); animation: breathe 1.8s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .wizard-waiting i { animation: none; } }
+.wizard-more { color: var(--ink-3); font-size: var(--step--1); }
+.wizard-more summary { cursor: pointer; }
+.wizard-more[open] summary { margin-bottom: 0.6rem; }
+.wizard-more a { text-decoration: underline; text-underline-offset: 3px; }
+.auth .country-field { width: 100%; }
 .auth-head { text-align: center; display: grid; gap: 0.4rem; }
 .auth-head h1 { font: 600 var(--step-3) / 1.1 var(--text); letter-spacing: -0.025em; }
 .auth-head p { color: var(--ink-3); }

@@ -1,6 +1,8 @@
 import { type ReactNode, useId } from 'react'
 import { Wordmark } from '../logo'
 
+const focus = (el: HTMLElement | null) => el?.focus()
+
 /** The one-column page used before signing in and for links from email. */
 export function AuthPage({
   title,
@@ -8,12 +10,18 @@ export function AuthPage({
   wide,
   children,
   after,
+  above,
+  focusTitle,
 }: {
   title?: ReactNode
   intro?: ReactNode
   wide?: boolean
   children?: ReactNode
   after?: ReactNode
+  /** Between the logo and the title. */
+  above?: ReactNode
+  /** Moves the keyboard and screen readers to the title when it appears. */
+  focusTitle?: boolean
 }) {
   const titleId = useId()
   return (
@@ -22,9 +30,12 @@ export function AuthPage({
         <span className="wordmark" role="img" aria-label="TimeCodin">
           <Wordmark />
         </span>
+        {above}
         {title && (
           <div className="auth-head">
-            <h1 id={titleId}>{title}</h1>
+            <h1 id={titleId} {...(focusTitle && { tabIndex: -1, ref: focus })}>
+              {title}
+            </h1>
             {intro}
           </div>
         )}
