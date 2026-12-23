@@ -7,6 +7,7 @@ import { CopyButton } from '../../components/ui/copy-button'
 import { FormError } from '../../components/ui/feedback'
 import { useAction } from '../../hooks/use-action'
 import { type AdminUser, api } from '../../lib/api'
+import { ask } from '../../lib/ask'
 import { at } from '../../lib/format'
 import { adminQuery, keys } from '../../lib/queries'
 
@@ -95,6 +96,15 @@ function Choices({ user: u, onStep }: { user: AdminUser; onStep: (s: Step) => vo
   const board = useAction(() => api.adminLeaderboard(u.id, !u.off_leaderboard), {
     refresh: [adminQuery.queryKey, keys.leaderboard],
   })
+  const turnOff = async () => {
+    const sure = await ask({
+      title: `Turn off two-factor sign-in for ${u.username}?`,
+      about: 'Do this only if they lost their phone and recovery codes.',
+      yes: 'Turn off',
+      danger: true,
+    })
+    if (sure) reset.run()
+  }
   return (
     <>
       <div className="inline-form">
@@ -121,11 +131,7 @@ function Choices({ user: u, onStep }: { user: AdminUser; onStep: (s: Step) => vo
             size="small"
             aria-label={`Turn off 2FA for ${u.username}`}
             disabled={reset.busy}
-            onClick={() =>
-              window.confirm(
-                `Turn off two-factor sign-in for ${u.username}? Do this only if they lost their phone and recovery codes.`,
-              ) && reset.run()
-            }
+            onClick={turnOff}
           >
             Turn off 2FA
           </LinkButton>

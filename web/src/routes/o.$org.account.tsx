@@ -55,35 +55,42 @@ function Account() {
       >
         Signed in as <b>{me.username}</b>.{me.admin && ' You run this server.'}
       </Masthead>
+      <nav className="part-links" aria-label="On this page">
+        {Object.entries(PARTS).map(([id, title]) => (
+          <a key={id} href={`#${id}`}>
+            {title}
+          </a>
+        ))}
+      </nav>
 
-      <Part title="Profile">
+      <Part of="profile">
         <AboutYou me={me} />
         <PublicProfile username={me.username} />
       </Part>
-      <Part title="Editor connection">
+      <Part of="editor">
         <Computers />
         <ApiKey hasPassword={hasPassword} />
         <ReadOnlyTokens />
       </Part>
-      <Part title="Goals and streak">
+      <Part of="goals">
         <GoalSettings />
       </Part>
-      <Part title="Projects and rules">
+      <Part of="projects">
         <ProjectRules />
       </Part>
-      <Part title="Manual time">
+      <Part of="manual">
         <ManualTime />
       </Part>
-      <Part title="Weekly digest">
+      <Part of="digest">
         <DigestSettings />
       </Part>
-      <Part title="Send time to another server">
+      <Part of="forward">
         <Forwarding />
       </Part>
-      <Part title="Your data">
+      <Part of="data">
         <YourData />
       </Part>
-      <Part title="Security">
+      <Part of="security">
         {account && (account.can_email || account.email.email || account.email.pending) && (
           <EmailSetting email={account.email} canEmail={account.can_email} bounced={account.bounced} />
         )}
@@ -101,10 +108,22 @@ function Account() {
   )
 }
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+const PARTS = {
+  profile: 'Profile',
+  editor: 'Editor connection',
+  goals: 'Goals and streak',
+  projects: 'Projects and rules',
+  manual: 'Manual time',
+  digest: 'Weekly digest',
+  forward: 'Send time to another server',
+  data: 'Your data',
+  security: 'Security',
+}
+
+function Part({ of, children }: { of: keyof typeof PARTS; children: ReactNode }) {
   return (
-    <section className="section">
-      <SectionHead title={title} />
+    <section className="section" id={of}>
+      <SectionHead title={PARTS[of]} />
       {children}
     </section>
   )

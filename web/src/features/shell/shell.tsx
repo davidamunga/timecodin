@@ -9,10 +9,12 @@ import { Kbd } from '@/components/base/kbd/kbd'
 import { GitHubLink } from '../../components/github'
 import { Wordmark } from '../../components/logo'
 import { PersonAvatar } from '../../components/person-avatar'
+import { SkipLink } from '../../components/skip-link'
 import { SourceNote } from '../../components/source-note'
 import { api, type OrgListItem } from '../../lib/api'
 import { cycleTheme, setHelp, setPalette, ui } from '../../lib/store'
 import { HelpSheet } from './help-sheet'
+import { InShell } from './in-shell'
 import { OrgSwitcher } from './org-switcher'
 import { Palette } from './palette'
 import { SectionNav } from './section-nav'
@@ -69,6 +71,7 @@ export function Shell({
 
   return (
     <div className="app">
+      <SkipLink />
       <header className="top">
         <div className="top-bar">
           <Link to="/o/$org" params={params} className="wordmark" aria-label="TimeCodin, overview">
@@ -120,9 +123,8 @@ export function Shell({
         <SectionNav org={org} />
       </header>
 
-      {/* biome-ignore lint/correctness/useUniqueElementIds: the one page landmark, and the target of the skip link */}
-      <main className="stage" id="main">
-        {children}
+      <main className="stage">
+        <InShell value>{children}</InShell>
       </main>
       <SourceNote />
 

@@ -1,4 +1,5 @@
 import { BracedTotal } from '../../components/braced-total'
+import { Hint } from '../../components/ui/hint'
 import { money, spendNote } from '../../lib/agents'
 import type { Item, Spend, Summaries } from '../../lib/api'
 import { daysCoded, duration, percentChange } from '../../lib/format'
@@ -59,36 +60,38 @@ export function Hero({
           </>
         )}
       </h1>
-      <p className="ov-story">
-        {total === 0 ? (
-          'No time recorded.'
-        ) : (
-          <>
-            {average && `About ${duration(s.daily_average_secs)} a day`}
-            {(project || language) && (average ? ', most of it' : 'Most of it')}
-            {project && (
-              <>
-                {' '}
-                on <b>{project.name}</b>
-              </>
-            )}
-            {language && (
-              <>
-                {' '}
-                in <b>{language.name}</b>
-              </>
-            )}
-            {(average || project || language) && '.'}
-          </>
-        )}
-      </p>
-      <p className="ov-ai">
-        {spend && spend.total > 0 && (
-          <span title={spendNote(spend.unpriced_tokens)}>
-            <b className="num">{money(spend.total)}</b> on AI.
-          </span>
-        )}
-      </p>
+      <div className="ov-words">
+        <p className="ov-story">
+          {total === 0 ? (
+            'No time recorded.'
+          ) : (
+            <>
+              {average && `About ${duration(s.daily_average_secs)} a day`}
+              {(project || language) && (average ? ', most of it' : 'Most of it')}
+              {project && (
+                <>
+                  {' '}
+                  on <b>{project.name}</b>
+                </>
+              )}
+              {language && (
+                <>
+                  {' '}
+                  in <b>{language.name}</b>
+                </>
+              )}
+              {(average || project || language) && '.'}
+            </>
+          )}
+        </p>
+        <p className="ov-ai">
+          {spend && spend.total > 0 && (
+            <Hint text={spendNote(spend.unpriced_tokens)}>
+              <b className="num">{money(spend.total)}</b> on AI
+            </Hint>
+          )}
+        </p>
+      </div>
     </section>
   )
 }
