@@ -62,7 +62,8 @@ export function FrontPage({ signup }: { signup: boolean }) {
           </Fact>
           <Fact title="Works where you work">
             <p>
-              VS Code, Cursor, Windsurf, VSCodium and Claude Code. Other editors connect through their WakaTime plugin.
+              VS Code, Cursor, Windsurf, VSCodium, Claude Code and Codex. Other editors connect through their WakaTime
+              plugin.
             </p>
           </Fact>
           <Fact title="Your code stays with you">

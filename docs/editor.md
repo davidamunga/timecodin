@@ -4,7 +4,7 @@
 - [Install by hand](#install-by-hand)
 - [Projects and time](#projects-and-time)
 - [Keep a project private](#keep-a-project-private)
-- [Track Claude Code](#track-claude-code)
+- [Track Claude Code and Codex](#track-claude-code-and-codex)
 - [Use WakaTime’s plugins](#use-wakatimes-plugins)
 - [Send a copy elsewhere](#send-a-copy-elsewhere)
 - [Commands](#commands)
@@ -99,7 +99,7 @@ your computer.
   `timecodin private on -name quiet-harbor-41`.
 - Time that was sent before keeps the real name.
 - If you move or rename the folder, run it again there.
-- It covers TimeCodin's extension and Claude Code, not WakaTime's plugins.
+- It covers TimeCodin's extension, Claude Code and Codex, not WakaTime's plugins.
 
 **To hide only file names, in every project,** add this to
 `~/.timecodin/config`, or turn on `timecodin.hideFileNames` in the editor:
@@ -112,15 +112,25 @@ hide_file_names = true
 The server then gets `HIDDEN.go` in place of the path. The project, language and
 branch are still sent.
 
-## Track Claude Code
+## Track Claude Code and Codex
 
 ```bash
 timecodin agent install
 ```
 
-This tracks your Claude Code sessions, and what their tokens would cost at list
-prices. `timecodin agent status` says whether it is on, and
-`timecodin agent uninstall` stops it.
+This sets up the agents it finds on your computer. It tracks their sessions, and
+what their tokens would cost at list prices. Your prompts and code are never
+sent.
+
+**In Codex, one more step:** type `/hooks` and trust TimeCodin's hooks. Codex
+skips new hooks until you do. You need a version of Codex that has `/hooks`.
+
+- To set up only one, name it: `timecodin agent install codex`, or
+  `claude-code`.
+- `timecodin agent status` says what is set up, and `timecodin agent uninstall`
+  stops it.
+- When Codex hands work to helper agents, the time counts, but the helpers'
+  tokens are not included.
 
 ## Use WakaTime's plugins
 
@@ -147,7 +157,7 @@ machines behind it.
 | `timecodin login` | Connects this computer through the browser. `-server` names the server, and `-paste` asks for a key instead. |
 | `timecodin today` | Prints today's coding time. Add `-json` for status bars. |
 | `timecodin private on` | Keeps this folder's project name on your computer. `off` undoes it. |
-| `timecodin agent install` | Tracks Claude Code. `uninstall` stops it, and `status` says whether it is on. |
+| `timecodin agent install` | Tracks Claude Code and Codex. `uninstall` stops it, and `status` says what is set up. |
 | `timecodin heartbeat -entity <file>` | Sends one heartbeat. Editor extensions run this. |
 
 **On a server**

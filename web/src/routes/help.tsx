@@ -39,7 +39,8 @@ function Help() {
         </Question>
         <Question q="Does it track AI agents?">
           <p>
-            Yes, Claude Code. Run <code>timecodin agent install</code> once. Your prompts and code are never sent.
+            Yes, Claude Code and Codex. Run <code>timecodin agent install</code> once. In Codex, then type{' '}
+            <code>/hooks</code> and trust TimeCodin’s. Your prompts and code are never sent.
           </p>
         </Question>
       </section>

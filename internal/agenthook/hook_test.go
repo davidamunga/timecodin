@@ -118,11 +118,13 @@ func TestSendQueuesWhenDown(t *testing.T) {
 func TestInstallKeepsOtherSettings(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	write(t, path, `{"model":"opus","hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}`)
-	cmd := HookCommand("/opt/dev log/timecodin", "claude-code")
-	if added, err := Install(path, cmd); err != nil || !added {
+	const exe = "/opt/dev log/timecodin"
+	tool := Tools()[0]
+	tool.Settings = path
+	if added, err := tool.Install(exe); err != nil || !added {
 		t.Fatal(added, err)
 	}
-	if added, _ := Install(path, cmd); added {
+	if added, _ := tool.Install(exe); added {
 		t.Fatal("installed twice")
 	}
 	b, _ := os.ReadFile(path)
@@ -132,7 +134,7 @@ func TestInstallKeepsOtherSettings(t *testing.T) {
 	if _, err := os.Stat(path + ".bak"); err != nil {
 		t.Fatal("no backup")
 	}
-	if removed, err := Uninstall(path); err != nil || !removed {
+	if removed, err := tool.Uninstall(); err != nil || !removed {
 		t.Fatal(removed, err)
 	}
 	b, _ = os.ReadFile(path)
@@ -140,7 +142,7 @@ func TestInstallKeepsOtherSettings(t *testing.T) {
 		t.Fatalf("after uninstall: %s", b)
 	}
 	write(t, path, `{not json`)
-	if _, err := Install(path, cmd); err == nil {
+	if _, err := tool.Install(exe); err == nil {
 		t.Fatal("broken settings were overwritten")
 	}
 }

@@ -12,7 +12,7 @@ There are four, and each reaches only its own part:
 | Way in | Who uses it | What it can do |
 | --- | --- | --- |
 | Browser sign-in | People | Everything they are allowed |
-| API key | Editors, `timecodin`, Claude Code, WakaTime's plugins | Send time, and read it through the WakaTime routes. Nothing else |
+| API key | Editors, `timecodin`, Claude Code, Codex, WakaTime's plugins | Send time, and read it through the WakaTime routes. Nothing else |
 | Read-only token | Scripts and dashboards | Read. Never changes anything |
 | Metrics token | Prometheus and similar | Read `/metrics` |
 

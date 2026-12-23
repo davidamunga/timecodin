@@ -1,7 +1,7 @@
 // Package agenthook turns a coding agent's hook calls into timecodin agent
 // events. Agents run `timecodin hook <agent>` and pass a JSON object on stdin;
-// the fields Claude Code sends are understood, and similar shapes from other
-// agents work too. Prompt text is never read or sent: only times, the
+// the fields Claude Code and Codex send are understood, and similar shapes
+// from other agents work too. Prompt text is never read or sent: only times, the
 // project, the branch, tool counts and token counts.
 package agenthook
 
@@ -26,6 +26,7 @@ import (
 // Input is the part of a hook's stdin that TimeCodin reads.
 type Input struct {
 	SessionID      string   `json:"session_id"`
+	AgentID        string   `json:"agent_id"`
 	ConversationID string   `json:"conversation_id"`
 	HookEventName  string   `json:"hook_event_name"`
 	Cwd            string   `json:"cwd"`
@@ -54,10 +55,10 @@ type Event struct {
 	Usage   map[string]Usage `json:"usage,omitempty"`
 }
 
-// kinds maps hook event names, from Claude Code and others, to TimeCodin's.
+// kinds maps hook event names, from Claude Code, Codex and others, to TimeCodin's.
 var kinds = map[string]string{
 	"userpromptsubmit": "prompt", "beforesubmitprompt": "prompt", "prompt": "prompt",
-	"stop": "stop", "subagentstop": "", "afteragentresponse": "stop",
+	"stop": "stop", "subagentstop": "", "afteragentresponse": "stop", "interrupt": "stop",
 	"sessionend": "end", "end": "end",
 	"posttooluse": "tool", "pretooluse": "", "tool": "tool",
 }
@@ -67,6 +68,11 @@ var kinds = map[string]string{
 func Build(agent string, in Input, now time.Time) (Event, bool) {
 	kind, known := kinds[strings.ToLower(in.HookEventName)]
 	if !known || kind == "" {
+		return Event{}, false
+	}
+	// In Codex a helper agent shares its parent's session. Its prompt would end
+	// the parent's turn, which is still going.
+	if agent == "codex" && in.AgentID != "" {
 		return Event{}, false
 	}
 	session := in.SessionID
@@ -85,7 +91,11 @@ func Build(agent string, in Input, now time.Time) (Event, bool) {
 		e.Project, e.Branch = Project(dir)
 	}
 	if in.TranscriptPath != "" && kind != "tool" {
-		if tools, usage, err := ReadTranscript(in.TranscriptPath); err == nil {
+		read := ReadTranscript
+		if agent == "codex" {
+			read = ReadCodexSession
+		}
+		if tools, usage, err := read(in.TranscriptPath); err == nil {
 			e.Tools, e.Usage = &tools, usage
 		}
 	}

@@ -60,6 +60,12 @@ func TestPriceFor(t *testing.T) {
 			t.Errorf("%s has a price: %+v", model, p)
 		}
 	}
+	for model, input := range map[string]float64{"gpt-5.4": 2.5, "gpt-5.4-mini": 0.75, "gpt-5.4-2026-03-05": 2.5, "openai/gpt-6.2-sol": 2, "gpt-5.3-codex": 1.75,
+		"gpt-5.4-pro": 0, "gpt-6": 0, "gpt-6.4-sol": 0, "gpt-5.44": 0} {
+		if p, ok := priceFor(model); ok != (input > 0) || p.input != input {
+			t.Errorf("%s: %+v %v", model, p, ok)
+		}
+	}
 	c, _ := usageCost("claude-sonnet-5-5", store.AgentUsage{Input: 1e6, Output: 1e6, CacheWrite: 1e6, CacheRead: 1e6})
 	if math.Abs(c-(2+10+2.5+0.1)) > 1e-9 {
 		t.Errorf("cost %v", c)
