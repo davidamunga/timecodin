@@ -6,6 +6,7 @@ import {
   isValidElement,
   useContext,
   useId,
+  useRef,
   useLayoutEffect,
   useState,
 } from "react";
@@ -27,6 +28,7 @@ import { SpinnerGlyph } from "@/components/base/spinner/spinner";
 import { useDirection } from "@/components/foundations/direction/direction";
 import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
 import { cx, sortCx } from "@/utils/cx";
+import { useFocusOnReopen } from "@/utils/use-focus-on-reopen";
 
 /**
  * Modal — a centred dialog over a dimmed page, built on React Aria's
@@ -64,7 +66,7 @@ type IconComponent = ComponentType<{ className?: string; "aria-hidden"?: boolean
 export type ModalSize = "sm" | "md" | "lg" | "xl";
 
 const styles = sortCx({
-  overlay: "group/modal fixed inset-x-0 top-0 z-100 flex h-(--visual-viewport-height) items-center justify-center p-4 sm:p-6",
+  overlay: "group/modal fixed inset-x-0 top-0 z-100 flex h-(--visual-viewport-height) items-center justify-center p-4 sm:p-6 data-[exiting]:pointer-events-none",
   backdrop: [
     "absolute inset-0 bg-black/70",
     "transition-opacity duration-200 ease-out",
@@ -193,9 +195,12 @@ export interface ModalDialogProps {
 export function ModalDialog({ role, "aria-label": ariaLabel, className, children }: ModalDialogProps) {
   const descriptionId = useId();
   const [described, setDescribed] = useState(false);
+  const dialogRef = useRef<HTMLElement>(null);
+  useFocusOnReopen(!!useContext(OverlayTriggerStateContext)?.isOpen, dialogRef);
 
   return (
     <AriaDialog
+      ref={dialogRef}
       role={role}
       aria-label={ariaLabel}
       aria-describedby={described ? descriptionId : undefined}

@@ -4,7 +4,9 @@ import { HotkeysProvider } from '@tanstack/react-hotkeys'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
 import { type ReactNode, useEffect } from 'react'
+import { AskDialog } from '../components/ask-dialog'
 import { ConfirmGate } from '../components/confirm-gate'
+import { Crashed } from '../components/dead-end'
 import { queryClient } from '../lib/query'
 import { BAR_COLOR, syncBarColor } from '../lib/store'
 import appCss from '../styles.css?url'
@@ -31,9 +33,17 @@ export const Route = createRootRoute({
       })),
       { rel: 'stylesheet', href: appCss },
       { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+      { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      { rel: 'manifest', href: '/manifest.json' },
     ],
   }),
   component: RootComponent,
+  // This replaces the whole document, so it brings its own.
+  errorComponent: ({ error }) => (
+    <RootDocument>
+      <Crashed error={error} />
+    </RootDocument>
+  ),
 })
 
 function RootComponent() {
@@ -45,6 +55,7 @@ function RootComponent() {
         <HotkeysProvider defaultOptions={{ hotkey: { ignoreDefaultPrevented: true } }}>
           <Outlet />
           <ConfirmGate />
+          <AskDialog />
         </HotkeysProvider>
       </QueryClientProvider>
     </RootDocument>

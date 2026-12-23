@@ -13,7 +13,7 @@ export function AdminTwoFactor({ view: v }: { view: AdminView }) {
       title="Admins sign in with two steps"
       about="Someone who learns an admin’s password still can’t open this page. It stays closed to an admin until they turn on two-step sign-in or add a passkey."
     >
-      <SwitchField label="Admins sign in with two steps" checked={on} disabled={save.busy} onChange={save.run}>
+      <SwitchField label="Admins sign in with two steps" checked={on} onChange={save.run}>
         {on ? 'Required' : 'Not required'}
       </SwitchField>
       <FormError>{save.error}</FormError>

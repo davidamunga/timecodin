@@ -41,6 +41,7 @@ export function FolderList({
                     {actions && (
                       <CloseButton
                         size="2xs"
+                        className="relative after:absolute after:-inset-2 pointer-coarse:after:-inset-3"
                         aria-label={`Remove ${p} from ${f.name}`}
                         onClick={() => actions.onRemoveProject(f, p)}
                       />

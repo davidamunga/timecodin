@@ -8,6 +8,7 @@ import { FormError, LoadError } from '../../components/ui/feedback'
 import { Setting } from '../../components/ui/setting'
 import { useAction } from '../../hooks/use-action'
 import { type ApiToken, api } from '../../lib/api'
+import { ask } from '../../lib/ask'
 import { at } from '../../lib/format'
 import { tokensQuery } from '../../lib/queries'
 
@@ -65,7 +66,17 @@ function TokenList({ tokens }: { tokens: ApiToken[] }) {
               size="small"
               aria-label={`Revoke ${t.name}`}
               disabled={revoke.busy}
-              onClick={() => window.confirm(`Revoke “${t.name}”? Anything using it stops working.`) && revoke.run(t.id)}
+              onClick={async () => {
+                if (
+                  await ask({
+                    title: `Revoke “${t.name}”?`,
+                    about: 'Anything using it stops working.',
+                    yes: 'Revoke',
+                    danger: true,
+                  })
+                )
+                  revoke.run(t.id)
+              }}
             >
               Revoke
             </LinkButton>

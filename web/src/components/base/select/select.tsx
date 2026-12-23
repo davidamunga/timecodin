@@ -29,6 +29,7 @@ import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/
 import { ChevronDownSmall } from "@/components/foundations/icons/chevrons";
 import { cx } from "@/utils/cx";
 import { useDismissOnOutsidePress, useTriggerToggle } from "@/utils/use-dismiss-on-outside-press";
+import { useFocusOnReopen } from "@/utils/use-focus-on-reopen";
 
 /**
  * Figma source: Board UI → dashboard 1 dropdown triggers ("All prices" filter
@@ -90,6 +91,9 @@ export interface SelectProps<T extends object>
   ref?: Ref<HTMLDivElement>;
 }
 
+/** Where focus goes in the list: the chosen option, or else the first. */
+const OPTION = '[role="option"][aria-selected="true"], [role="listbox"]:not(:has([aria-selected="true"])) [role="option"]';
+
 export function Select<T extends object>({
   label,
   className,
@@ -117,6 +121,7 @@ export function Select<T extends object>({
   useDismissOnOutsidePress(isOpen, () => setIsOpen(false), [triggerRef, popoverRef]);
   // Pressing the trigger while open closes the popover instead of reopening
   const allowOpenChange = useTriggerToggle(isOpen, triggerRef);
+  useFocusOnReopen(isOpen, popoverRef, OPTION);
   const compact = variant === "compact";
 
   return (

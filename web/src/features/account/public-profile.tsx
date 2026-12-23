@@ -16,7 +16,7 @@ export function PublicProfile({ username }: { username: string }) {
     onSuccess: (p) => qc.setQueryData(profileQuery.queryKey, p),
     refresh: [keys.leaderboard, keys.groups, keys.public],
   })
-  const p = q.data && { ...q.data, ...save.pending }
+  const p = q.data && Object.assign({ ...q.data }, ...save.unsaved)
   const shared = !!p?.public
 
   return (

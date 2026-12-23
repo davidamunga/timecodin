@@ -64,7 +64,7 @@ export function AgentFacts({ r, team }: { r: AgentReport; team: boolean }) {
       <Stat
         name="API cost"
         note={t.unpriced_tokens > 0 ? `+ ${tokens(t.unpriced_tokens)} unpriced` : 'at list prices'}
-        title="What the tokens would cost at list API prices. On a subscription you pay a flat fee instead."
+        hint="What the tokens would cost at list API prices. On a subscription you pay a flat fee instead."
       >
         {money(t.cost)}
       </Stat>

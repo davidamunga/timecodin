@@ -10,6 +10,7 @@ import { type FolderDraft, NewFolder } from '../features/org/new-folder'
 import { ProjectPicker } from '../features/org/project-picker'
 import { useOptimistic } from '../hooks/use-optimistic'
 import { useOrg } from '../hooks/use-org'
+import { ask } from '../lib/ask'
 import { foldersCollection } from '../lib/collections'
 import { foldersQuery } from '../lib/queries'
 
@@ -44,9 +45,14 @@ function Folders() {
   }
   const actions: FolderActions = {
     onTarget: setTarget,
-    onDelete: (f) => {
-      if (window.confirm(`Delete the folder “${f.name}”? Its projects stay; they just become unfiled.`))
-        void track(folders.delete(f.id))
+    onDelete: async (f) => {
+      const sure = await ask({
+        title: `Delete the folder “${f.name}”?`,
+        about: 'Its projects stay; they just become unfiled.',
+        yes: 'Delete folder',
+        danger: true,
+      })
+      if (sure) void track(folders.delete(f.id))
     },
     onRemoveProject: (f, project) =>
       void track(

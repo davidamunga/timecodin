@@ -8,6 +8,7 @@ import { SwitchField } from '../../components/ui/switch-field'
 import { useAction } from '../../hooks/use-action'
 import { useOptimistic } from '../../hooks/use-optimistic'
 import { api, type OrgListItem, type Team } from '../../lib/api'
+import { ask } from '../../lib/ask'
 import { teamsCollection } from '../../lib/collections'
 import { teamQuery } from '../../lib/queries'
 
@@ -82,7 +83,13 @@ export function DisbandTeam({ org, team }: { org: OrgListItem; team: Team }) {
   const navigate = useNavigate()
   const { track, error } = useOptimistic()
   const disband = async () => {
-    if (!window.confirm(`Disband ${team.name}?`)) return
+    const sure = await ask({
+      title: `Disband ${team.name}?`,
+      about: `Its members stay in ${org.name}.`,
+      yes: 'Disband team',
+      danger: true,
+    })
+    if (!sure) return
     if (await track(teamsCollection(org.slug).delete(team.slug)))
       navigate({ to: '/o/$org/teams', params: { org: org.slug } })
   }

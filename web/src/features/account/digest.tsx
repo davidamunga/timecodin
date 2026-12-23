@@ -19,8 +19,7 @@ export function DigestSettings() {
   if (q.isError) return <LoadError what="your digest" error={q.error} onRetry={q.refetch} />
   if (!q.data) return <LinesSkeleton />
   const p = q.data
-  const on = save.pending?.digest_enabled ?? p.digest_enabled
-  const alerts = save.pending?.goal_alerts ?? p.goal_alerts
+  const { digest_enabled: on, goal_alerts: alerts } = Object.assign({ ...p }, ...save.unsaved)
   const noGoals = p.weekly_goal_minutes === 0 && Object.keys(p.project_goals).length === 0
 
   return (

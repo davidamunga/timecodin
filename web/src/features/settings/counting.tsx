@@ -30,7 +30,11 @@ export function Counting({ org, disabled }: { org: OrgListItem; disabled: boolea
     refresh: [keys.summaries(org.slug)],
   }
   const save = useAction((settings: OrgSettings) => api.updateOrg(org.slug, { settings }), options)
-  const saveSoon = useAsyncDebouncedCallback(async () => save.attempt(latest.current), { wait: 600 })
+  const saveSoon = useAsyncDebouncedCallback(async () => save.attempt(latest.current), {
+    wait: 600,
+    // Leaving the page mid-pause still saves the change.
+    onUnmount: (waiting) => void waiting.flush(),
+  })
   const change = (patch: Partial<OrgSettings>) => {
     edit(patch)
     if (validTimeout(latest.current.timeout_minutes)) saveSoon()
@@ -38,9 +42,11 @@ export function Counting({ org, disabled }: { org: OrgListItem; disabled: boolea
 
   // Saved at once, not debounced: it can be refused, and may ask to confirm.
   const twoStep = useAction((settings: OrgSettings) => api.updateOrg(org.slug, { settings }), options)
+  const kept = useRef(!!s.admins_need_2fa)
   const setTwoStep = async (on: boolean) => {
     edit({ admins_need_2fa: on })
-    if (!(await twoStep.attempt(latest.current))) edit({ admins_need_2fa: !on })
+    if (await twoStep.attempt(latest.current)) kept.current = on
+    else if (latest.current.admins_need_2fa === on) edit({ admins_need_2fa: kept.current })
   }
 
   return (
@@ -107,7 +113,7 @@ export function Counting({ org, disabled }: { org: OrgListItem; disabled: boolea
             <SwitchField
               label="Admins sign in with two steps"
               checked={!!s.admins_need_2fa}
-              disabled={disabled || twoStep.busy}
+              disabled={disabled}
               onChange={setTwoStep}
             >
               {s.admins_need_2fa ? 'Required' : 'Not required'}

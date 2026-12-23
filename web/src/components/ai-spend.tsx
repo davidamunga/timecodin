@@ -8,7 +8,7 @@ export function AiSpend({ cost, seconds }: { cost: number; seconds: number }) {
     <Stat
       name="AI spend"
       note={cost > 0 && seconds >= 3600 && `${money(cost / (seconds / 3600))}/h`}
-      title={spendNote()}
+      hint={spendNote()}
     >
       {cost > 0 ? money(cost) : '—'}
     </Stat>

@@ -24,7 +24,7 @@ export function Signups({ view: v }: { view: AdminView }) {
           </p>
         }
       >
-        <SwitchField label="Let anyone make an account" checked={open} disabled={save.busy} onChange={save.run}>
+        <SwitchField label="Let anyone make an account" checked={open} onChange={save.run}>
           {open ? 'Open' : 'Closed'}
         </SwitchField>
         <FormError>{save.error}</FormError>
