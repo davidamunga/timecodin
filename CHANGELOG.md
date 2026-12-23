@@ -3,6 +3,12 @@
 What changed in each version of the TimeCodin server and program, newest
 first. The VS Code extension has [its own](editors/vscode/CHANGELOG.md).
 
+## 0.12.0
+
+### Minor Changes
+
+- **Share your week as a picture.** **Share my week** on the overview draws your hours, busiest day, top languages and AI agents as a picture to copy, download or send from your phone. It never names a project, and it is drawn in your browser, so nobody sees it until you post it.
+
 ## 0.11.0
 
 ### Minor Changes
