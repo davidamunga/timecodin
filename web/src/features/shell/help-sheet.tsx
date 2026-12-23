@@ -4,7 +4,7 @@ import { Kbd } from '@/components/base/kbd/kbd'
 import { Modal, ModalBody, ModalHeader } from '@/components/base/modal/modal'
 import type { OrgListItem } from '../../lib/api'
 import { setHelp, ui } from '../../lib/store'
-import { ACCOUNT, sectionsFor } from './sections'
+import { placesFor } from './sections'
 
 type Shortcut = { does: string; keys: string[] }
 
@@ -19,9 +19,9 @@ const TIME: Shortcut[] = [
   { does: 'Compare, on the overview', keys: ['C'] },
 ]
 
-export function HelpSheet({ org }: { org: OrgListItem }) {
+export function HelpSheet({ org, admin }: { org: OrgListItem; admin?: boolean }) {
   const open = useSelector(ui, (s) => s.helpOpen)
-  const places = [...sectionsFor(org), ACCOUNT].map((s) => ({ does: s.label, keys: s.keys.split(' ') }))
+  const places = placesFor(org, admin).map((s) => ({ does: s.label, keys: s.keys.split(' ') }))
   return (
     <Modal isOpen={open} onOpenChange={setHelp}>
       <ModalHeader title="Keyboard shortcuts" />

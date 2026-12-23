@@ -32,7 +32,7 @@ function OrgLayout() {
 
   if (!org) return null
   return (
-    <Shell username={me.username} avatar={me.avatar} demo={me.demo} org={org} orgs={orgs}>
+    <Shell username={me.username} avatar={me.avatar} demo={me.demo} admin={me.admin} org={org} orgs={orgs}>
       {!me.demo && <JoinRequests />}
       {me.update && <UpdateBanner org={slug} tag={me.update} />}
       <Outlet />

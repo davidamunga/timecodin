@@ -8,10 +8,20 @@ import {
 } from '@/components/base/command-palette/command-palette'
 import type { OrgListItem } from '../../lib/api'
 import { cycleTheme, setHelp, setPalette, ui } from '../../lib/store'
-import { ACCOUNT, sectionsFor } from './sections'
+import { placesFor } from './sections'
 
 /** Jump to a page, another organization or an action by typing. */
-export function Palette({ org, orgs, onSignOut }: { org: OrgListItem; orgs: OrgListItem[]; onSignOut: () => void }) {
+export function Palette({
+  org,
+  orgs,
+  admin,
+  onSignOut,
+}: {
+  org: OrgListItem
+  orgs: OrgListItem[]
+  admin?: boolean
+  onSignOut: () => void
+}) {
   const open = useSelector(ui, (s) => s.paletteOpen)
   const navigate = useNavigate()
   const display = useFormatForDisplay()
@@ -40,7 +50,7 @@ export function Palette({ org, orgs, onSignOut }: { org: OrgListItem; orgs: OrgL
       onAction={(key) => run(String(key))}
     >
       <CommandPaletteSection title={`Go to · ${org.name}`}>
-        {[...sectionsFor(org), ACCOUNT].map((s) => (
+        {placesFor(org, admin).map((s) => (
           <CommandPaletteItem
             key={s.key}
             id={`go:${s.to}`}
