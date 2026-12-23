@@ -3,6 +3,17 @@
 What changed in each version of the TimeCodin server and program, newest
 first. The VS Code extension has [its own](editors/vscode/CHANGELOG.md).
 
+## 0.11.0
+
+### Minor Changes
+
+- **Track Codex beside Claude Code.** `timecodin agent install` now sets up both, whichever it finds on your computer. You see how long Codex worked, in which project, and what its tokens would cost at list prices. In Codex, type `/hooks` once and trust TimeCodin's hooks. Your prompts and code are never sent. If you already track Claude Code, update `timecodin` and run the command again to add Codex.
+
+### Patch Changes
+
+- **Links to a leaderboard no longer show people's names in their picture.** Every leaderboard now has the same picture, instead of one with this week's top three.
+- **Small fixes to the web app.** Keyboard shortcuts such as ⌘K are easier to read, the weekly goal on Progress lines up with its title, and an address that doesn't exist no longer causes a hidden error in the browser.
+
 ## 0.10.0
 
 ### Minor Changes
