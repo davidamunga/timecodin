@@ -11,6 +11,7 @@ import { SectionHead } from '../components/masthead'
 import { PersonAvatar } from '../components/person-avatar'
 import { SiteNav } from '../components/site-nav'
 import { SourceNote } from '../components/source-note'
+import { StartFree } from '../components/start-free'
 import { Language } from '../components/tech-logo'
 import { LoadError } from '../components/ui/feedback'
 import { Segmented } from '../components/ui/segmented'
@@ -68,7 +69,14 @@ function Profile() {
 
           {q.isError ? (
             q.error instanceof ApiError && q.error.status === 404 ? (
-              <p className="empty-note">There is no public profile called {username}.</p>
+              <>
+                <p className="empty-note">There is no public profile called {username}.</p>
+                <StartFree
+                  title="Is this you?"
+                  about="Make an account and share your coding time on a page like this. If you have one, turn sharing on in your account."
+                  action="Make your page"
+                />
+              </>
             ) : (
               <LoadError what="this profile" error={q.error} onRetry={q.refetch} />
             )
@@ -156,6 +164,11 @@ function Body({ p }: { p: PublicProfile }) {
         <p className="muted small">{label.range(p.start, p.end)}</p>
       </section>
       <Spark daily={p.daily} />
+      <StartFree
+        title="Where did your week go?"
+        about="TimeCodin counts your coding time from the editor you already use. One command sets it up."
+        action="Track your own time"
+      />
       <section className="section split two" aria-label="Languages and editors">
         <div>
           <SectionHead title="Languages" />

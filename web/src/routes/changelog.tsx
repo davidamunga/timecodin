@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import changelog from '../../../CHANGELOG.md?raw'
 import { SectionHead } from '../components/masthead'
+import { StartFree } from '../components/start-free'
 import { InfoPage } from '../components/ui/info-page'
 import { useTitle } from '../hooks/use-title'
 import { useVersion } from '../hooks/use-version'
@@ -32,6 +33,7 @@ function Changelog() {
           </ul>
         </section>
       ))}
+      <StartFree title="New here?" />
     </InfoPage>
   )
 }

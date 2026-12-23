@@ -939,4 +939,55 @@ h1 > .flag { display: block; margin-bottom: 0.35em; }
   .ov-unit-short { display: inline; }
   .ov-time [role="radio"] { padding-inline: 0.6rem; }
 }
+
+/* ───────────────────────── Front page, for visitors ───────────────────────── */
+.front-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; max-width: 65rem; margin: 0 auto; padding: calc(0.9rem + env(safe-area-inset-top, 0px)) var(--gutter) 0; }
+.front-top nav { display: flex; align-items: center; gap: 1.1rem; font-size: var(--step-0); white-space: nowrap; }
+.front-top nav > a:not([data-variant]) { text-decoration: none; }
+.front { padding: 0 var(--gutter) 5rem; overflow-x: clip; }
+.front > * { animation: rise var(--enter) var(--ease) both; }
+.front > *:nth-child(2) { animation-delay: 40ms; }
+.front > *:nth-child(n+3) { animation-delay: 80ms; }
+.front-hero { display: grid; justify-items: center; gap: 1.25rem; max-width: 48rem; margin: 0 auto; padding-top: clamp(3rem, 1.5rem + 5vw, 5rem); text-align: center; }
+.front-hero h1 { font: 600 clamp(2.4rem, 1.6rem + 3.4vw, 3.75rem) / 1.06 var(--text); letter-spacing: -0.03em; text-wrap: balance; }
+.front-hero h1 + p { max-width: 34em; font-size: clamp(1.05rem, 1rem + 0.4vw, 1.2rem); line-height: 1.5; color: var(--ink-2); text-wrap: balance; }
+.front-hero .invite-actions { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 0.25rem; }
+.front h2 { font: 600 var(--step-1) / 1.3 var(--text); }
+
+.front-week { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 65rem; margin: clamp(3rem, 2rem + 4vw, 4.75rem) auto 0; }
+.front-week section { min-width: 0; }
+.front-week > section { display: flex; flex-direction: column; padding-inline: 2.25rem; }
+.front-week > section + section { border-inline-start: 1px solid var(--rule); }
+.front-week h2 { margin-bottom: 1.4rem; text-align: center; }
+.front-week .hero { padding-top: 0; }
+.front-week .total { --size: 5rem; align-self: center; }
+.front-week .daybars { margin-top: auto; padding-top: 1.5rem; }
+.front-week .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; margin-top: 1.75rem; }
+.front-week figcaption { grid-column: 1 / -1; margin-top: 1.75rem; text-align: center; }
+
+.front-facts { max-width: var(--col); margin: clamp(3.5rem, 2rem + 4vw, 5.5rem) auto 0; }
+.front-facts > section { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 0.5rem 1.5rem; padding: 2rem 0; border-top: 1px solid var(--rule); }
+.front-facts > section > div { min-width: 0; }
+.front-facts p { color: var(--ink-2); text-wrap: pretty; }
+.front-facts p a { text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 0.2em; }
+.front-facts .muted { color: var(--ink-3); }
+.front-end { display: grid; justify-items: center; gap: 1.4rem; max-width: var(--col); margin: 0 auto; padding: 4rem 0 1rem; border-top: 1px solid var(--rule); text-align: center; }
+.front-end h2 { font-size: var(--step-3); letter-spacing: -0.025em; text-wrap: balance; }
+
+/* Side by side, the days' labels need this much. */
+@media (max-width: 60rem) {
+  .front-week { grid-template-columns: minmax(0, 1fr); max-width: 34rem; }
+  .front-week > section { padding-inline: 0; }
+  .front-week > section + section { margin-top: 2.5rem; padding-top: 2.5rem; border-inline-start: 0; border-top: 1px solid var(--rule); }
+}
+@media (max-width: 40rem) {
+  /* Leaderboard is a button below, Help and GitHub are at the foot. */
+  .front-top nav > :is(a, span):not([data-variant], .front-in, .btn) { display: none; }
+  .front-facts > section { grid-template-columns: minmax(0, 1fr); }
+  .front-week .total { --size: min(5rem, 19vw); }
+  .front-facts > section { padding: 1.6rem 0; }
+}
+@media (prefers-reduced-motion: reduce) { .front > * { animation-name: fade; } }
+/* The next section brings its own line. */
+.start-free { margin: 3rem 0 0; border-bottom: 0; }
 }

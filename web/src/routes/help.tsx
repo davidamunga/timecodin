@@ -2,6 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { InstallCommand } from '../components/connect'
 import { SectionHead } from '../components/masthead'
+import { StartFree } from '../components/start-free'
 import { InfoPage } from '../components/ui/info-page'
 import { useTitle } from '../hooks/use-title'
 import { REPO } from '../lib/project'
@@ -42,6 +43,7 @@ function Help() {
           </p>
         </Question>
       </section>
+      <StartFree title="No account yet?" about="It’s free. No card, no timer." />
 
       <section className="section">
         <SectionHead title="Your time" />

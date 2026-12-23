@@ -6,6 +6,7 @@ import { useAction } from '../../hooks/use-action'
 import { type AdminView, api } from '../../lib/api'
 import { adminQuery } from '../../lib/queries'
 import { AdminTwoFactor } from './admin-two-factor'
+import { FrontPageSetting } from './front-page-setting'
 
 export function Signups({ view: v }: { view: AdminView }) {
   const save = useAction(api.setSignup, { refresh: [adminQuery.queryKey] })
@@ -29,6 +30,7 @@ export function Signups({ view: v }: { view: AdminView }) {
         </SwitchField>
         <FormError>{save.error}</FormError>
       </Setting>
+      <FrontPageSetting view={v} />
       <AdminTwoFactor view={v} />
     </section>
   )

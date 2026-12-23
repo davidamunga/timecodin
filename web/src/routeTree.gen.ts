@@ -18,7 +18,9 @@ import { Route as ForgotRouteImport } from './routes/forgot'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NewRouteImport } from './routes/new'
+import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetRouteImport } from './routes/reset'
+import { Route as SignupRouteImport } from './routes/signup'
 import { Route as StartRouteImport } from './routes/start'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as VerifyRouteImport } from './routes/verify'
@@ -90,9 +92,19 @@ const NewRoute = NewRouteImport.update({
   path: '/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetRoute = ResetRouteImport.update({
   id: '/reset',
   path: '/reset',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StartRoute = StartRouteImport.update({
@@ -235,7 +247,9 @@ export interface FileRoutesByFullPath {
   '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
+  '/register': typeof RegisterRoute
   '/reset': typeof ResetRoute
+  '/signup': typeof SignupRoute
   '/start': typeof StartRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/verify': typeof VerifyRoute
@@ -272,7 +286,9 @@ export interface FileRoutesByTo {
   '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
+  '/register': typeof RegisterRoute
   '/reset': typeof ResetRoute
+  '/signup': typeof SignupRoute
   '/start': typeof StartRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/verify': typeof VerifyRoute
@@ -310,7 +326,9 @@ export interface FileRoutesById {
   '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
+  '/register': typeof RegisterRoute
   '/reset': typeof ResetRoute
+  '/signup': typeof SignupRoute
   '/start': typeof StartRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/verify': typeof VerifyRoute
@@ -349,7 +367,9 @@ export interface FileRouteTypes {
     | '/help'
     | '/login'
     | '/new'
+    | '/register'
     | '/reset'
+    | '/signup'
     | '/start'
     | '/unsubscribe'
     | '/verify'
@@ -386,7 +406,9 @@ export interface FileRouteTypes {
     | '/help'
     | '/login'
     | '/new'
+    | '/register'
     | '/reset'
+    | '/signup'
     | '/start'
     | '/unsubscribe'
     | '/verify'
@@ -423,7 +445,9 @@ export interface FileRouteTypes {
     | '/help'
     | '/login'
     | '/new'
+    | '/register'
     | '/reset'
+    | '/signup'
     | '/start'
     | '/unsubscribe'
     | '/verify'
@@ -462,7 +486,9 @@ export interface RootRouteChildren {
   HelpRoute: typeof HelpRoute
   LoginRoute: typeof LoginRoute
   NewRoute: typeof NewRoute
+  RegisterRoute: typeof RegisterRoute
   ResetRoute: typeof ResetRoute
+  SignupRoute: typeof SignupRoute
   StartRoute: typeof StartRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
   VerifyRoute: typeof VerifyRoute
@@ -542,11 +568,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/register': {
+      id: '/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof RegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset': {
       id: '/reset'
       path: '/reset'
       fullPath: '/reset'
       preLoaderRoute: typeof ResetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/start': {
@@ -788,7 +828,9 @@ const rootRouteChildren: RootRouteChildren = {
   HelpRoute: HelpRoute,
   LoginRoute: LoginRoute,
   NewRoute: NewRoute,
+  RegisterRoute: RegisterRoute,
   ResetRoute: ResetRoute,
+  SignupRoute: SignupRoute,
   StartRoute: StartRoute,
   UnsubscribeRoute: UnsubscribeRoute,
   VerifyRoute: VerifyRoute,
