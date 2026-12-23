@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Flag } from '../../components/country'
 import { Wordmark } from '../../components/logo'
+import { SiteNav } from '../../components/site-nav'
+import { SourceNote } from '../../components/source-note'
 import { useTitle } from '../../hooks/use-title'
 import { boardPath, boardTitle } from '../../lib/board-address'
 import type { BoardView } from '../../lib/board-search'
@@ -21,41 +23,45 @@ export function PublicBoard({ view }: { view: BoardView }) {
   useTitle(title)
 
   return (
-    <main className="stage public">
-      <div className="page">
-        <header className="public-head">
-          <Link to="/" className="wordmark" aria-label="TimeCodin">
-            <Wordmark />
-          </Link>
-          <h1>
-            {!missing && view.country && <Flag code={view.country} />}
-            {title}
-          </h1>
-          <p className="muted small">
-            {missing ? (
-              <>
-                Nobody has written that language here. <Link to="/leaderboard">See the whole leaderboard</Link>
-              </>
-            ) : (
-              'Time coded by people who chose to share it'
-            )}
-          </p>
-        </header>
-        {!missing && (
-          <>
-            <BoardInvite view={view} language={language} empty={!!b && !b.pending && b.people === 0} />
-            <Leaderboard
-              view={view}
-              onView={(next) => {
-                const path = boardPath(next)
-                const how = { search: { days: next.days, q: next.q, page: next.page }, resetScroll: false }
-                if (path) navigate({ to: '/leaderboard/$', params: { _splat: path }, ...how })
-                else navigate({ to: '/leaderboard', ...how })
-              }}
-            />
-          </>
-        )}
-      </div>
-    </main>
+    <>
+      <SiteNav />
+      <main className="stage public">
+        <div className="page">
+          <header className="public-head">
+            <Link to="/" className="wordmark" aria-label="TimeCodin">
+              <Wordmark />
+            </Link>
+            <h1>
+              {!missing && view.country && <Flag code={view.country} />}
+              {title}
+            </h1>
+            <p className="muted small">
+              {missing ? (
+                <>
+                  Nobody has written that language here. <Link to="/leaderboard">See the whole leaderboard</Link>
+                </>
+              ) : (
+                'Time coded by people who chose to share it'
+              )}
+            </p>
+          </header>
+          {!missing && (
+            <>
+              <BoardInvite view={view} language={language} empty={!!b && !b.pending && b.people === 0} />
+              <Leaderboard
+                view={view}
+                onView={(next) => {
+                  const path = boardPath(next)
+                  const how = { search: { days: next.days, q: next.q, page: next.page }, resetScroll: false }
+                  if (path) navigate({ to: '/leaderboard/$', params: { _splat: path }, ...how })
+                  else navigate({ to: '/leaderboard', ...how })
+                }}
+              />
+            </>
+          )}
+        </div>
+      </main>
+      <SourceNote />
+    </>
   )
 }

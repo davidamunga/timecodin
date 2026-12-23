@@ -1,25 +1,32 @@
-import { useQuery } from '@tanstack/react-query'
-import { api } from '../lib/api'
+import { Link } from '@tanstack/react-router'
+import { useSource } from '../hooks/use-source'
+import { GitHubMark } from './github'
 
 /** The foot of every page: TimeCodin is AGPL software, and this is where
  * this server's source is. The server says where, with -source-url. */
 export function SourceNote() {
-  const { data } = useQuery({ queryKey: ['config'], queryFn: api.config, staleTime: Infinity })
-  if (!data?.source) return null
+  const source = useSource()
   return (
     <footer className="site-foot">
-      TimeCodin is free software under the{' '}
-      <a href="https://www.gnu.org/licenses/agpl-3.0.html" rel="noreferrer" target="_blank">
-        AGPL
-      </a>
-      .{' '}
-      <a href={data.source} rel="noreferrer" target="_blank">
-        Source code
-      </a>
-      {' · '}
-      <a href="/licenses.txt" target="_blank" rel="noopener">
-        Licenses
-      </a>
+      <p>
+        <Link to="/about">About</Link>
+        <Link to="/help">Help</Link>
+        {source && (
+          <a href={source.url} rel="noreferrer" target="_blank">
+            {source.github && <GitHubMark />}
+            {source.github ? 'GitHub' : 'Source code'}
+          </a>
+        )}
+        <a href="/licenses.txt" target="_blank" rel="noopener">
+          Licenses
+        </a>
+      </p>
+      <p>
+        Free software under the{' '}
+        <a href="https://www.gnu.org/licenses/agpl-3.0.html" rel="noreferrer" target="_blank">
+          AGPL
+        </a>
+      </p>
     </footer>
   )
 }

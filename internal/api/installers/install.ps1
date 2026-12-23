@@ -7,6 +7,12 @@
 # Windsurf and VSCodium if you have them, and signs this computer in through
 # your browser. It doesn't need an administrator. Set $env:TIMECODIN_NO_EDITOR
 # to 1 first to leave your editors alone.
+#
+# To keep everything on this computer, without an account anywhere:
+#
+#   $env:TIMECODIN_LOCAL = 1; irm @ORIGIN@/install.ps1 | iex
+#
+# That starts TimeCodin here instead of signing in, and opens it to set it up.
 
 function Install-TimeCodin {
   $ErrorActionPreference = 'Stop'
@@ -99,6 +105,18 @@ function Install-TimeCodin {
   }
 
   Write-Host ''
+  if ($env:TIMECODIN_LOCAL) {
+    # Only this once: the next command may be to connect to another server.
+    $env:TIMECODIN_LOCAL = $null
+    if ([Console]::IsInputRedirected) {
+      Write-Host 'Now start it: timecodin serve'
+      return
+    }
+    Write-Host 'Starting TimeCodin on this computer. It runs until you close this window or press Ctrl-C.'
+    Write-Host 'To start it again later: timecodin serve'
+    & $program serve
+    return
+  }
   if ([Console]::IsInputRedirected) {
     Write-Host "Now sign in: timecodin login -server $server"
     return

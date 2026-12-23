@@ -7,6 +7,12 @@
 # ~/.timecodin/bin, adds the extension to VS Code, Cursor, Windsurf and
 # VSCodium if you have them, and signs this computer in through your browser.
 # It never needs sudo. Set TIMECODIN_NO_EDITOR=1 to leave your editors alone.
+#
+# To keep everything on this computer, without an account anywhere:
+#
+#   curl -fsSL @ORIGIN@/install.sh | TIMECODIN_LOCAL=1 sh
+#
+# That starts TimeCodin here instead of signing in, and opens it to set it up.
 set -eu
 
 server='@ORIGIN@'
@@ -145,6 +151,16 @@ main() {
   clean
   tmp=''
   say
+
+  if [ -n "${TIMECODIN_LOCAL:-}" ]; then
+    if ! (: </dev/tty) 2>/dev/null; then
+      say "Now start it: $bin/timecodin serve"
+      return 0
+    fi
+    say "Starting TimeCodin on this computer. It runs until you close this window or press Ctrl-C."
+    say "To start it again later: timecodin serve"
+    exec "$bin/timecodin" serve </dev/tty
+  fi
 
   # The script itself arrives on stdin, so the terminal is asked for by name.
   if (: </dev/tty) 2>/dev/null; then

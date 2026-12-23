@@ -21,6 +21,7 @@ export function Palette({ org, orgs, onSignOut }: { org: OrgListItem; orgs: OrgL
     const [kind, arg] = value.split(':')
     if (kind === 'go') navigate({ to: arg, params: { org: org.slug } })
     else if (kind === 'org') navigate({ to: '/o/$org', params: { org: arg } })
+    else if (kind === 'page') navigate({ to: arg })
     else if (value === 'new-org') navigate({ to: '/new' })
     else if (value === 'theme') cycleTheme()
     else if (value === 'help') setHelp(true)
@@ -77,6 +78,12 @@ export function Palette({ org, orgs, onSignOut }: { org: OrgListItem; orgs: OrgL
         </CommandPaletteItem>
         <CommandPaletteItem id="help" textValue="Keyboard shortcuts" shortcut="?">
           Keyboard shortcuts
+        </CommandPaletteItem>
+        <CommandPaletteItem id="page:/help" textValue="Help questions support docs">
+          Help
+        </CommandPaletteItem>
+        <CommandPaletteItem id="page:/about" textValue="About TimeCodin contributors GitHub">
+          About TimeCodin
         </CommandPaletteItem>
         <CommandPaletteItem id="signout" textValue="Sign out logout log out">
           Sign out

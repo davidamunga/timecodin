@@ -1,7 +1,8 @@
 import { redirect } from '@tanstack/react-router'
-import { orgsQuery } from './queries'
+import type { Me } from './api'
+import { orgsQuery, setupQuery } from './queries'
 import { queryClient } from './query'
-import { ui } from './store'
+import { rememberWelcomed, ui } from './store'
 
 /** The organization the person last worked in, or their personal one. */
 export async function homeOrg(username: string) {
@@ -11,4 +12,13 @@ export async function homeOrg(username: string) {
   const target = last ?? personal ?? orgs[0]
   if (!target) throw redirect({ to: '/new' })
   return target.slug
+}
+
+/** Whether to open the setup wizard first: for someone whose time has never
+ * arrived, until they finish it or leave it. */
+export async function needsWelcome(me: Me) {
+  if (me.demo || ui.state.welcomed === me.username) return false
+  const { activity } = await queryClient.fetchQuery(setupQuery)
+  if (activity) rememberWelcomed(me.username)
+  return !activity
 }

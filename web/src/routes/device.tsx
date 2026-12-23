@@ -2,13 +2,14 @@ import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Button } from '@/components/base/buttons/button'
+import { RouterButton } from '@/components/ui/router-button'
 import { AuthPage } from '../components/ui/auth-page'
 import { FormError } from '../components/ui/feedback'
 import { TextField } from '../components/ui/fields'
 import { useAction } from '../hooks/use-action'
 import { api, type DeviceLogin } from '../lib/api'
 import { errorMessage } from '../lib/errors'
-import { deviceQuery, meQuery } from '../lib/queries'
+import { deviceQuery, meQuery, setupQuery } from '../lib/queries'
 import { requireUser } from '../lib/session'
 
 export const Route = createFileRoute('/device')({
@@ -89,6 +90,7 @@ function EnterCode({
 
 function Approve({ device }: { device: DeviceLogin }) {
   const { data: me } = useQuery(meQuery)
+  const { data: setup } = useQuery(setupQuery)
   const [decided, setDecided] = useState<'allowed' | 'denied' | null>(null)
   const decide = useAction((allow: boolean) => api.decideDevice(device.user_code, allow), {
     onSuccess: (_, allow) => setDecided(allow ? 'allowed' : 'denied'),
@@ -101,12 +103,20 @@ function Approve({ device }: { device: DeviceLogin }) {
         intro={
           <p role="status">
             {decided === 'allowed'
-              ? 'Go back to your terminal or editor; it finishes on its own. You can revoke this computer on your account page.'
+              ? setup?.activity === false
+                ? 'Your terminal finishes on its own. One step left: check that your editor’s time arrives.'
+                : 'Go back to your terminal or editor; it finishes on its own. You can revoke this computer on your account page.'
               : 'That computer gets nothing. If you didn’t start it, someone may have sent you the link: you can ignore it.'}
           </p>
         }
       >
-        <Leave />
+        {decided === 'allowed' && setup?.activity === false ? (
+          <RouterButton to="/welcome" search={{ step: 3 }}>
+            Next step
+          </RouterButton>
+        ) : (
+          <Leave />
+        )}
       </AuthPage>
     )
   return (

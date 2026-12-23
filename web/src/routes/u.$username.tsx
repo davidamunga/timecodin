@@ -8,6 +8,8 @@ import { RowsSkeleton } from '../components/loading'
 import { Wordmark } from '../components/logo'
 import { SectionHead } from '../components/masthead'
 import { PersonAvatar } from '../components/person-avatar'
+import { SiteNav } from '../components/site-nav'
+import { SourceNote } from '../components/source-note'
 import { LoadError } from '../components/ui/feedback'
 import { Segmented } from '../components/ui/segmented'
 import { OpenToWork } from '../features/community/open-to-work'
@@ -40,54 +42,58 @@ function Profile() {
   useTitle(q.data && `${q.data.display_name || q.data.username}’s coding time`)
 
   return (
-    <main className="stage public">
-      <div className="page">
-        <header className="public-head">
-          <Link to="/" className="wordmark" aria-label="TimeCodin">
-            <Wordmark />
-          </Link>
-          {q.data && <PersonAvatar username={username} version={q.data.avatar} className="size-16" />}
-          <h1>
-            <bdi>{q.data?.display_name || username}</bdi>
-          </h1>
-          {q.data?.hireable && <OpenToWork />}
-          {q.data && <Who p={q.data} />}
-        </header>
+    <>
+      <SiteNav />
+      <main className="stage public">
+        <div className="page">
+          <header className="public-head">
+            <Link to="/" className="wordmark" aria-label="TimeCodin">
+              <Wordmark />
+            </Link>
+            {q.data && <PersonAvatar username={username} version={q.data.avatar} className="size-16" />}
+            <h1>
+              <bdi>{q.data?.display_name || username}</bdi>
+            </h1>
+            {q.data?.hireable && <OpenToWork />}
+            {q.data && <Who p={q.data} />}
+          </header>
 
-        {q.isError ? (
-          q.error instanceof ApiError && q.error.status === 404 ? (
-            <p className="empty-note">There is no public profile called {username}.</p>
+          {q.isError ? (
+            q.error instanceof ApiError && q.error.status === 404 ? (
+              <p className="empty-note">There is no public profile called {username}.</p>
+            ) : (
+              <LoadError what="this profile" error={q.error} onRetry={q.refetch} />
+            )
+          ) : !q.data ? (
+            <RowsSkeleton rows={6} label="Loading profile" />
           ) : (
-            <LoadError what="this profile" error={q.error} onRetry={q.refetch} />
-          )
-        ) : !q.data ? (
-          <RowsSkeleton rows={6} label="Loading profile" />
-        ) : (
-          <>
-            <div className="page-controls">
-              <Segmented
-                label="Period"
-                value={String(days) as (typeof RANGES)[number]['value']}
-                onChange={(v) =>
-                  navigate({
-                    search: { days: v === '30' ? undefined : (Number(v) as Days) },
-                    replace: true,
-                    resetScroll: false,
-                  })
-                }
-                options={RANGES}
-              />
-            </div>
-            <Body p={q.data} />
-          </>
-        )}
-        <p className="public-foot muted small">
-          <Link to="/leaderboard">Leaderboard</Link>
-          {' · '}
-          Tracked with TimeCodin, a self-hostable time tracker for WakaTime editor plugins.
-        </p>
-      </div>
-    </main>
+            <>
+              <div className="page-controls">
+                <Segmented
+                  label="Period"
+                  value={String(days) as (typeof RANGES)[number]['value']}
+                  onChange={(v) =>
+                    navigate({
+                      search: { days: v === '30' ? undefined : (Number(v) as Days) },
+                      replace: true,
+                      resetScroll: false,
+                    })
+                  }
+                  options={RANGES}
+                />
+              </div>
+              <Body p={q.data} />
+            </>
+          )}
+          <p className="public-foot muted small">
+            <Link to="/leaderboard">Leaderboard</Link>
+            {' · '}
+            Tracked with TimeCodin, a self-hostable time tracker for WakaTime editor plugins.
+          </p>
+        </div>
+      </main>
+      <SourceNote />
+    </>
   )
 }
 

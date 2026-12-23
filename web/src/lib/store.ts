@@ -5,7 +5,7 @@ import { createStore } from '@tanstack/react-store'
 
 export type ThemePref = 'system' | 'light' | 'dark'
 
-const KEYS = { theme: 'timecodin.theme', org: 'timecodin.org' } as const
+const KEYS = { theme: 'timecodin.theme', org: 'timecodin.org', welcomed: 'timecodin.welcomed' } as const
 
 function read(key: string): string | null {
   try {
@@ -26,6 +26,10 @@ function write(key: string, value: string) {
 export const ui = createStore({
   theme: (read(KEYS.theme) as ThemePref | null) ?? 'system',
   lastOrg: read(KEYS.org) as string | null,
+  /** Who has been through, or left, the setup wizard in this browser. */
+  welcomed: read(KEYS.welcomed) as string | null,
+  /** A new account's API key, shown in the wizard. Only ever in memory. */
+  freshKey: null as string | null,
   paletteOpen: false,
   helpOpen: false,
 })
@@ -64,6 +68,12 @@ export function rememberOrg(slug: string) {
   write(KEYS.org, slug)
   ui.setState((s) => ({ ...s, lastOrg: slug }))
 }
+
+export function rememberWelcomed(username: string) {
+  write(KEYS.welcomed, username)
+  ui.setState((s) => ({ ...s, welcomed: username, freshKey: null }))
+}
+export const setFreshKey = (freshKey: string) => ui.setState((s) => ({ ...s, freshKey }))
 
 export const setPalette = (paletteOpen: boolean) => ui.setState((s) => ({ ...s, paletteOpen }))
 export const setHelp = (helpOpen: boolean) => ui.setState((s) => ({ ...s, helpOpen }))

@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, redirect, useNavigate, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
+import { SiteNav } from '../components/site-nav'
 import { SourceNote } from '../components/source-note'
 import { AuthPage } from '../components/ui/auth-page'
 import { FormError } from '../components/ui/feedback'
@@ -8,15 +9,12 @@ import { type Segment, Segmented } from '../components/ui/segmented'
 import { CodeStep } from '../features/auth/code-step'
 import { CredentialsForm, type Mode } from '../features/auth/credentials-form'
 import { DemoPanel } from '../features/auth/demo-panel'
-import { KeyReveal } from '../features/auth/key-reveal'
 import { OutsideSignIn } from '../features/auth/outside-sign-in'
 import { useTitle } from '../hooks/use-title'
 import { api } from '../lib/api'
 import { passkeysWork } from '../lib/passkey'
-
-/** Only same-site paths, so a crafted link cannot bounce people elsewhere. Browsers read \ as / and skip tabs and line breaks. */
-// biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
-const safeNext = (v: unknown) => (typeof v === 'string' && /^\/(?![/\\])[^\\\x00-\x1f]*$/.test(v) ? v : undefined)
+import { safeNext } from '../lib/safe-next'
+import { setFreshKey } from '../lib/store'
 
 export const Route = createFileRoute('/login')({
   validateSearch: (
@@ -63,13 +61,16 @@ function Login() {
   const qc = useQueryClient()
   const [mode, setMode] = useState<Mode>(signup && config.signup ? 'signup' : 'signin')
   const [challenge, setChallenge] = useState<string | null>(fromProvider ?? null)
-  const [newKey, setNewKey] = useState<string | null>(null)
   const goIn = () => {
     qc.clear() // nothing cached for whoever was here before
     return next ? router.history.push(next) : navigate({ to: '/' })
   }
+  const begin = (key: string) => {
+    qc.clear()
+    setFreshKey(key)
+    return navigate({ to: '/welcome', search: { next } })
+  }
 
-  if (newKey) return <KeyReveal apiKey={newKey} onDone={goIn} />
   if (challenge) return <CodeStep challenge={challenge} onIn={goIn} onRestart={() => setChallenge(null)} />
 
   const modes: Segment<Mode>[] = [
@@ -78,26 +79,29 @@ function Login() {
     ...(config.key_sign_in ? [{ value: 'key' as const, label: 'API key' }] : []),
   ]
   return (
-    <AuthPage
-      title={mode === 'signup' ? 'Create your account' : 'Sign in'}
-      intro={<p>Time tracking for the editor you already use.</p>}
-      after={<SourceNote />}
-    >
-      <OutsideSignIn providers={config.providers} passkeys={config.passkeys && passkeysWork()} onIn={goIn} />
-      <FormError center>{error && (OUTSIDE_ERRORS[error] ?? 'Sign-in didn’t work. Try again.')}</FormError>
-      {reset && (
-        <p role="status" className="small text-center">
-          Your password is changed, and every device was signed out. Sign in with the new one.
-        </p>
-      )}
-      <Segmented label="How to sign in" value={mode} onChange={setMode} options={modes} />
-      <CredentialsForm
-        key={mode}
-        mode={mode}
-        canReset={config.email}
-        onOutcome={(o) => (o === 'in' ? goIn() : 'newKey' in o ? setNewKey(o.newKey) : setChallenge(o.challenge))}
-      />
-      {config.demo && <DemoPanel demo={config.demo} />}
-    </AuthPage>
+    <>
+      <SiteNav />
+      <AuthPage
+        title={mode === 'signup' ? 'Create your account' : 'Sign in'}
+        intro={<p>Time tracking for the editor you already use.</p>}
+        after={<SourceNote />}
+      >
+        <OutsideSignIn providers={config.providers} passkeys={config.passkeys && passkeysWork()} onIn={goIn} />
+        <FormError center>{error && (OUTSIDE_ERRORS[error] ?? 'Sign-in didn’t work. Try again.')}</FormError>
+        {reset && (
+          <p role="status" className="small text-center">
+            Your password is changed, and every device was signed out. Sign in with the new one.
+          </p>
+        )}
+        <Segmented label="How to sign in" value={mode} onChange={setMode} options={modes} />
+        <CredentialsForm
+          key={mode}
+          mode={mode}
+          canReset={config.email}
+          onOutcome={(o) => (o === 'in' ? goIn() : 'newKey' in o ? begin(o.newKey) : setChallenge(o.challenge))}
+        />
+        {config.demo && <DemoPanel demo={config.demo} />}
+      </AuthPage>
+    </>
   )
 }

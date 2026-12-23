@@ -99,6 +99,8 @@ type Config struct {
 	ReleaseRepo string
 	// UpdateCommand is what an admin runs to get a new version.
 	UpdateCommand string
+	// FirstVisit, when set, is a link that signs in to a new server once.
+	FirstVisit *FirstVisit
 }
 
 type Server struct {
@@ -154,12 +156,15 @@ type Server struct {
 
 	passkeyCeremonies ceremonies
 	newer             atomic.Pointer[newRelease] // nil when up to date
+	firstVisit        atomic.Pointer[FirstVisit] // nil once used
 	digestFails       failCounter
 	metrics           *metrics
 }
 
 func New(s store.Store, log *slog.Logger, cfg Config) *Server {
-	return &Server{store: s, log: log, cfg: cfg, started: time.Now(), timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), passwordGuesses: newWindowLimiter(accountPasswords, failureWindow), codeGuesses: newWindowLimiter(accountCodes, codeWindow), passkeyStarts: newWindowLimiter(passkeyStartMax, failureWindow), signups: newWindowLimiter(signupMax, signupWindow), keyFails: newWindowLimiter(keyFailures, keyWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), mailKick: make(chan struct{}, 1), deviceStarts: newWindowLimiter(deviceStarts, time.Hour), deviceGuess: newWindowLimiter(deviceGuesses, 15*time.Minute), touched: map[string]time.Time{}, emailSends: newWindowLimiter(emailSendMax, emailSendWindow), metrics: newMetrics(), usage: newUsage(), historySlots: make(chan struct{}, 2), asks: newWindowLimiter(asksMax, asksWindow), hookTests: newWindowLimiter(10, time.Hour), profileViews: newWindowLimiter(60, time.Minute), publicCache: insightsCache{ttl: publicInsightsTTL}, boardViews: newWindowLimiter(120, time.Minute), avatarTries: newWindowLimiter(avatarTries, avatarAge), uploads: newWindowLimiter(uploadTries, time.Hour), avatarSlot: make(chan struct{}, 1), pageViews: newWindowLimiter(120, time.Minute), cards: cardCache{slot: make(chan struct{}, 1)}, newGroups: newWindowLimiter(groupsOwned, newGroupsWindow), ownNotes: newWindowLimiter(notedOwnAnAction, time.Hour), guessNotes: newWindowLimiter(1, noteAgain), addressNotes: newWindowLimiter(notedAddresses, noteAgain)}
+	srv := &Server{store: s, log: log, cfg: cfg, started: time.Now(), timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), passwordGuesses: newWindowLimiter(accountPasswords, failureWindow), codeGuesses: newWindowLimiter(accountCodes, codeWindow), passkeyStarts: newWindowLimiter(passkeyStartMax, failureWindow), signups: newWindowLimiter(signupMax, signupWindow), keyFails: newWindowLimiter(keyFailures, keyWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), mailKick: make(chan struct{}, 1), deviceStarts: newWindowLimiter(deviceStarts, time.Hour), deviceGuess: newWindowLimiter(deviceGuesses, 15*time.Minute), touched: map[string]time.Time{}, emailSends: newWindowLimiter(emailSendMax, emailSendWindow), metrics: newMetrics(), usage: newUsage(), historySlots: make(chan struct{}, 2), asks: newWindowLimiter(asksMax, asksWindow), hookTests: newWindowLimiter(10, time.Hour), profileViews: newWindowLimiter(60, time.Minute), publicCache: insightsCache{ttl: publicInsightsTTL}, boardViews: newWindowLimiter(120, time.Minute), avatarTries: newWindowLimiter(avatarTries, avatarAge), uploads: newWindowLimiter(uploadTries, time.Hour), avatarSlot: make(chan struct{}, 1), pageViews: newWindowLimiter(120, time.Minute), cards: cardCache{slot: make(chan struct{}, 1)}, newGroups: newWindowLimiter(groupsOwned, newGroupsWindow), ownNotes: newWindowLimiter(notedOwnAnAction, time.Hour), guessNotes: newWindowLimiter(1, noteAgain), addressNotes: newWindowLimiter(notedAddresses, noteAgain)}
+	srv.firstVisit.Store(cfg.FirstVisit)
+	return srv
 }
 
 type ctxKey struct{}
