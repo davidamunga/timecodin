@@ -48,7 +48,7 @@ function Help() {
         <Question q="How is time counted?">
           <p>
             Your editor sends a signal when you edit, save or switch files. The time between two signals counts, up to
-            15 minutes, so a long break adds 15 minutes at most.
+            15 minutes, so a long break adds 15 minutes at most. A day starts at midnight where you are.
           </p>
         </Question>
         <Question q="Can I bring my time from WakaTime?">

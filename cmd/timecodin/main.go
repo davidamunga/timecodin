@@ -21,6 +21,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	_ "time/tzdata" // Windows and small containers have no list of time zones
 
 	"github.com/davidamunga/timecodin/internal/api"
 	"github.com/davidamunga/timecodin/internal/client"

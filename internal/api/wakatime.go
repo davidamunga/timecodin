@@ -42,21 +42,6 @@ func wakaItems(in []heartbeat.Item) []wakaItem {
 	return out
 }
 
-// userZone is the time zone for a user's stats: ?timezone=, then their saved
-// one, then the server's.
-func (s *Server) userZone(r *http.Request, userID int64) (*time.Location, bool) {
-	if tz := r.URL.Query().Get("timezone"); tz != "" {
-		l, err := time.LoadLocation(tz)
-		return l, err == nil
-	}
-	if p, err := s.store.Prefs(r.Context(), userID); err == nil && p.Timezone != "" {
-		if l, err := time.LoadLocation(p.Timezone); err == nil {
-			return l, true
-		}
-	}
-	return time.Local, true
-}
-
 func (s *Server) getStats(w http.ResponseWriter, r *http.Request, u store.User) {
 	name := r.PathValue("range")
 	if name == "" {
@@ -67,9 +52,8 @@ func (s *Server) getStats(w http.ResponseWriter, r *http.Request, u store.User) 
 		writeErr(w, http.StatusBadRequest, "range must be one of last_7_days, last_30_days, last_6_months, last_year, all_time")
 		return
 	}
-	loc, ok := s.userZone(r, u.ID)
+	loc, ok := s.zoneFor(w, r, u.ID)
 	if !ok {
-		writeErr(w, http.StatusBadRequest, "invalid timezone")
 		return
 	}
 	now := time.Now().In(loc)

@@ -45,7 +45,8 @@ func (s *Server) ReportsOnce(ctx context.Context, now time.Time) {
 		loc := zoneOf(t.Timezone)
 		week := weekStart(now.In(loc))
 		wk := week.Format(time.DateOnly)
-		if t.WeeklySent == wk || now.Before(week.Add(digestHour*time.Hour)) {
+		// Later than wk when they have since moved west, back into Sunday.
+		if t.WeeklySent >= wk || now.Before(week.Add(digestHour*time.Hour)) {
 			continue
 		}
 		if err := s.queueWeeklyReport(ctx, t.UserID, t.Username, t.Email, loc, week); err != nil && !errors.Is(err, errNoWeek) {
