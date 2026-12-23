@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { boardSearch } from '../lib/board-search'
+import { boardSearch, isEverywhere } from '../lib/board-search'
 import { homeOrg } from '../lib/home'
 import { requireUser } from '../lib/session'
 
@@ -12,7 +12,7 @@ export const Route = createFileRoute('/leaderboard/join')({
     throw redirect({
       to: '/o/$org/leaderboard',
       params: { org: await homeOrg(me.username) },
-      search: { ...search, join: search.country },
+      search: { ...search, join: search.country, everywhere: isEverywhere(search) || undefined },
       replace: true,
     })
   },

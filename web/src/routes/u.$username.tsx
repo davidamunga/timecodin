@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { AchievementList, LevelBar } from '../components/achievements'
 import { BracedTotal } from '../components/braced-total'
+import { Country } from '../components/country'
 import { Ledger } from '../components/ledger'
 import { RowsSkeleton } from '../components/loading'
 import { Wordmark } from '../components/logo'
@@ -12,7 +13,7 @@ import { Segmented } from '../components/ui/segmented'
 import { OpenToWork } from '../features/community/open-to-work'
 import { useTitle } from '../hooks/use-title'
 import { ApiError, type PublicProfile } from '../lib/api'
-import { countryName } from '../lib/countries'
+import { boardPath } from '../lib/board-address'
 import { duration, label } from '../lib/format'
 import { publicProfileQuery } from '../lib/queries'
 
@@ -94,13 +95,22 @@ function Profile() {
 function Who({ p }: { p: PublicProfile }) {
   const facts = [
     p.display_name && p.username,
-    p.country && countryName(p.country),
     p.level && `Level ${p.level.level}`,
     p.streak && p.streak.current > 1 && `${p.streak.current}-day streak`,
   ].filter(Boolean)
   return (
     <>
-      {facts.length > 0 && <p className="muted small">{facts.join(' · ')}</p>}
+      {(p.country || facts.length > 0) && (
+        <p className="muted small">
+          {p.country && (
+            <Link to="/leaderboard/$" params={{ _splat: boardPath({ country: p.country }) }} className="board-link">
+              <Country code={p.country} />
+            </Link>
+          )}
+          {p.country && facts.length > 0 && ' · '}
+          {facts.join(' · ')}
+        </p>
+      )}
       {p.bio && <p className="public-bio">{p.bio}</p>}
     </>
   )

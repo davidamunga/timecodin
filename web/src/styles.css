@@ -569,6 +569,12 @@ pre { font-size: 0.75rem; line-height: 1.7; }
 .public-head h1 { text-wrap: balance; }
 .board-link { color: inherit; text-decoration: none; }
 .board-link:hover { text-decoration: underline; }
+/* A flag is part of the name beside it, a little larger than its letters. */
+.flag { font-family: Flags, "Apple Color Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif; font-size: 1.1em; line-height: 1; }
+.country { white-space: nowrap; }
+.country .flag { margin-inline-end: 0.5em; }
+h1 > .flag { display: block; margin-bottom: 0.35em; }
+.country-field { width: 14rem; max-width: 100%; }
 .row-about { display: flex; flex-wrap: wrap; }
 .row-about > :not(:last-child)::after { content: "·"; display: inline-block; padding-inline: 0.4em; }
 .board-invite { display: grid; justify-items: center; gap: 0.7rem; margin-bottom: 2.5rem; padding-block: 1.75rem; border-block: 1px solid var(--rule); text-align: center; }
@@ -585,7 +591,8 @@ pre { font-size: 0.75rem; line-height: 1.7; }
 .public-head > .wordmark { margin-bottom: 1rem; }
 .public-bio { max-width: 42ch; color: var(--ink-2); text-wrap: balance; overflow-wrap: anywhere; }
 @media (max-width: 40rem) {
-  .board-controls { display: grid; grid-template-columns: 1fr 1fr; }
+  .board-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board-controls .country-field { width: 100%; }
   .board-controls > :first-child { grid-column: 1 / -1; justify-self: center; }
   .ranking li { grid-template-columns: 1.4rem minmax(0, 1fr) auto; }
   .per-day { display: block; }

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
+import { Flag } from '../../components/country'
 import { Wordmark } from '../../components/logo'
 import { useTitle } from '../../hooks/use-title'
 import { boardPath, boardTitle } from '../../lib/board-address'
@@ -26,7 +27,10 @@ export function PublicBoard({ view }: { view: BoardView }) {
           <Link to="/" className="wordmark" aria-label="TimeCodin">
             <Wordmark />
           </Link>
-          <h1>{title}</h1>
+          <h1>
+            {!missing && view.country && <Flag code={view.country} />}
+            {title}
+          </h1>
           <p className="muted small">
             {missing ? (
               <>
