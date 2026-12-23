@@ -10,12 +10,12 @@ import { useAction } from '../../hooks/use-action'
 import { api } from '../../lib/api'
 import { at } from '../../lib/format'
 import { createPasskey, passkeyMessage, passkeysWork, thisDevice } from '../../lib/passkey'
-import { configQuery, passkeysQuery } from '../../lib/queries'
+import { configQuery, meQuery, passkeysQuery } from '../../lib/queries'
 
 export function Passkeys() {
   const config = useQuery(configQuery).data
   const q = useQuery(passkeysQuery)
-  const remove = useAction(api.deletePasskey, { refresh: [passkeysQuery.queryKey] })
+  const remove = useAction(api.deletePasskey, { refresh: [passkeysQuery.queryKey, meQuery.queryKey] })
   return (
     <Setting
       title="Passkeys"
@@ -67,7 +67,7 @@ function AddPasskey() {
       const credential = await createPasskey(options)
       return api.addPasskey(ceremony, name.trim() || thisDevice(), credential)
     },
-    { onSuccess: () => setName(''), refresh: [passkeysQuery.queryKey], describe: passkeyMessage },
+    { onSuccess: () => setName(''), refresh: [passkeysQuery.queryKey, meQuery.queryKey], describe: passkeyMessage },
   )
   return (
     <form

@@ -37,6 +37,11 @@ func (s *Server) authRoutes(mux *http.ServeMux) {
 			if n := s.newer.Load(); n != nil && me["admin"] == true {
 				me["update"] = n.Tag
 			}
+			if me["admin"] == true {
+				if lacks, err := s.lacksTwoFactor(r, u); err == nil && lacks {
+					me["needs_two_factor"] = true
+				}
+			}
 			if v, err := s.store.AvatarVersion(r.Context(), u.ID); err == nil && v != 0 {
 				me["avatar"] = v
 			}
@@ -166,6 +171,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "could not create account")
 		return
 	}
+	s.secured(r, u, "account.create", "")
 	if !s.startSession(w, r, u) {
 		return
 	}
@@ -179,7 +185,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var u store.User
+	var u, tried store.User
 	var authed bool
 	switch {
 	case c.APIKey != "": // local/self-hosted convenience: sign in with the API key
@@ -203,6 +209,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, http.StatusInternalServerError, "login failed")
 			return
 		}
+		tried = user
 		right, ok := s.guess(r, s.passwordGuesses, c.Username, user.ID)
 		if !ok {
 			writeGuesses(w)
@@ -229,6 +236,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !authed {
+		s.wrongGuess(r, tried, "signin.password_wrong", s.passwordGuesses, c.Username, noteWrongPasswords)
 		writeErr(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
@@ -302,6 +310,13 @@ func (l *failureLimiter) blocked(ip string) bool {
 	return len(l.recent(ip)) >= l.max
 }
 
+// count is how many hits a key has in the window.
+func (l *failureLimiter) count(key string) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.recent(key))
+}
+
 func (l *failureLimiter) fail(ip string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -360,6 +375,7 @@ const (
 func (s *Server) guess(r *http.Request, perAccount *failureLimiter, account string, uid int64) (right func(), ok bool) {
 	addr := s.visitor(r)
 	if !s.limiter.try(addr) {
+		s.addressBlocked(r)
 		return nil, false
 	}
 	if perAccount == nil {

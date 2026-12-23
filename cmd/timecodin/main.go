@@ -270,6 +270,9 @@ func serve(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if err := app.NoteVersion(ctx); err != nil {
+		log.Error("note version", "err", err)
+	}
 	app.StartForwarder(ctx)
 	app.StartDigests(ctx)
 	app.StartMailer(ctx)
@@ -299,7 +302,16 @@ func cleanUp(ctx context.Context, st store.Store, log *slog.Logger) {
 		if err := st.CleanUp(ctx); err != nil && ctx.Err() == nil {
 			log.Error("database clean-up", "err", err)
 		}
+		if err := st.PruneEvents(ctx, time.Now()); err != nil && ctx.Err() == nil {
+			log.Error("activity log clean-up", "err", err)
+		}
 	}
+}
+
+// noteEvent adds a line to the server's activity log, if it can: a backup may
+// run as someone who can only read the database, or before this log existed.
+func noteEvent(dbPath, action, detail string) {
+	_ = store.NoteEvent(context.Background(), dbPath, store.Event{Kind: store.EventServer, Action: action, Detail: detail})
 }
 
 // restore puts a backup in the database's place. What was there is kept.
@@ -315,6 +327,7 @@ func restore(args []string) error {
 	if err != nil {
 		return err
 	}
+	noteEvent(*dbPath, "server.restore", "")
 	fmt.Println("Restored", *dbPath)
 	if kept != "" {
 		fmt.Println("What was there is kept at", kept)
@@ -366,7 +379,9 @@ func backup(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Wrote %s (%.1f MB)\n", out, float64(info.Size())/1e6)
+	size := fmt.Sprintf("%.1f MB", float64(info.Size())/1e6)
+	noteEvent(*dbPath, "server.backup", size)
+	fmt.Printf("Wrote %s (%s)\n", out, size)
 	if *keep > 0 {
 		old, _ := filepath.Glob(filepath.Join(filepath.Dir(out), kind)) // by name, so by date
 		for len(old) > *keep {
@@ -404,8 +419,16 @@ func user(args []string) error {
 	if err != nil {
 		return err
 	}
+	noteCommand(context.Background(), st, u, "user.create")
 	fmt.Printf("user: %s\napi key: %s\n", u.Username, key)
 	return nil
+}
+
+// noteCommand records what a command on the server did to an account.
+func noteCommand(ctx context.Context, st store.Store, u store.User, action string) {
+	if err := st.AddEvent(ctx, store.Event{Kind: store.EventAdmin, UserID: u.ID, Action: action, Target: u.Username}); err != nil {
+		fmt.Fprintln(os.Stderr, "This isn't in the activity log:", err)
+	}
 }
 
 // setPassword sets the password an account signs in to the dashboard with, and
@@ -436,6 +459,7 @@ func setPassword(ctx context.Context, st store.Store, name string) error {
 	if err := st.DeleteOtherSessions(ctx, u.ID, ""); err != nil {
 		return err
 	}
+	noteCommand(ctx, st, u, "user.password")
 	fmt.Printf("Password set for %s.\n", u.Username)
 	return nil
 }

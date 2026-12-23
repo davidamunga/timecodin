@@ -185,6 +185,7 @@ func (s *Server) decideDevice(w http.ResponseWriter, r *http.Request, u store.Us
 		return
 	}
 	if in.Allow {
+		s.secured(r, u, "computer.add", "")
 		s.notify(r, u.ID, "computer allowed", fmt.Sprintf("A computer named %q was allowed to send coding time to your account. Its sign-in started from %s.", d.Name, d.IP))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"allowed": in.Allow, "name": d.Name})
@@ -213,5 +214,6 @@ func (s *Server) deleteComputer(w http.ResponseWriter, r *http.Request, u store.
 		s.fail(w, err, "computers")
 		return
 	}
+	s.secured(r, u, "computer.remove", "")
 	w.WriteHeader(http.StatusNoContent)
 }

@@ -3,6 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { Masthead, SectionHead } from '../components/masthead'
 import { AboutYou } from '../features/account/about-you'
+import { AccountActivity } from '../features/account/activity'
 import { ApiKey } from '../features/account/api-key'
 import { Computers } from '../features/account/computers'
 import { DeleteAccount } from '../features/account/delete-account'
@@ -91,6 +92,7 @@ function Account() {
         <Passkeys />
         <SignInMethods linked={linked} failed={link_error} />
         <Sessions />
+        <AccountActivity />
       </Part>
 
       <DeleteAccount username={me.username} hasPassword={hasPassword} />

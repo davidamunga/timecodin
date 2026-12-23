@@ -154,6 +154,7 @@ func (s *Server) deleteEmail(w http.ResponseWriter, r *http.Request, u store.Use
 		s.fail(w, err, "email")
 		return
 	}
+	s.secured(r, u, "email.remove", "")
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -186,6 +187,9 @@ func (s *Server) verifyEmail(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		s.fail(w, err, "email")
 		return
+	}
+	if old.Email != addr {
+		s.securedID(r, uid, "email.set")
 	}
 	if old.Email != "" && old.Email != addr {
 		// The old address hears of it: it no longer gets the resets.
@@ -324,6 +328,7 @@ func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err, "reset")
 		return
 	}
+	s.securedID(r, uid, "password.reset")
 	s.notify(r, uid, "password reset", "Your password was reset with a link sent to this address, and every device was signed out.")
 	w.WriteHeader(http.StatusNoContent)
 }

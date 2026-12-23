@@ -3,7 +3,7 @@
 // that invalidates one always names the same key the reader used.
 
 import { infiniteQueryOptions, keepPreviousData, queryOptions, skipToken } from '@tanstack/react-query'
-import { api, type BoardDays } from './api'
+import { api, type BoardDays, type EventKind } from './api'
 import type { BoardView } from './board-search'
 import type { Period } from './period'
 
@@ -166,6 +166,19 @@ export const auditQuery = (org: string) =>
 
 // The server
 export const adminQuery = queryOptions({ queryKey: ['admin'], queryFn: api.admin })
+export const serverEventsQuery = (kind: EventKind) =>
+  infiniteQueryOptions({
+    queryKey: ['admin', 'events', kind],
+    queryFn: ({ pageParam }) => api.serverEvents(kind, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.more ? last.data[last.data.length - 1]?.id : undefined),
+  })
+export const accountEventsQuery = infiniteQueryOptions({
+  queryKey: ['account-events'],
+  queryFn: ({ pageParam }) => api.accountEvents(pageParam),
+  initialPageParam: 0,
+  getNextPageParam: (last) => (last.more ? last.data[last.data.length - 1]?.id : undefined),
+})
 
 // Read by the collections in lib/collections, which also write to them
 export const foldersQuery = (org: string) =>

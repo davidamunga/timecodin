@@ -141,6 +141,12 @@ type Store interface {
 	AddAudit(ctx context.Context, orgID int64, e AuditEntry) error
 	Audit(ctx context.Context, orgID, before int64, limit int) ([]AuditEntry, error)
 
+	// The server's activity log.
+	AddEvent(ctx context.Context, e Event) error
+	ServerEvents(ctx context.Context, kind string, before int64, limit int) ([]Event, error)
+	UserEvents(ctx context.Context, userID, before int64, limit int) ([]Event, error)
+	PruneEvents(ctx context.Context, now time.Time) error
+
 	// Instance administration.
 	UserStats(ctx context.Context) ([]UserStat, error)
 	FirstUserID(ctx context.Context) (int64, error)

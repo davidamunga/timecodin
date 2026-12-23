@@ -259,6 +259,7 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 			dest = "/o/" + url.PathEscape(u.Username) + "/account?link_error=" + url.QueryEscape(p.ID)
 		} else {
 			s.copyAvatar(u.ID, p.ID, who.Picture)
+			s.secured(r, u, "method.add", p.Name)
 			s.notify(r, u.ID, p.Name+" connected", "Signing in with "+p.Name+" was connected to your account.")
 		}
 		http.Redirect(w, r, dest, http.StatusFound)
@@ -281,6 +282,7 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 			loginError(w, r, "signup_failed")
 			return
 		}
+		s.secured(r, u, "account.create", p.Name)
 	case errors.Is(err, store.ErrNotFound):
 		loginError(w, r, "no_account")
 		return
@@ -422,6 +424,7 @@ func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, u store.Use
 	if !s.startSession(w, r, u) {
 		return
 	}
+	s.signIn(r, u)
 	if redirect {
 		http.Redirect(w, r, "/", http.StatusFound)
 		return
@@ -450,6 +453,11 @@ func (s *Server) deleteIdentity(w http.ResponseWriter, r *http.Request, u store.
 		s.fail(w, err, "unlink identity")
 		return
 	}
+	name := r.PathValue("provider")
+	if p := s.provider(name); p != nil {
+		name = p.Name
+	}
+	s.secured(r, u, "method.remove", name)
 	s.notify(r, u.ID, "sign-in method removed", "Signing in with "+r.PathValue("provider")+" was removed from your account.")
 	w.WriteHeader(http.StatusNoContent)
 }
