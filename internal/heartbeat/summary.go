@@ -10,6 +10,7 @@ type Item struct {
 	Name         string  `json:"name"`
 	TotalSeconds float64 `json:"total_seconds"`
 	Percent      float64 `json:"percent"`
+	System       string  `json:"system,omitempty"` // machines: the operating system used most on it
 }
 
 // DaySummary is one local calendar day of tracked time.
@@ -58,6 +59,7 @@ func Summarize(date string, spans []Span) DaySummary {
 	s := DaySummary{Date: date}
 	proj, lang, ed, osm, cat, mach := map[string]float64{}, map[string]float64{}, map[string]float64{},
 		map[string]float64{}, map[string]float64{}, map[string]float64{}
+	systems := map[string]map[string]float64{} // machine -> system -> time
 	for _, sp := range spans {
 		s.TotalSeconds += sp.Duration
 		proj[sp.Project] += sp.Duration
@@ -66,9 +68,20 @@ func Summarize(date string, spans []Span) DaySummary {
 		osm[sp.OS] += sp.Duration
 		cat[sp.Category] += sp.Duration
 		mach[sp.Machine] += sp.Duration
+		if sp.Machine != "" && sp.OS != "" {
+			if systems[sp.Machine] == nil {
+				systems[sp.Machine] = map[string]float64{}
+			}
+			systems[sp.Machine][sp.OS] += sp.Duration
+		}
 	}
 	s.Projects, s.Languages, s.Editors = items(proj, s.TotalSeconds), items(lang, s.TotalSeconds), items(ed, s.TotalSeconds)
 	s.OperatingSystems, s.Categories, s.Machines = items(osm, s.TotalSeconds), items(cat, s.TotalSeconds), items(mach, s.TotalSeconds)
+	for i := range s.Machines {
+		if on := systems[s.Machines[i].Name]; len(on) > 0 {
+			s.Machines[i].System = items(on, 0)[0].Name
+		}
+	}
 	return s
 }
 

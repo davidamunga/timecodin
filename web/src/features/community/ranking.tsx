@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { Country } from '../../components/country'
 import { PersonAvatar } from '../../components/person-avatar'
+import { Language } from '../../components/tech-logo'
 import type { Ranked } from '../../lib/api'
 import { boardSlug } from '../../lib/board-address'
 import { duration, plural } from '../../lib/format'
@@ -65,7 +66,7 @@ function RowAbout({ row: r, org }: { row: Ranked; org?: string }) {
       )}
       {r.languages.map((l) => (
         <BoardLink key={l} org={org} language={boardSlug(l)}>
-          {l}
+          <Language name={l} />
         </BoardLink>
       ))}
     </span>

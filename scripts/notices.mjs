@@ -80,6 +80,7 @@ const named = [...web].map((dir) => {
 })
 for (const [name, dir] of named.sort(([a], [b]) => (a < b ? -1 : 1))) addFolder(name, dir)
 // Copied into web/src/components/base and foundations. See boardui.com/license.
+add('Devicon logos (https://devicon.dev)', readFileSync(join(root, 'web/src/logos/LICENSE'), 'utf8'))
 add('BoardUI components (https://www.boardui.com)', `MIT License\n\nCopyright (c) BoardUI\n\n${MIT}`)
 
 const rule = '='.repeat(78)

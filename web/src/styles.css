@@ -621,6 +621,9 @@ pre { font-size: 0.75rem; line-height: 1.7; }
 .country { white-space: nowrap; }
 .country .flag { margin-inline-end: 0.5em; }
 h1 > .flag { display: block; margin-bottom: 0.35em; }
+.tech-logo { display: inline-block; width: 1.05em; height: 1.05em; object-fit: contain; vertical-align: -0.17em; margin-inline-end: 0.5em; }
+.tech-logo-mono { background: currentColor; mask: center / contain no-repeat; }
+.with-logo { white-space: nowrap; }
 .country-field { width: 14rem; max-width: 100%; }
 .row-about { display: flex; flex-wrap: wrap; }
 .row-about > :not(:last-child)::after { content: "·"; display: inline-block; padding-inline: 0.4em; }

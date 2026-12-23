@@ -40,7 +40,7 @@ export function Breakdown({ p, personal, cost = 0 }: { p: ProjectSummary; person
         </div>
         <div>
           <SectionHead title="Languages" />
-          <Ledger items={languages} noun="language" />
+          <Ledger items={languages} noun="language" logo="language" />
         </div>
       </section>
       <section className="section">

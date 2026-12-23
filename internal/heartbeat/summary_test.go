@@ -71,3 +71,19 @@ func TestCountLines(t *testing.T) {
 		t.Fatalf("projects: %+v", got.Projects)
 	}
 }
+
+func TestMachinesSayTheirSystem(t *testing.T) {
+	s := Summarize("2026-01-02", []Span{
+		{Duration: 100, Machine: "laptop", OS: "Linux"},
+		{Duration: 300, Machine: "laptop", OS: "Mac"},
+		{Duration: 50, Machine: "old"},
+		{Duration: 10, OS: "Windows"},
+	})
+	got := map[string]string{}
+	for _, m := range s.Machines {
+		got[m.Name] = m.System
+	}
+	if got["laptop"] != "Mac" || got["old"] != "" || got["Other"] != "" {
+		t.Errorf("systems: %v", got)
+	}
+}

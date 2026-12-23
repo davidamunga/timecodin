@@ -10,6 +10,7 @@ import { SectionHead } from '../components/masthead'
 import { PersonAvatar } from '../components/person-avatar'
 import { SiteNav } from '../components/site-nav'
 import { SourceNote } from '../components/source-note'
+import { Language } from '../components/tech-logo'
 import { LoadError } from '../components/ui/feedback'
 import { Segmented } from '../components/ui/segmented'
 import { OpenToWork } from '../features/community/open-to-work'
@@ -133,7 +134,10 @@ function Body({ p }: { p: PublicProfile }) {
           on average
           {language && language.name !== 'Other' && (
             <>
-              , mostly in <b>{language.name}</b>
+              , mostly in{' '}
+              <b>
+                <Language name={language.name} />
+              </b>
             </>
           )}
           .
@@ -144,11 +148,11 @@ function Body({ p }: { p: PublicProfile }) {
       <section className="section split two" aria-label="Languages and editors">
         <div>
           <SectionHead title="Languages" />
-          <Ledger items={p.languages} noun="language" />
+          <Ledger items={p.languages} noun="language" logo="language" />
         </div>
         <div>
           <SectionHead title="Editors" />
-          <Ledger items={p.editors} noun="editor" />
+          <Ledger items={p.editors} noun="editor" logo="editor" />
         </div>
       </section>
       {p.level && p.achievements && (

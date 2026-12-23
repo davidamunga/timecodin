@@ -1,3 +1,4 @@
+import { Agent } from '../../components/tech-logo'
 import { money } from '../../lib/agents'
 import type { AgentTurn } from '../../lib/api'
 import { duration } from '../../lib/format'
@@ -14,7 +15,10 @@ export function LiveTurns({ turns }: { turns: AgentTurn[] }) {
       {turns.map((t) => (
         <li key={turnKey(t)}>
           <span className="live-dot" aria-hidden />
-          <b>{t.agent}</b> is working on {t.project || 'a project'}
+          <b>
+            <Agent name={t.agent} />
+          </b>{' '}
+          is working on {t.project || 'a project'}
           {t.branch && <span className="muted"> · {t.branch}</span>}
           <span className="muted num"> · {duration(t.seconds)} so far</span>
         </li>

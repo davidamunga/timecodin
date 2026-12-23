@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { Agent } from '../../components/tech-logo'
 import { money, tokens } from '../../lib/agents'
 import type { AgentGroup, AgentReport } from '../../lib/api'
 import { duration } from '../../lib/format'
@@ -84,7 +85,9 @@ export function AgentsTable({ rows }: { rows: AgentGroup[] }) {
     <AgentTable columns={['Name', 'Agents', 'Prompts', 'Cost']}>
       {rows.map((g) => (
         <tr key={g.name}>
-          <th scope="row">{g.name}</th>
+          <th scope="row">
+            <Agent name={g.name} />
+          </th>
           <td className="num">{duration(g.agent_seconds)}</td>
           <td className="num">{g.turns}</td>
           <td className="num">{cost(g.cost)}</td>
@@ -99,7 +102,9 @@ export function ModelsTable({ models }: { models: AgentReport['models'] }) {
     <AgentTable columns={['Model', 'In', 'Out', 'Cache', 'Cost']}>
       {models.map((m) => (
         <tr key={m.name}>
-          <th scope="row">{m.name}</th>
+          <th scope="row">
+            <Agent name={m.name} />
+          </th>
           <td className="num">{tokens(m.input)}</td>
           <td className="num">{tokens(m.output)}</td>
           <td className="num">{tokens(m.cache_read + m.cache_write)}</td>

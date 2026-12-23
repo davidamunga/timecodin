@@ -60,7 +60,13 @@ export type SessionInfo = {
   current: boolean
 }
 
-export type Item = { name: string; total_seconds: number; percent: number }
+export type Item = {
+  name: string
+  total_seconds: number
+  percent: number
+  /** Machines only: the operating system. */
+  system?: string
+}
 
 export type DaySummary = {
   date: string

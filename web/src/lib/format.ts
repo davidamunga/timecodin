@@ -17,16 +17,17 @@ export function hoursMinutes(secs: number) {
 
 /** Sum a breakdown across days and rank it. */
 export function merge(days: DaySummary[], pick: (d: DaySummary) => Item[]): Item[] {
-  const totals = new Map<string, number>()
+  const totals = new Map<string, Item>()
   let all = 0
   for (const d of days) {
     for (const it of pick(d)) {
-      totals.set(it.name, (totals.get(it.name) ?? 0) + it.total_seconds)
+      const had = totals.get(it.name)
+      totals.set(it.name, { ...it, ...had, total_seconds: (had?.total_seconds ?? 0) + it.total_seconds })
       all += it.total_seconds
     }
   }
-  return [...totals]
-    .map(([name, total_seconds]) => ({ name, total_seconds, percent: all ? (total_seconds / all) * 100 : 0 }))
+  return [...totals.values()]
+    .map((it) => ({ ...it, percent: all ? (it.total_seconds / all) * 100 : 0 }))
     .sort((a, b) => b.total_seconds - a.total_seconds)
 }
 
