@@ -1,5 +1,5 @@
 import type { DaySummary, Item } from './api'
-import { parseDay } from './period'
+import { parseDay } from './period.ts'
 
 /** 8100 -> "2h 15m", 540 -> "9m", 20 -> "<1m", 0 -> "0m" */
 export function duration(secs: number): string {
