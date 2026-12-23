@@ -41,6 +41,27 @@ export function LinesSkeleton({ label = 'Loading' }: { label?: string }) {
   )
 }
 
+/** A short form: two fields, a choice and its buttons. */
+export function FormSkeleton({ label = 'Loading' }: { label?: string }) {
+  return (
+    <Busy label={label} className="auth-fields">
+      {['w-32', 'w-16'].map((w) => (
+        <div key={w} className="grid gap-1">
+          <span className="flex h-5 items-center">
+            <Skeleton shape="text" className={`h-3.5 ${w}`} />
+          </span>
+          <Skeleton className="h-9 w-full rounded-lg" />
+        </div>
+      ))}
+      <Skeleton shape="text" className="h-10 w-full" />
+      <div className="stack">
+        <Skeleton className="h-9 w-full rounded-lg" />
+        <Skeleton className="h-9 w-full rounded-lg" />
+      </div>
+    </Busy>
+  )
+}
+
 function SectionSkeleton({ title = 'w-20', children }: { title?: string; children: React.ReactNode }) {
   return (
     <div className="section">
@@ -80,7 +101,12 @@ export function TodaySkeleton() {
   return (
     <Busy label="Loading today" className="today">
       <Skeleton className="h-3.5 w-full rounded-md" />
-      <Skeleton shape="text" className="mx-auto mt-6 h-4 w-80 max-w-full" />
+      <div className="daybar-ticks" />
+      <div className="today-facts">
+        <span className="flex h-[1lh] w-80 max-w-full items-center">
+          <Skeleton shape="text" className="h-4 w-full" />
+        </span>
+      </div>
     </Busy>
   )
 }

@@ -125,15 +125,17 @@ export function SelectField<T extends string>({
 
 export function CheckField({
   checked,
+  disabled,
   onChange,
   children,
 }: {
   checked: boolean
+  disabled?: boolean
   onChange: (on: boolean) => void
   children: ReactNode
 }) {
   return (
-    <Checkbox isSelected={checked} onChange={onChange}>
+    <Checkbox isSelected={checked} isDisabled={disabled} onChange={onChange}>
       {children}
     </Checkbox>
   )

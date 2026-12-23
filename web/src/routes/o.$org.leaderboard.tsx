@@ -4,15 +4,17 @@ import { Flag } from '../components/country'
 import { Masthead } from '../components/masthead'
 import { JoinBoard } from '../features/community/join-board'
 import { Leaderboard } from '../features/community/leaderboard'
-import { boardPath, boardTitle } from '../lib/board-address'
+import { boardPath, boardTitle, guessLanguage } from '../lib/board-address'
 import { boardSearch, isEverywhere } from '../lib/board-search'
-import { leaderboardQuery, profileQuery } from '../lib/queries'
+import { leaderboardQuery, profileQuery, setupQuery } from '../lib/queries'
 import { queryClient } from '../lib/query'
 
 export const Route = createFileRoute('/o/$org/leaderboard')({
   validateSearch: boardSearch,
   // Opened without saying which, it is the leaderboard of the person's own country.
   beforeLoad: async ({ params, search }) => {
+    // Both decide what stands above the leaderboard, so they come first.
+    await Promise.all([queryClient.prefetchQuery(profileQuery), queryClient.prefetchQuery(setupQuery)])
     if (search.country || search.language || search.everywhere || search.join) return
     const { country } = await queryClient.ensureQueryData(profileQuery)
     if (country) throw redirect({ to: '/o/$org/leaderboard', params, search: { ...search, country }, replace: true })
@@ -33,7 +35,7 @@ function BoardPage() {
         title={
           <>
             {view.country && <Flag code={view.country} />}
-            {boardTitle(view.country, view.language && b?.language)}
+            {boardTitle(view.country, view.language && (b?.language || guessLanguage(view.language)))}
           </>
         }
       >

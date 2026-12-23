@@ -37,7 +37,6 @@ const describe = (c: Column) =>
 export function DayBars({ days, spend }: { days: DaySummary[]; spend?: Spend }) {
   const cols = useMemo(() => columns(days, spend), [days, spend])
   const most = Math.max(1, ...cols.map((c) => c.secs))
-  const costly = cols.some((c) => c.cost > 0)
   // Around seven labels fit at any width, counted back from the newest.
   const every = Math.ceil(cols.length / 7)
   return (
@@ -59,7 +58,8 @@ export function DayBars({ days, spend }: { days: DaySummary[]; spend?: Spend }) 
           <span className="daybars-label" aria-hidden>
             {(cols.length - 1 - i) % every === 0 && <span>{c.short}</span>}
           </span>
-          {costly && every === 1 && (
+          {/* There from the start, as the costs arrive after the hours. */}
+          {every === 1 && (
             <span className="daybars-label num" aria-hidden>
               {c.cost > 0 && <span>{money(c.cost)}</span>}
             </span>

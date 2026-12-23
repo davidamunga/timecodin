@@ -13,12 +13,15 @@ import { DeleteGroup, GroupSettings, LeaveGroup } from '../features/groups/group
 import { useAction } from '../hooks/use-action'
 import { ApiError, api, type BoardDays, type Group } from '../lib/api'
 import { plural } from '../lib/format'
-import { groupQuery, keys } from '../lib/queries'
+import { groupQuery, keys, setupQuery } from '../lib/queries'
+import { queryClient } from '../lib/query'
 
 export const Route = createFileRoute('/o/$org/groups/$group')({
   validateSearch: (s: Record<string, unknown>): { days?: BoardDays } => ({
     days: Number(s.days) === 30 ? 30 : undefined,
   }),
+  // Decides what stands above the ranking, so it comes first.
+  beforeLoad: () => queryClient.prefetchQuery(setupQuery),
   component: GroupPage,
 })
 

@@ -10,6 +10,8 @@ export const GitHubMark = () => (
 /** The mark alone, for headers. */
 export function GitHubLink() {
   const source = useSource()
+  // Its place is kept, so what stands beside it doesn't move when it comes.
+  if (source === undefined) return <span className="icon-link" aria-hidden />
   if (!source?.github) return null
   return (
     <a className="icon-link" href={source.url} target="_blank" rel="noreferrer" aria-label="TimeCodin on GitHub">

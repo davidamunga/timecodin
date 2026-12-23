@@ -23,6 +23,7 @@ export function Hero({
   languages,
   prev,
   prevLabel,
+  prevLoading,
   spend,
 }: {
   s: Summaries
@@ -30,6 +31,7 @@ export function Hero({
   languages: Item[]
   prev?: Summaries
   prevLabel: string
+  prevLoading: boolean
   spend?: Spend
 }) {
   const total = s.cumulative_total.seconds
@@ -43,6 +45,11 @@ export function Hero({
       <BracedTotal seconds={total} />
       <h1>
         {story(active, s.data.length)}
+        {prevLoading && (
+          <span className="await" aria-hidden>
+            , down 00%
+          </span>
+        )}
         {delta !== null && (
           <>
             ,{' '}
@@ -52,7 +59,7 @@ export function Hero({
           </>
         )}
       </h1>
-      <p>
+      <p className="ov-story">
         {total === 0 ? (
           'No time recorded.'
         ) : (
@@ -74,9 +81,10 @@ export function Hero({
             {(average || project || language) && '.'}
           </>
         )}
+      </p>
+      <p className="ov-ai">
         {spend && spend.total > 0 && (
           <span title={spendNote(spend.unpriced_tokens)}>
-            {' '}
             <b className="num">{money(spend.total)}</b> on AI.
           </span>
         )}

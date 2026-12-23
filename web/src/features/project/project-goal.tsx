@@ -13,7 +13,7 @@ import { insightsQuery } from '../../lib/queries'
 export function ProjectGoal({ project }: { project: string }) {
   const { data } = useQuery(insightsQuery)
   const [editing, setEditing] = useState(false)
-  if (!data) return null
+  if (!data) return <div className="project-goal empty" />
   const g = data.project_goals.find((x) => x.project === project)
   const form = (
     <GoalForm

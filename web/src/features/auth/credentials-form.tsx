@@ -125,10 +125,15 @@ export function CredentialsForm({
           </form.Field>
         </>
       )}
-      <FormError>{enter.error}</FormError>
-      <Button type="submit" disabled={enter.busy}>
-        {enter.busy ? 'Please wait…' : signup ? 'Create account' : 'Sign in'}
-      </Button>
+      <div className="grid gap-1.5">
+        <Button type="submit" disabled={enter.busy}>
+          {enter.busy ? 'Please wait…' : signup ? 'Create account' : 'Sign in'}
+        </Button>
+        {/* Under the button, in a line of its own, so the button stays where it was pressed. */}
+        <div className="small min-h-[1lh] text-center">
+          <FormError>{enter.error}</FormError>
+        </div>
+      </div>
     </form>
   )
 }

@@ -96,9 +96,8 @@ function AddToTeam({ org, team, present }: Where & { present: TeamMember[] }) {
       if (await add.attempt(value)) formApi.reset()
     },
   })
-  if (q.isPending) return null
   if (q.isError) return <LoadError what="who could join" error={q.error} onRetry={q.refetch} />
-  if (candidates.length === 0)
+  if (q.data && candidates.length === 0)
     return <p className="small muted mt-4!">Everyone in the organization is already on this team.</p>
   return (
     <form
@@ -135,7 +134,7 @@ function AddToTeam({ org, team, present }: Where & { present: TeamMember[] }) {
           />
         )}
       </form.Field>
-      <Button type="submit" disabled={add.busy}>
+      <Button type="submit" disabled={add.busy || q.isPending}>
         Add to team
       </Button>
       <FormError>{add.error}</FormError>

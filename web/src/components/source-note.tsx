@@ -14,6 +14,12 @@ export function SourceNote() {
         <Link to="/about">About</Link>
         <Link to="/help">Help</Link>
         <Link to="/changelog">What’s new</Link>
+        {source === undefined && (
+          <span className="await" aria-hidden>
+            <GitHubMark />
+            GitHub
+          </span>
+        )}
         {source && (
           <a href={source.url} rel="noreferrer" target="_blank">
             {source.github && <GitHubMark />}
@@ -25,6 +31,11 @@ export function SourceNote() {
         </a>
       </p>
       <p>
+        {!version && (
+          <span className="await" aria-hidden>
+            TimeCodin 0.0.0 ·{' '}
+          </span>
+        )}
         {version && (
           <>
             <Link to="/changelog">TimeCodin {version}</Link> ·{' '}

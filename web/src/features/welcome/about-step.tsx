@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button } from '@/components/base/buttons/button'
+import { FormSkeleton } from '../../components/loading'
 import { CountryField } from '../../components/ui/country-field'
 import { FormError, LoadError } from '../../components/ui/feedback'
 import { CheckField, SecretField, TextField } from '../../components/ui/fields'
@@ -31,7 +32,8 @@ export function AboutStep({ me, onNext }: { me: Me } & Next) {
   const passkeys = useQuery(passkeysQuery)
   const failed = [account, profile, config, identities, passkeys].find((q) => q.isError)
   if (failed) return <LoadError what="your account" error={failed.error} onRetry={failed.refetch} />
-  if (!account.data || !profile.data || !config.data || !identities.data || !passkeys.data) return null
+  if (!account.data || !profile.data || !config.data || !identities.data || !passkeys.data)
+    return <FormSkeleton label="Loading your account" />
   return (
     <AboutForm
       me={me}

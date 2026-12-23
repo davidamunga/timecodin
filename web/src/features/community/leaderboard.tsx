@@ -68,7 +68,7 @@ export function Leaderboard({ view, onView, org }: Props) {
           ]}
         />
       </div>
-      {(find || (b && b.people > 0)) && (
+      {(find || !b || b.people > 0) && (
         <FindPerson value={find ?? ''} onChange={(v) => change({ q: v || undefined })} />
       )}
       <div ref={top} />

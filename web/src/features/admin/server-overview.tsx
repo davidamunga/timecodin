@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
-import { LinesSkeleton } from '../../components/loading'
+import { RowsSkeleton } from '../../components/loading'
 import { SectionHead } from '../../components/masthead'
 import { LoadError } from '../../components/ui/feedback'
 import { Stat, Stats } from '../../components/ui/stats'
@@ -32,14 +32,22 @@ export function ServerOverview({ org, view: v }: { org: string; view: AdminView 
           <Health health={q.data} />
         </>
       ) : (
-        <section className="section">
-          <SectionHead title="Health" />
-          {q.isError ? (
-            <LoadError what="the server’s health" error={q.error} onRetry={q.refetch} />
-          ) : (
-            <LinesSkeleton label="Loading the server’s health" />
+        <>
+          <section className="section">
+            <SectionHead title="Needs a look" />
+            {q.isError ? (
+              <LoadError what="the server’s health" error={q.error} onRetry={q.refetch} />
+            ) : (
+              <p className="muted">Checking…</p>
+            )}
+          </section>
+          {q.isPending && (
+            <section className="section">
+              <SectionHead title="Health" />
+              <RowsSkeleton rows={5} label="Loading the server’s health" />
+            </section>
           )}
-        </section>
+        </>
       )}
       <VersionSection view={v} />
     </>

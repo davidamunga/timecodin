@@ -5,7 +5,7 @@ import { Wordmark } from '../../components/logo'
 import { SiteNav } from '../../components/site-nav'
 import { SourceNote } from '../../components/source-note'
 import { useTitle } from '../../hooks/use-title'
-import { boardPath, boardTitle } from '../../lib/board-address'
+import { boardPath, boardTitle, guessLanguage } from '../../lib/board-address'
 import type { BoardView } from '../../lib/board-search'
 import { leaderboardQuery } from '../../lib/queries'
 import { BoardInvite } from './board-invite'
@@ -17,8 +17,7 @@ export function PublicBoard({ view }: { view: BoardView }) {
   const navigate = useNavigate()
   const { data: b } = useQuery(leaderboardQuery(view))
   const missing = !!view.language && b?.language === ''
-  // Until the server says how the language is written, its address will do.
-  const language = view.language && (b?.language || view.language.replace(/^./, (c) => c.toUpperCase()))
+  const language = view.language && (b?.language || guessLanguage(view.language))
   const title = missing ? 'No such leaderboard' : boardTitle(view.country, language)
   useTitle(title)
 

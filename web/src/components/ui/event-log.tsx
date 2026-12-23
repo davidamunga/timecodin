@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Button } from '@/components/base/buttons/button'
 import type { ServerEvent } from '../../lib/api'
 import { at } from '../../lib/format'
-import { LinesSkeleton } from '../loading'
+import { RowsSkeleton } from '../loading'
 import { LoadError } from './feedback'
 
 type Pages = {
@@ -26,7 +26,7 @@ export function EventLog({
   say: (e: ServerEvent) => ReactNode
   empty: string
 }) {
-  if (q.isPending) return <LinesSkeleton label="Loading activity" />
+  if (q.isPending) return <RowsSkeleton rows={8} label="Loading activity" />
   if (!q.data) return <LoadError what="the activity" error={q.error} onRetry={q.refetch} />
   const events = q.data.pages.flatMap((p) => p.data)
   if (events.length === 0) return <p className="muted small">{empty}</p>

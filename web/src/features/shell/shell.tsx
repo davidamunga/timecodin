@@ -104,6 +104,7 @@ export function Shell({
             <Button
               variant="ghost"
               size="small"
+              className="min-w-14"
               onClick={cycleTheme}
               aria-label={`Theme: ${THEME_LABEL[theme]}. Change theme`}
             >
