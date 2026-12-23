@@ -200,6 +200,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		}
 		var err error
 		u, err = s.store.UserByAPIKey(r.Context(), strings.TrimPrefix(c.APIKey, "waka_"))
+		if errors.Is(err, store.ErrSuspended) {
+			right()
+			writeSuspended(w)
+			return
+		}
 		if authed = err == nil; authed {
 			right()
 		}
@@ -252,7 +257,16 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// startSession signs someone in, unless their account is suspended. It writes
+// the error itself.
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.User) bool {
+	if off, err := s.store.Suspended(r.Context(), u.ID); err != nil {
+		s.fail(w, err, "sign-in")
+		return false
+	} else if off {
+		writeSuspended(w)
+		return false
+	}
 	tok, err := s.store.CreateSession(r.Context(), u.ID, sessionTTL)
 	if err != nil {
 		s.log.Error("create session", "err", err)

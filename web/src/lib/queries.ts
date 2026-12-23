@@ -166,6 +166,7 @@ export const auditQuery = (org: string) =>
 
 // The server
 export const adminQuery = queryOptions({ queryKey: ['admin'], queryFn: api.admin })
+export const healthQuery = queryOptions({ queryKey: ['admin', 'health'], queryFn: api.serverHealth })
 export const serverEventsQuery = (kind: EventKind) =>
   infiniteQueryOptions({
     queryKey: ['admin', 'events', kind],

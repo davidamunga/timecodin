@@ -1,32 +1,39 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { RowsSkeleton } from '../components/loading'
-import { Masthead, SectionHead } from '../components/masthead'
+import { Masthead } from '../components/masthead'
 import { LoadError } from '../components/ui/feedback'
-import { Stat, Stats } from '../components/ui/stats'
+import { Accounts } from '../features/admin/accounts'
 import { ServerActivity } from '../features/admin/server-activity'
+import { ServerOverview } from '../features/admin/server-overview'
 import { Signups } from '../features/admin/signups'
-import { UserRow } from '../features/admin/user-row'
-import { VersionSection } from '../features/admin/version-section'
-import type { AdminView } from '../lib/api'
-import { bytes } from '../lib/format'
 import { adminQuery, meQuery } from '../lib/queries'
 
-export const Route = createFileRoute('/o/$org/admin')({ component: Admin })
+const SECTIONS = [
+  { value: undefined, label: 'Overview' },
+  { value: 'accounts', label: 'Accounts' },
+  { value: 'activity', label: 'Activity' },
+  { value: 'settings', label: 'Settings' },
+] as const
+type Section = (typeof SECTIONS)[number]['value']
 
-const WEEK = 7 * 86400
+export const Route = createFileRoute('/o/$org/admin')({
+  validateSearch: (s: Record<string, unknown>): { section?: Section; q?: string } => ({
+    section: SECTIONS.find((o) => o.value === s.section)?.value,
+    // A username may be a number, which the router reads as one.
+    q: String(s.q ?? '').slice(0, 60) || undefined,
+  }),
+  component: Admin,
+})
 
 function Admin() {
   const { data: me } = useSuspenseQuery(meQuery)
   const { org } = Route.useParams()
   const open = me.admin && !me.needs_two_factor
-  const q = useQuery({ ...adminQuery, enabled: !!open })
   return (
     <div className="page">
       <Masthead crumbs={[{ label: 'Server' }]} title="Server">
-        {me.admin
-          ? 'You run this TimeCodin server. Accounts here are everyone’s; change your own from Account.'
-          : 'Only the person who runs this server can open this page.'}
+        {me.admin ? 'You run this TimeCodin server.' : 'Only the person who runs this server can open this page.'}
       </Masthead>
       {me.needs_two_factor && (
         <p>
@@ -37,46 +44,53 @@ function Admin() {
           , and this page opens again.
         </p>
       )}
-      {open &&
-        (q.data ? (
-          <ServerView v={q.data} />
-        ) : q.isError ? (
-          <LoadError what="the server’s details" error={q.error} onRetry={q.refetch} />
-        ) : (
-          <RowsSkeleton rows={6} label="Loading the server’s details" />
-        ))}
+      {open && <Sections org={org} />}
     </div>
   )
 }
 
-function ServerView({ v }: { v: AdminView }) {
-  const active = v.users.filter((u) => u.last_seen && Date.now() / 1000 - u.last_seen < WEEK).length
+function Sections({ org }: { org: string }) {
+  const { section, q: search = '' } = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const q = useQuery(adminQuery)
   return (
     <>
-      <Stats>
-        <Stat name="Accounts">{v.users.length}</Stat>
-        <Stat name="Active this week">{active}</Stat>
-        <Stat name="Heartbeats">{v.heartbeats.toLocaleString()}</Stat>
-        <Stat name="Database">{bytes(v.disk_bytes)}</Stat>
-      </Stats>
-      <VersionSection view={v} />
-      <Signups view={v} />
-      <section className="section">
-        <SectionHead
-          title="Accounts"
-          aside={
-            <span className="muted small">
-              {v.admins_flag ? 'Admins set with -admin' : 'The first account is the admin'}
-            </span>
+      <nav className="subnav" aria-label="Server">
+        {SECTIONS.map((s) => (
+          <Link
+            key={s.label}
+            to="/o/$org/admin"
+            params={{ org }}
+            search={{ section: s.value }}
+            // Without this, Overview, which names no section, is always current.
+            activeOptions={{ explicitUndefined: true }}
+            resetScroll={false}
+          >
+            {s.label}
+          </Link>
+        ))}
+      </nav>
+      {section === 'activity' ? (
+        <ServerActivity />
+      ) : !q.data ? (
+        q.isError ? (
+          <LoadError what="the server’s details" error={q.error} onRetry={q.refetch} />
+        ) : (
+          <RowsSkeleton rows={6} label="Loading the server’s details" />
+        )
+      ) : section === 'accounts' ? (
+        <Accounts
+          view={q.data}
+          search={search}
+          onSearch={(next) =>
+            navigate({ search: { section, q: next || undefined }, replace: true, resetScroll: false })
           }
         />
-        <ul className="admin-users">
-          {v.users.map((u) => (
-            <UserRow key={u.id} user={u} />
-          ))}
-        </ul>
-      </section>
-      <ServerActivity />
+      ) : section === 'settings' ? (
+        <Signups view={q.data} />
+      ) : (
+        <ServerOverview org={org} view={q.data} />
+      )}
     </>
   )
 }

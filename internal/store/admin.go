@@ -16,13 +16,14 @@ type UserStat struct {
 	LastSeen   int64  `json:"last_seen,omitempty"`
 	TwoFactor  bool   `json:"two_factor"`
 	Password   bool   `json:"has_password"`
+	Suspended  bool   `json:"suspended"`
 }
 
 func (o *sqlOrgs) UserStats(ctx context.Context) ([]UserStat, error) {
 	rows, err := o.db.QueryContext(ctx, `
 		SELECT u.id, u.username, u.password_hash <> '',
 			COALESCE(h.n, 0), COALESCE(h.first, 0), COALESCE(h.last, 0),
-			COALESCE(t.enabled, 0)
+			COALESCE(t.enabled, 0), `+suspendedCol+`
 		FROM users u
 		LEFT JOIN (SELECT user_id, COUNT(*) AS n, MIN(time) AS first, MAX(time) AS last FROM heartbeats GROUP BY user_id) h ON h.user_id = u.id
 		LEFT JOIN two_factor t ON t.user_id = u.id
@@ -36,7 +37,7 @@ func (o *sqlOrgs) UserStats(ctx context.Context) ([]UserStat, error) {
 		var u UserStat
 		var first, last float64
 		var tf int
-		if err := rows.Scan(&u.ID, &u.Username, &u.Password, &u.Heartbeats, &first, &last, &tf); err != nil {
+		if err := rows.Scan(&u.ID, &u.Username, &u.Password, &u.Heartbeats, &first, &last, &tf, &u.Suspended); err != nil {
 			return nil, err
 		}
 		u.FirstSeen, u.LastSeen, u.TwoFactor = int64(first), int64(last), tf == 1

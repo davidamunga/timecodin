@@ -49,6 +49,7 @@ const OUTSIDE_ERRORS: Record<string, string> = {
     'No TimeCodin account uses that sign-in yet. Sign in another way, then connect it from your account page.',
   provider_failed: 'The sign-in provider didn’t answer as expected. Try again.',
   provider_unavailable: 'The sign-in provider can’t be reached right now.',
+  suspended: 'This account is suspended. Ask the person who runs this server about it.',
   signup_failed: 'Couldn’t create your account. Try again.',
   signup_limited: 'Too many new accounts from your network. Try again in an hour.',
 }

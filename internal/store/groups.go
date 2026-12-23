@@ -164,10 +164,11 @@ func (o *sqlOrgs) GroupRole(ctx context.Context, groupID, userID int64) (string,
 	return role, err
 }
 
-// GroupPeople lists a group's people, the removed ones too.
+// GroupPeople lists a group's people, the removed ones too, but nobody who is
+// suspended.
 func (o *sqlOrgs) GroupPeople(ctx context.Context, groupID int64) ([]Person, error) {
 	return o.people(ctx, `SELECT `+personCols+`, m.role FROM coding_group_members m JOIN users u ON u.id = m.user_id `+avatarJoin+`
-		WHERE m.group_id = ? ORDER BY u.username`, groupID)
+		WHERE m.group_id = ? AND `+notSuspended+` ORDER BY u.username`, groupID)
 }
 
 // lockGroup makes changes to who is in a group wait for each other, by

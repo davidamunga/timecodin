@@ -147,6 +147,7 @@ Every flag has an environment variable. The flag wins when you give both.
 | `-key-file` | `TIMECODIN_KEY_FILE` | next to a SQLite database | The file with the [encryption key](#encryption). `TIMECODIN_KEY` can hold the key itself instead. |
 | `-max-stored` | `TIMECODIN_MAX_STORED` | `2000000` with `-signup` | The most heartbeats one account may keep. `0` means no limit. |
 | `-max-db-mb` | `TIMECODIN_MAX_DB_MB` | `2048` with `-signup` | New heartbeats are refused once the database is this many MB, so it can't fill the disk. Editors keep them and send them later. `0` means no limit. |
+| `-backups` | `TIMECODIN_BACKUPS` | `backups` next to the database, and `/var/backups/timecodin` | The folder the Server page looks in to say when a SQLite database was last backed up. |
 | `-demo` | `TIMECODIN_DEMO=true` | off | Adds the read-only demo account and offers it on the login page. |
 | `-proxy-header` | `TIMECODIN_PROXY_HEADER` | none | Behind a proxy or tunnel, where to find the visitor's address: `cloudflare`, `x-forwarded-for` or `x-real-ip`. |
 | `-max-requests` | `TIMECODIN_MAX_REQUESTS` | `512` | Requests handled at once. Past this, TimeCodin answers 503 at once. `0` turns the limit off. |
@@ -411,6 +412,32 @@ An organization can ask its **admins to sign in with two steps**. Until an
 admin or owner turns on 2FA or adds a passkey, their admin changes are
 refused; what members can do is not affected. Whoever turns it on must meet
 it already. The Server page has the same switch for the server's own admins.
+
+### The Server page
+
+Whoever runs the server opens it from their account page. It has four parts:
+
+- **Overview**: how many accounts there are, what needs a look, and the
+  server's health: its last backup, disk, database size and emails. What needs
+  a look is a full disk or database, a backup that is missing or older than two
+  days, emails that failed or are stuck, repeated wrong passwords, and your own
+  account having no second step.
+- **Accounts**: find someone, reset their password or 2FA, keep them off the
+  leaderboard, suspend them or delete them.
+- **Activity**: see below.
+- **Settings**: who can sign up, and two steps for admins.
+
+**Suspending** an account signs it out and refuses its password, outside
+sign-ins, keys and tokens. It leaves the leaderboard, groups' lists and its
+public page, and its reports, webhooks and forwarding stop. Its organizations
+still list it. Nothing is deleted: let it back in and everything works as
+before, with the time its editors kept in the meantime.
+
+Admins can't see anyone's projects or files, or sign in as them.
+
+The last backup is the newest `.db` file in `backups`, next to the database, or
+in `/var/backups/timecodin`. Set `-backups` if yours go elsewhere. On Postgres
+the server can't tell.
 
 ### Activity
 

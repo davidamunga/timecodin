@@ -401,9 +401,20 @@ func (s *Server) createFromIdentity(ctx context.Context, who outsideUser) (store
 	return store.User{}, errors.New("no free username")
 }
 
-// finishLogin starts a session. redirect is for browser flows (OAuth), which
+// finishLogin starts a session, unless the account is suspended. redirect is for browser flows (OAuth), which
 // land on the dashboard; API logins get JSON.
 func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, u store.User, redirect bool) {
+	if off, err := s.store.Suspended(r.Context(), u.ID); err != nil {
+		s.fail(w, err, "sign-in")
+		return
+	} else if off {
+		if redirect {
+			loginError(w, r, "suspended")
+		} else {
+			writeSuspended(w)
+		}
+		return
+	}
 	if on, err := s.needsTwoFactor(r, u); err != nil {
 		s.fail(w, err, "2fa")
 		return

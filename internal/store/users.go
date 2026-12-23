@@ -60,6 +60,7 @@ func (o *sqlOrgs) DeleteUser(ctx context.Context, userID int64) error {
 	for _, s := range []string{
 		`DELETE FROM avatars WHERE user_id = ?`,
 		`DELETE FROM board_bans WHERE user_id = ?`,
+		`DELETE FROM suspensions WHERE user_id = ?`,
 		`DELETE FROM sessions WHERE user_id = ?`,
 		`DELETE FROM forwards WHERE user_id = ?`,
 		`DELETE FROM profiles WHERE user_id = ?`,

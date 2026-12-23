@@ -45,6 +45,8 @@ const DID: Record<string, string> = {
   'user.2fa_off': 'turned off two-step sign-in for',
   'user.board_off': 'took {} off the leaderboard',
   'user.board_on': 'let {} back on the leaderboard',
+  'user.suspend': 'suspended',
+  'user.unsuspend': 'let {} back in',
   'user.delete': 'deleted the account',
   'group.delete': 'deleted the group',
 }

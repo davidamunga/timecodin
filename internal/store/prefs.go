@@ -68,7 +68,7 @@ func (o *sqlOrgs) DigestDue(ctx context.Context) ([]DigestTarget, error) {
 	rows, err := o.db.QueryContext(ctx, o.q(`SELECT p.user_id, u.username, p.weekly_goal_minutes, p.weekends_off, p.timezone,
 		p.digest_url, p.digest_sent_week
 		FROM user_prefs p JOIN users u ON u.id = p.user_id
-		WHERE p.digest_enabled = 1 AND p.digest_url <> ''`))
+		WHERE p.digest_enabled = 1 AND p.digest_url <> '' AND `+notSuspended))
 	if err != nil {
 		return nil, err
 	}
