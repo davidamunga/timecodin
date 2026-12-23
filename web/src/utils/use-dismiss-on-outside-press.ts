@@ -36,38 +36,42 @@ export function useDismissOnOutsidePress(
  * `onOpenChange(false)` immediately followed by `onOpenChange(true)` within
  * the same press, so the popover never actually closes.
  *
- * This watches for a pointerdown on the trigger while open and swallows the
- * spurious reopen that follows. Wire the returned guard into the component's
- * `onOpenChange`:
+ * Each press on the trigger decides for itself: one that starts while open
+ * may only close, one that starts while closed may open. Nothing is carried
+ * over to the next press, so quick presses all count. Wire the returned guard
+ * into the component's `onOpenChange`:
  *
  *   const allowOpenChange = useTriggerToggle(isOpen, triggerRef);
  *   <AriaSelect onOpenChange={(o) => allowOpenChange(o) && setIsOpen(o)} …
  */
 export function useTriggerToggle(isOpen: boolean, triggerRef: RefObject<HTMLElement | null>) {
-  const suppressReopenRef = useRef(false)
+  const isOpenRef = useRef(isOpen)
+  const closingPressRef = useRef(false)
 
   useEffect(() => {
-    if (!isOpen) return
+    isOpenRef.current = isOpen
+  }, [isOpen])
 
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!triggerRef.current?.contains(event.target as Node)) return
-      suppressReopenRef.current = true
-      // Safety valve: only the very next open within this click may be
-      // swallowed; never leave a stale suppression behind.
-      setTimeout(() => {
-        suppressReopenRef.current = false
-      }, 400)
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      closingPressRef.current = isOpenRef.current && !!triggerRef.current?.contains(event.target as Node)
     }
-
-    document.addEventListener('pointerdown', handlePointerDown, true)
-    return () => document.removeEventListener('pointerdown', handlePointerDown, true)
-  }, [isOpen, triggerRef])
-
-  return (next: boolean) => {
-    if (next && suppressReopenRef.current) {
-      suppressReopenRef.current = false
-      return false
+    // A key press is never part of a pointer press.
+    const end = () => {
+      closingPressRef.current = false
     }
-    return true
-  }
+    // The click ends the press; React Aria may still answer it, so wait for that.
+    const onClick = () => setTimeout(end)
+
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('click', onClick, true)
+    document.addEventListener('keydown', end, true)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('click', onClick, true)
+      document.removeEventListener('keydown', end, true)
+    }
+  }, [triggerRef])
+
+  return (next: boolean) => !(next && closingPressRef.current)
 }

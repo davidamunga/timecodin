@@ -423,6 +423,8 @@ main:focus { outline: none; }
   /* Colour and opacity still ease; nothing moves, grows or blurs. */
   *, *::before, *::after { transition-property: opacity, color, background-color, border-color, outline-color, fill, stroke !important; }
   .public > .page > * { animation-name: fade; }
+  /* Menus and lists only fade: a size that can't ease would snap. */
+  [data-entering], [data-exiting] { scale: none !important; filter: none !important; }
 }
 
 /* ───────────────────────────── Responsive ───────────────────────────── */
