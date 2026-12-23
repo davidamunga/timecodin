@@ -85,3 +85,10 @@ export function signInLink(out: string): { url: string; code: string } | undefin
   const m = /(https?:\/\/\S+\/device\?code=([A-Z]{4}-[A-Z]{4}))/.exec(out)
   return m ? { url: m[1], code: m[2] } : undefined
 }
+
+/** A program from before private projects only prints how to use it. */
+export function privateError(message: string): string {
+  return message.startsWith('usage:') && !message.includes('timecodin private')
+    ? 'your timecodin program is too old for private projects. Install the newest one, then try again.'
+    : message
+}

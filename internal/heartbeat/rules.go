@@ -118,6 +118,12 @@ func (rs *Rules) Path(entity string) bool {
 	return true
 }
 
+// FullPath reports whether a file is named from the top of the disk, as
+// WakaTime's plugins do, and not from its project's folder.
+func FullPath(entity string) bool {
+	return strings.HasPrefix(entity, "/") || strings.HasPrefix(entity, "\\") || len(entity) > 2 && entity[1] == ':'
+}
+
 // Apply returns the heartbeats with projects renamed and hidden ones removed.
 // The input is not modified.
 func (rs *Rules) Apply(hbs []Heartbeat) []Heartbeat {
@@ -127,7 +133,7 @@ func (rs *Rules) Apply(hbs []Heartbeat) []Heartbeat {
 	out := make([]Heartbeat, 0, len(hbs))
 	for _, h := range hbs {
 		p, ok := rs.Project(h.Project)
-		if !ok || !rs.Path(h.Entity) {
+		if !ok || !rs.Path(h.Entity) || !FullPath(h.Entity) && !rs.Path(h.Project+"/"+h.Entity) {
 			continue
 		}
 		h.Project = p

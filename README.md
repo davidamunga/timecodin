@@ -85,7 +85,30 @@ heartbeats wait in `~/.timecodin/heartbeats.jsonl` and are sent later.
 To give a folder a project name other than its own, put the name on the first
 line of a `.timecodin-project` file in it.
 
-To keep file names on your computer, add `hide_file_names = true` under
+Files are named from their project's folder, such as `src/app.ts`. The folders
+above it, which often hold your name or a client's, stay on your computer.
+
+**For work you can't name**, make the project private. Run this in its folder, or
+"TimeCodin: Make This Project Private" in the editor:
+
+```bash
+timecodin private on
+```
+
+The server then gets a made-up name, such as `quiet-harbor-41`, and no branch
+or file names. It still gets the times, the language, line counts, and the name
+of your computer. Claude Code sessions in that folder use the made-up name too.
+
+- Only this computer knows which project it is: `timecodin private` lists them,
+  from `~/.timecodin/private.json`.
+- On another computer, use the same name with `timecodin private on -name
+  quiet-harbor-41`, so that the time adds up.
+- Time that was sent before keeps the real name.
+- If you move or rename the folder, run it again there.
+- It works for TimeCodin's own extension and for Claude Code, not for WakaTime's
+  plugins.
+
+To keep file names on your computer in every project, add `hide_file_names = true` under
 `[settings]` in `~/.timecodin/config`, or turn on `timecodin.hideFileNames` in
 the editor. The server then gets `HIDDEN.go` in place of the path. The
 project, language and branch are still sent.
@@ -107,6 +130,7 @@ their `api_url` at `http://<server>/api/v1` to use them instead.
 | `timecodin loops` | Sets up [Loops](#loops) to send the emails. |
 | `timecodin login` | Connects this computer to a server through the browser. `-paste` asks for a key instead. |
 | `timecodin heartbeat -entity <file>` | Sends one heartbeat. Editor extensions run this. |
+| `timecodin private on` | Keeps the name of the project in this folder on your computer. `off` undoes it. |
 | `timecodin today` | Prints today's coding time. Add `-json` for status bars. |
 | `timecodin agent install` | Tracks Claude Code sessions, and what their tokens cost at list API prices. |
 

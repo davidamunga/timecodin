@@ -138,7 +138,6 @@ func heartbeatCmd(args []string) error {
 		path = abs
 	}
 	h := heartbeat.Heartbeat{
-		Entity:   path,
 		Type:     "file",
 		Category: *category,
 		Time:     *at,
@@ -149,16 +148,16 @@ func heartbeatCmd(args []string) error {
 	if h.Time == 0 {
 		h.Time = float64(time.Now().UnixMilli()) / 1000
 	}
-	if dirProject, branch := client.Project(filepath.Dir(path)); h.Project == "" {
-		h.Project, h.Branch = dirProject, branch
-	} else {
-		h.Branch = branch
+	place, placeErr := client.Locate(path)
+	h.Entity, h.Branch = place.File, place.Branch
+	if h.Project == "" || place.Private {
+		h.Project = place.Project
 	}
 	if h.Language == "" {
 		h.Language = client.Language(path)
 	}
-	if *hide || s.Config.HideFileNames {
-		h.Entity = client.HiddenName(path) // after the project and language are worked out from the real path
+	if (*hide || s.Config.HideFileNames) && !place.Private {
+		h.Entity = client.HiddenName(path)
 	}
 	for _, f := range []struct {
 		v   int
@@ -170,7 +169,7 @@ func heartbeatCmd(args []string) error {
 		}
 	}
 	_, err := s.Send([]heartbeat.Heartbeat{h})
-	return err
+	return errors.Join(placeErr, err)
 }
 
 type todayResult struct {

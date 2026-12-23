@@ -61,6 +61,8 @@ func main() {
 		err = login(os.Args[2:])
 	case "heartbeat":
 		err = heartbeatCmd(os.Args[2:])
+	case "private":
+		err = privateCmd(os.Args[2:])
 	case "today":
 		err = today(os.Args[2:])
 	case "version", "-version", "--version":
@@ -88,6 +90,7 @@ func usage() {
   timecodin login [-server url] [-paste]     connect this computer to a server
   timecodin heartbeat -entity <file> [-write] called by editor plugins
   timecodin today [-json]                    today's coding time
+  timecodin private [on|off] [folder]        keep a project's name on this computer
   timecodin agent install|uninstall|status   track Claude Code sessions
   timecodin hook <agent>                     called by an agent's hooks (JSON on stdin)`)
 }

@@ -1,8 +1,18 @@
 import { execFile, spawn } from 'node:child_process'
 import { accessSync, constants } from 'node:fs'
 import { homedir } from 'node:os'
+import { dirname } from 'node:path'
 import * as vscode from 'vscode'
-import { candidates, editorSlug, signInLink, statusText, type Today, Tracker, trackable } from './tracker.ts'
+import {
+  candidates,
+  editorSlug,
+  privateError,
+  signInLink,
+  statusText,
+  type Today,
+  Tracker,
+  trackable,
+} from './tracker.ts'
 
 const STATUS_EVERY_MS = 2 * 60 * 1000
 const INSTALL_URL = 'https://github.com/davidamunga/timecodin#connect-your-editor'
@@ -31,6 +41,8 @@ export function activate(ctx: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('timecodin.login', () => login()),
     vscode.commands.registerCommand('timecodin.openDashboard', () => openDashboard()),
     vscode.commands.registerCommand('timecodin.showLog', () => log.show()),
+    vscode.commands.registerCommand('timecodin.makePrivate', () => setPrivate('on')),
+    vscode.commands.registerCommand('timecodin.makePublic', () => setPrivate('off')),
     vscode.commands.registerCommand('timecodin.toggle', async () => {
       paused = !paused
       await ctx.globalState.update('paused', paused)
@@ -215,6 +227,27 @@ function browserLogin(server: string): Promise<string> {
         }),
     ),
   )
+}
+
+// setPrivate keeps the open file's project, or else the first open folder's,
+// from being named to the server, or allows it again.
+async function setPrivate(to: 'on' | 'off'): Promise<void> {
+  const doc = vscode.window.activeTextEditor?.document
+  const folder =
+    doc && trackable(doc.uri.scheme, doc.fileName)
+      ? dirname(doc.fileName)
+      : vscode.workspace.workspaceFolders?.find((f) => f.uri.scheme === 'file')?.uri.fsPath
+  if (!folder) {
+    vscode.window.showErrorMessage('TimeCodin: open a file or folder of the project first.')
+    return
+  }
+  try {
+    const out = (await run(['private', to, folder])).trim().replace(/\s*\n/g, ' ')
+    log.appendLine(out)
+    vscode.window.showInformationMessage(`TimeCodin: ${out}`)
+  } catch (err) {
+    vscode.window.showErrorMessage(`TimeCodin: ${privateError((err as Error).message)}`)
+  }
 }
 
 async function openDashboard(): Promise<void> {

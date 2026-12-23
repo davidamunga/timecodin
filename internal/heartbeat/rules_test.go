@@ -91,3 +91,14 @@ func TestManualTimeIsNotFocus(t *testing.T) {
 		t.Fatalf("tracked focus after manual time: %+v", f)
 	}
 }
+
+func TestRulesOnFilesNamedFromTheirProject(t *testing.T) {
+	rs := CompileRules([]Rule{{Kind: RuleIgnorePath, Match: "app/secret/"}, {Kind: RuleIgnorePath, Match: "vendor/"}})
+	for file, keep := range map[string]bool{
+		"/home/a/app/secret/x.go": false, "secret/x.go": false, "vendor/x.go": false, "src/x.go": true, `C:\a\secret\x.go`: true, "HIDDEN": true,
+	} {
+		if got := len(rs.Apply([]Heartbeat{{Project: "app", Entity: file}})) == 1; got != keep {
+			t.Errorf("%s: kept %v, want %v", file, got, keep)
+		}
+	}
+}
