@@ -291,6 +291,19 @@ CREATE TABLE IF NOT EXISTS org_audit (
 	created_at BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS org_audit_org ON org_audit(org_id, id);
+CREATE TABLE IF NOT EXISTS server_events (
+	id         {{ID}},
+	kind       TEXT NOT NULL,
+	user_id    BIGINT NOT NULL DEFAULT 0,
+	actor      TEXT NOT NULL DEFAULT '',
+	action     TEXT NOT NULL,
+	target     TEXT NOT NULL DEFAULT '',
+	detail     TEXT NOT NULL DEFAULT '',
+	ip         TEXT NOT NULL DEFAULT '',
+	created_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS server_events_user ON server_events(user_id, id);
+CREATE INDEX IF NOT EXISTS server_events_kind ON server_events(kind, id);
 CREATE TABLE IF NOT EXISTS instance_settings (
 	key   TEXT PRIMARY KEY,
 	value TEXT NOT NULL

@@ -367,6 +367,8 @@ export type Me = {
   admin?: boolean
   update?: string
   avatar?: number
+  /** An admin who has to turn on two-step sign-in before the Server page opens. */
+  needs_two_factor?: boolean
 }
 
 export type AuditEntry = {
@@ -378,6 +380,18 @@ export type AuditEntry = {
   created_at: number
 }
 
+export type ServerEvent = {
+  id: number
+  kind: 'admin' | 'security' | 'server' | 'own'
+  actor?: string
+  action: string
+  target?: string
+  detail?: string
+  ip?: string
+  created_at: number
+}
+export type EventKind = 'all' | 'admin' | 'security' | 'server'
+type EventPage = { data: ServerEvent[]; more: boolean }
 export type AdminUser = {
   id: number
   username: string
@@ -397,6 +411,7 @@ export type AdminView = {
   disk_bytes: number
   signup: boolean
   signup_flag: boolean
+  admin_two_factor: boolean
   admins_flag: boolean
   version: string
   update: { tag: string; page: string; notes: string } | null
@@ -532,6 +547,11 @@ export const api = {
     request<{ data: AuditEntry[]; more: boolean }>(`/api/orgs/${org}/audit${before ? `?before=${before}` : ''}`),
   admin: () => request<AdminView>('/api/admin'),
   setSignup: (signup: boolean) => send<{ signup: boolean }>('PATCH', '/api/admin/settings', { signup }),
+  setAdminTwoFactor: (on: boolean) =>
+    send<{ admin_two_factor: boolean }>('PATCH', '/api/admin/settings', { admin_two_factor: on }),
+  serverEvents: (kind: EventKind, before: number) =>
+    request<EventPage>(`/api/admin/events?before=${before}${kind === 'all' ? '' : `&kind=${kind}`}`),
+  accountEvents: (before: number) => request<EventPage>(`/api/account/events?before=${before}`),
   adminResetPassword: (id: number) => send<{ password: string }>('POST', `/api/admin/users/${id}/password`),
   adminResetTwoFactor: (id: number) => send('DELETE', `/api/admin/users/${id}/2fa`),
   adminLeaderboard: (id: number, off: boolean) => send('PUT', `/api/admin/users/${id}/leaderboard`, { off }),

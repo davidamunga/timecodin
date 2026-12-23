@@ -66,6 +66,7 @@ func (s *Server) rotateKey(w http.ResponseWriter, r *http.Request, u store.User)
 		s.fail(w, err, "account")
 		return
 	}
+	s.secured(r, u, "key.new", "")
 	s.notify(r, u.ID, "new API key", "A new account API key was made. The old one stopped working.")
 	writeJSON(w, http.StatusOK, map[string]any{"api_key": key})
 }
@@ -100,6 +101,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, u store.
 	}
 	// Anyone who knew the old password is signed out; this browser stays in.
 	_ = s.store.DeleteOtherSessions(r.Context(), u.ID, currentSession(r))
+	s.secured(r, u, "password.change", "")
 	s.notify(r, u.ID, "password changed", "Your password was changed, and every other device was signed out.")
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -109,6 +111,7 @@ func (s *Server) revokeSessions(w http.ResponseWriter, r *http.Request, u store.
 		s.fail(w, err, "sessions")
 		return
 	}
+	s.own(r, u, "signout.others")
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -169,6 +172,7 @@ func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request, u store.U
 		return
 	}
 	s.forgetInsights(u.ID)
+	s.secured(r, store.User{Username: u.Username}, "account.delete", "")
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1,
 		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: isSecure(r)})
 	w.WriteHeader(http.StatusNoContent)

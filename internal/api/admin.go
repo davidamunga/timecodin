@@ -52,12 +52,46 @@ func (s *Server) admin(next func(http.ResponseWriter, *http.Request, store.User)
 			writeErr(w, http.StatusForbidden, "Admin pages need a browser sign-in.")
 			return
 		}
+		if !s.adminUnlocked(w, r, u) {
+			return
+		}
 		// Every admin change can reach other people's accounts.
 		if r.Method != http.MethodGet && r.Method != http.MethodHead && !s.confirmed(w, r, u, "") {
 			return
 		}
 		next(w, r, u)
 	})
+}
+
+// adminTwoFactor says whether admins must sign in with two steps, as an
+// organization can ask of its own. Off until an admin who does so turns it on.
+func (s *Server) adminTwoFactor(ctx context.Context) (bool, error) {
+	v, _, err := s.store.Setting(ctx, "admin_two_factor")
+	return v == "on", err
+}
+
+// lacksTwoFactor says whether an admin is kept out until they turn on
+// two-step sign-in or add a passkey.
+func (s *Server) lacksTwoFactor(r *http.Request, u store.User) (bool, error) {
+	if must, err := s.adminTwoFactor(r.Context()); err != nil || !must {
+		return false, err
+	}
+	on, err := s.hasSecondStep(r, u.ID)
+	return !on, err
+}
+
+// adminUnlocked writes the error itself.
+func (s *Server) adminUnlocked(w http.ResponseWriter, r *http.Request, u store.User) bool {
+	lacks, err := s.lacksTwoFactor(r, u)
+	if err != nil {
+		s.fail(w, err, "admin")
+		return false
+	}
+	if lacks {
+		writeJSON(w, http.StatusForbidden, map[string]any{"need_2fa": true,
+			"error": "This server asks its admins to sign in with two steps. Turn on two-step sign-in or add a passkey on your account page first."})
+	}
+	return !lacks
 }
 
 // signupOpen is the admin's setting if they made one, else the -signup flag.
@@ -92,6 +126,11 @@ func (s *Server) getAdmin(w http.ResponseWriter, r *http.Request, me store.User)
 		s.fail(w, err, "admin")
 		return
 	}
+	must, err := s.adminTwoFactor(r.Context())
+	if err != nil {
+		s.fail(w, err, "admin")
+		return
+	}
 	rows := make([]row, 0, len(users))
 	for _, u := range users {
 		heartbeats += u.Heartbeats
@@ -99,27 +138,53 @@ func (s *Server) getAdmin(w http.ResponseWriter, r *http.Request, me store.User)
 		rows = append(rows, row{UserStat: u, Admin: s.isAdmin(r.Context(), su), Demo: s.isDemo(su), You: u.ID == me.ID, Off: off[u.ID]})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"users":          rows,
-		"heartbeats":     heartbeats,
-		"disk_bytes":     disk,
-		"signup":         s.signupOpen(r.Context()),
-		"signup_flag":    s.cfg.AllowSignup,
-		"admins_flag":    len(s.cfg.Admins) > 0,
-		"version":        s.cfg.Version,
-		"update":         s.newer.Load(),
-		"update_check":   s.cfg.LatestRelease != nil,
-		"update_command": s.cfg.UpdateCommand,
+		"users":            rows,
+		"heartbeats":       heartbeats,
+		"disk_bytes":       disk,
+		"signup":           s.signupOpen(r.Context()),
+		"signup_flag":      s.cfg.AllowSignup,
+		"admin_two_factor": must,
+		"admins_flag":      len(s.cfg.Admins) > 0,
+		"version":          s.cfg.Version,
+		"update":           s.newer.Load(),
+		"update_check":     s.cfg.LatestRelease != nil,
+		"update_command":   s.cfg.UpdateCommand,
 	})
 }
 
-func (s *Server) patchAdminSettings(w http.ResponseWriter, r *http.Request, _ store.User) {
+func (s *Server) patchAdminSettings(w http.ResponseWriter, r *http.Request, me store.User) {
 	var in struct {
-		Signup *bool `json:"signup"`
+		Signup         *bool `json:"signup"`
+		AdminTwoFactor *bool `json:"admin_two_factor"`
 	}
 	if !readJSON(w, r, &in) {
 		return
 	}
-	if in.Signup != nil {
+	must, err := s.adminTwoFactor(r.Context())
+	if err != nil {
+		s.fail(w, err, "admin settings")
+		return
+	}
+	if in.AdminTwoFactor != nil && *in.AdminTwoFactor != must {
+		must = *in.AdminTwoFactor
+		if on, err := s.hasSecondStep(r, me.ID); err != nil {
+			s.fail(w, err, "admin settings")
+			return
+		} else if must && !on {
+			writeErr(w, http.StatusConflict, "Turn on two-step sign-in or add a passkey for your own account first, or this would keep you out.")
+			return
+		}
+		v := "off"
+		if must {
+			v = "on"
+		}
+		if err := s.store.SetSetting(r.Context(), "admin_two_factor", v); err != nil {
+			s.fail(w, err, "admin settings")
+			return
+		}
+		s.adminDid(r, me, store.User{}, "admin.two_factor", v)
+	}
+	if in.Signup != nil && *in.Signup != s.signupOpen(r.Context()) {
 		v := "off"
 		if *in.Signup {
 			v = "on"
@@ -128,8 +193,9 @@ func (s *Server) patchAdminSettings(w http.ResponseWriter, r *http.Request, _ st
 			s.fail(w, err, "admin settings")
 			return
 		}
+		s.adminDid(r, me, store.User{}, "admin.signup", v)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"signup": s.signupOpen(r.Context())})
+	writeJSON(w, http.StatusOK, map[string]any{"signup": s.signupOpen(r.Context()), "admin_two_factor": must})
 }
 
 // target loads the account an admin action is for. Admins act on others;
@@ -183,6 +249,7 @@ func (s *Server) adminResetPassword(w http.ResponseWriter, r *http.Request, me s
 		return
 	}
 	s.store.DeleteOtherSessions(r.Context(), u.ID, "")
+	s.adminDid(r, me, u, "user.password", "")
 	s.log.Info("admin reset password", "admin", me.Username, "user", u.Username)
 	writeJSON(w, http.StatusOK, map[string]any{"password": pw})
 }
@@ -196,6 +263,7 @@ func (s *Server) adminResetTwoFactor(w http.ResponseWriter, r *http.Request, me 
 		s.fail(w, err, "admin 2fa")
 		return
 	}
+	s.adminDid(r, me, u, "user.2fa_off", "")
 	s.log.Info("admin turned off 2fa", "admin", me.Username, "user", u.Username)
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -217,6 +285,11 @@ func (s *Server) adminLeaderboard(w http.ResponseWriter, r *http.Request, me sto
 		s.fail(w, err, "admin leaderboard")
 		return
 	}
+	action := "user.board_on"
+	if in.Off {
+		action = "user.board_off"
+	}
+	s.adminDid(r, me, u, action, "")
 	s.log.Info("admin changed leaderboard", "admin", me.Username, "user", u.Username, "off", in.Off)
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -241,6 +314,7 @@ func (s *Server) adminDeleteUser(w http.ResponseWriter, r *http.Request, me stor
 		return
 	}
 	s.forgetInsights(u.ID)
+	s.adminDid(r, me, store.User{Username: u.Username}, "user.delete", "")
 	s.log.Info("admin deleted account", "admin", me.Username, "user", u.Username)
 	w.WriteHeader(http.StatusNoContent)
 }

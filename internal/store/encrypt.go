@@ -80,6 +80,13 @@ func (o *sqlOrgs) startEncryption(ctx context.Context, src KeySource, path strin
 	if err := o.encryptAll(ctx, !encrypted); err != nil {
 		return fmt.Errorf("encrypt the database (nothing was changed): %w", err)
 	}
+	if !encrypted {
+		var used int
+		if err := o.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM (SELECT 1 FROM users LIMIT 1) AS u`).Scan(&used); err != nil || used == 0 {
+			return err // a new database has nothing worth a line
+		}
+		return o.AddEvent(ctx, Event{Kind: EventServer, Action: "server.encrypt"})
+	}
 	return nil
 }
 

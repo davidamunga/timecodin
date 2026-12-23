@@ -9,7 +9,7 @@ import { Setting } from '../../components/ui/setting'
 import { useAction } from '../../hooks/use-action'
 import { api } from '../../lib/api'
 import { plural } from '../../lib/format'
-import { twoFactorQuery } from '../../lib/queries'
+import { meQuery, twoFactorQuery } from '../../lib/queries'
 
 type Setup = { secret: string; url: string; qr_svg: string }
 type Stage =
@@ -70,6 +70,7 @@ export function TwoFactor({ hasPassword }: { hasPassword: boolean }) {
           onDone={() => {
             idle()
             qc.invalidateQueries({ queryKey: twoFactorQuery.queryKey })
+            qc.invalidateQueries({ queryKey: meQuery.queryKey })
           }}
         />
       )}
@@ -170,7 +171,10 @@ function ProveStep({
   onDone: () => void
 }) {
   const [code, setCode] = useState('')
-  const off = useAction(() => api.disableTwoFactor(code), { onSuccess: onDone, refresh: [twoFactorQuery.queryKey] })
+  const off = useAction(() => api.disableTwoFactor(code), {
+    onSuccess: onDone,
+    refresh: [twoFactorQuery.queryKey, meQuery.queryKey],
+  })
   const renew = useAction(() => api.newRecoveryCodes(code), { onSuccess: (r) => onCodes(r.recovery_codes) })
   const action = to === 'off' ? off : renew
   return (

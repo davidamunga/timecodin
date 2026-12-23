@@ -242,11 +242,17 @@ func (s *Server) deleteGroup(w http.ResponseWriter, r *http.Request, u store.Use
 			writeErr(w, http.StatusForbidden, "Only the group's owner can do this")
 			return
 		}
-		s.log.Info("admin deleted group", "admin", u.Username, "group", g.Slug)
+		if !s.adminUnlocked(w, r, u) {
+			return
+		}
 	}
 	if err := s.store.DeleteGroup(r.Context(), g.ID); err != nil {
 		s.fail(w, err, "group")
 		return
+	}
+	if role != store.GroupOwner {
+		s.log.Info("admin deleted group", "admin", u.Username, "group", g.Slug)
+		s.adminDid(r, u, store.User{}, "group.delete", g.Slug)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

@@ -662,6 +662,9 @@ pre { font-size: 0.75rem; line-height: 1.7; }
 .audit-log { list-style: none; margin: 0 0 1rem; padding: 0; }
 .audit-log li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 1rem; padding: 0.55rem 0; border-bottom: 1px solid var(--rule); font-size: var(--step--1); }
 .audit-log time { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.audit-log.event-log li { grid-template-columns: 8.5rem minmax(0, 1fr) auto; }
+.event-log span { overflow-wrap: anywhere; }
+@media (max-width: 40rem) { .audit-log.event-log li { grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 1rem; } .event-log li > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; } }
 
 /* Branch lifelines */
 .lifelines { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }

@@ -133,7 +133,10 @@ function ResetPassword({
   onMade: (password: string) => void
   onCancel: () => void
 }) {
-  const reset = useAction(() => api.adminResetPassword(u.id), { onSuccess: (r) => onMade(r.password) })
+  const reset = useAction(() => api.adminResetPassword(u.id), {
+    onSuccess: (r) => onMade(r.password),
+    refresh: [adminQuery.queryKey],
+  })
   return (
     <>
       <div className="inline-form">

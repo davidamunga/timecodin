@@ -80,6 +80,10 @@ func (o *sqlOrgs) DeleteUser(ctx context.Context, userID int64) error {
 		`DELETE FROM join_requests WHERE invited_by = ?`,
 		`DELETE FROM invites WHERE created_by = ?`,
 		`DELETE FROM heartbeats WHERE user_id = ?`,
+		// What admins did stays, but no longer belongs to an account: the
+		// next one made could get this one's id.
+		`DELETE FROM server_events WHERE user_id = ? AND kind IN ('security', 'own')`,
+		`UPDATE server_events SET user_id = 0 WHERE user_id = ?`,
 		`DELETE FROM users WHERE id = ?`,
 	} {
 		if _, err := tx.ExecContext(ctx, o.q(s), userID); err != nil {

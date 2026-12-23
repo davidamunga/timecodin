@@ -56,6 +56,7 @@ func (s *Server) exportData(w http.ResponseWriter, r *http.Request, u store.User
 		s.fail(w, err, "data")
 		return
 	}
+	s.own(r, u, "data.export")
 	type exportedRule struct {
 		Kind   string `json:"kind"`
 		Match  string `json:"match"`

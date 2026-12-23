@@ -293,6 +293,7 @@ func (s *Server) addPasskey(w http.ResponseWriter, r *http.Request, u store.User
 		s.fail(w, err, "passkey")
 		return
 	}
+	s.secured(r, u, "passkey.add", "")
 	s.notify(r, u.ID, "passkey added", "A passkey named \""+p.Name+"\" was added. It can sign in to your account without a password.")
 	writeJSON(w, http.StatusCreated, map[string]any{"data": p})
 }
@@ -315,6 +316,7 @@ func (s *Server) deletePasskey(w http.ResponseWriter, r *http.Request, u store.U
 		s.fail(w, err, "passkey")
 		return
 	}
+	s.secured(r, u, "passkey.remove", "")
 	s.notify(r, u.ID, "passkey removed", "The passkey named \""+p.Name+"\" was removed from your account.")
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -409,6 +411,7 @@ func (s *Server) finishPasskeyLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	right()
 	if s.startSession(w, r, u) {
+		s.signIn(r, u)
 		writeJSON(w, http.StatusOK, map[string]any{"username": u.Username})
 	}
 }

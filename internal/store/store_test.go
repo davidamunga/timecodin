@@ -28,7 +28,7 @@ func backends(t *testing.T) map[string]func(*testing.T) Store {
 				t.Fatal(err)
 			}
 			ps := s.(*pgStore)
-			if _, err := ps.pool.Exec(context.Background(), `TRUNCATE heartbeats, users, orgs RESTART IDENTITY CASCADE`); err != nil {
+			if _, err := ps.pool.Exec(context.Background(), `TRUNCATE heartbeats, users, orgs, server_events RESTART IDENTITY CASCADE`); err != nil {
 				t.Fatal(err)
 			}
 			return s

@@ -5,13 +5,14 @@ import { SwitchField } from '../../components/ui/switch-field'
 import { useAction } from '../../hooks/use-action'
 import { type AdminView, api } from '../../lib/api'
 import { adminQuery } from '../../lib/queries'
+import { AdminTwoFactor } from './admin-two-factor'
 
 export function Signups({ view: v }: { view: AdminView }) {
   const save = useAction(api.setSignup, { refresh: [adminQuery.queryKey] })
   const open = save.pending ?? v.signup
   return (
     <section className="section">
-      <SectionHead title="Signups" />
+      <SectionHead title="Who gets in" />
       <Setting
         title="Let anyone make an account"
         about={
@@ -28,6 +29,7 @@ export function Signups({ view: v }: { view: AdminView }) {
         </SwitchField>
         <FormError>{save.error}</FormError>
       </Setting>
+      <AdminTwoFactor view={v} />
     </section>
   )
 }

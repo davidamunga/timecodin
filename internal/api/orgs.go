@@ -287,6 +287,8 @@ func (s *Server) deleteOrg(w http.ResponseWriter, r *http.Request, u store.User,
 		s.fail(w, err, "organization")
 		return
 	}
+	// Its own log went with it.
+	s.event(r, store.Event{Kind: store.EventSecurity, UserID: u.ID, Actor: u.Username, Action: "org.delete", Target: org.Slug})
 	w.WriteHeader(http.StatusNoContent)
 }
 

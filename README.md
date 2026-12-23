@@ -410,7 +410,23 @@ was last used, and signs out any one of them.
 An organization can ask its **admins to sign in with two steps**. Until an
 admin or owner turns on 2FA or adds a passkey, their admin changes are
 refused; what members can do is not affected. Whoever turns it on must meet
-it already.
+it already. The Server page has the same switch for the server's own admins.
+
+### Activity
+
+The Server page lists what admins did, changes to how people sign in, repeated
+wrong passwords and codes, blocked addresses, updates, and backups made with
+`timecodin backup`, each with the time and the address it came from. Everyone
+sees the entries about their own account on their account page, along with their
+own sign-ins and exports, which the Server page leaves out.
+
+It never records names people gave their projects, computers, passkeys or
+tokens. Entries by admins and about the server stay for a year, and entries
+about accounts for 90 days. Deleting an account deletes the entries about its
+sign-ins at once; that it was deleted, and what admins did to it, stays with the
+username. A backup job that may only read the database isn't listed, though it
+works as before. Nobody can change the list from the site, but someone who can write to
+the database can.
 
 ## Email
 

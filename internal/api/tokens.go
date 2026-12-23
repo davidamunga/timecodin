@@ -74,6 +74,7 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request, u store.Use
 		s.fail(w, err, "create token")
 		return
 	}
+	s.secured(r, u, "token.new", "")
 	s.notify(r, u.ID, "new read-only token", fmt.Sprintf("A read-only token named %q was made. It can read your coding time and export your data.", t.Name))
 	writeJSON(w, http.StatusCreated, map[string]any{"token": tok, "data": t})
 }
@@ -91,5 +92,6 @@ func (s *Server) deleteToken(w http.ResponseWriter, r *http.Request, u store.Use
 		s.fail(w, err, "delete token")
 		return
 	}
+	s.secured(r, u, "token.remove", "")
 	w.WriteHeader(http.StatusNoContent)
 }

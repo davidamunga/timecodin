@@ -102,11 +102,13 @@ type Server struct {
 	timeout float64
 	// limiter counts wrong passwords, codes and passkeys per address;
 	// passwordGuesses and codeGuesses count them per account (see guess).
-	limiter         *failureLimiter
-	passwordGuesses *failureLimiter
-	codeGuesses     *failureLimiter
-	passkeyStarts   *failureLimiter
-	signups         *failureLimiter
+	limiter *failureLimiter
+	// These keep the activity log short: see events.go.
+	ownNotes, guessNotes, addressNotes *failureLimiter
+	passwordGuesses                    *failureLimiter
+	codeGuesses                        *failureLimiter
+	passkeyStarts                      *failureLimiter
+	signups                            *failureLimiter
 	// keyFails counts wrong API keys and tokens, apart from wrong passwords.
 	keyFails *failureLimiter
 	ingest   *ingestLimiter
@@ -150,7 +152,7 @@ type Server struct {
 }
 
 func New(s store.Store, log *slog.Logger, cfg Config) *Server {
-	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), passwordGuesses: newWindowLimiter(accountPasswords, failureWindow), codeGuesses: newWindowLimiter(accountCodes, codeWindow), passkeyStarts: newWindowLimiter(passkeyStartMax, failureWindow), signups: newWindowLimiter(signupMax, signupWindow), keyFails: newWindowLimiter(keyFailures, keyWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), mailKick: make(chan struct{}, 1), deviceStarts: newWindowLimiter(deviceStarts, time.Hour), deviceGuess: newWindowLimiter(deviceGuesses, 15*time.Minute), touched: map[string]time.Time{}, emailSends: newWindowLimiter(emailSendMax, emailSendWindow), metrics: newMetrics(), usage: newUsage(), historySlots: make(chan struct{}, 2), asks: newWindowLimiter(asksMax, asksWindow), hookTests: newWindowLimiter(10, time.Hour), profileViews: newWindowLimiter(60, time.Minute), publicCache: insightsCache{ttl: publicInsightsTTL}, boardViews: newWindowLimiter(120, time.Minute), avatarTries: newWindowLimiter(avatarTries, avatarAge), uploads: newWindowLimiter(uploadTries, time.Hour), avatarSlot: make(chan struct{}, 1), pageViews: newWindowLimiter(120, time.Minute), cards: cardCache{slot: make(chan struct{}, 1)}, newGroups: newWindowLimiter(groupsOwned, newGroupsWindow)}
+	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), passwordGuesses: newWindowLimiter(accountPasswords, failureWindow), codeGuesses: newWindowLimiter(accountCodes, codeWindow), passkeyStarts: newWindowLimiter(passkeyStartMax, failureWindow), signups: newWindowLimiter(signupMax, signupWindow), keyFails: newWindowLimiter(keyFailures, keyWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), mailKick: make(chan struct{}, 1), deviceStarts: newWindowLimiter(deviceStarts, time.Hour), deviceGuess: newWindowLimiter(deviceGuesses, 15*time.Minute), touched: map[string]time.Time{}, emailSends: newWindowLimiter(emailSendMax, emailSendWindow), metrics: newMetrics(), usage: newUsage(), historySlots: make(chan struct{}, 2), asks: newWindowLimiter(asksMax, asksWindow), hookTests: newWindowLimiter(10, time.Hour), profileViews: newWindowLimiter(60, time.Minute), publicCache: insightsCache{ttl: publicInsightsTTL}, boardViews: newWindowLimiter(120, time.Minute), avatarTries: newWindowLimiter(avatarTries, avatarAge), uploads: newWindowLimiter(uploadTries, time.Hour), avatarSlot: make(chan struct{}, 1), pageViews: newWindowLimiter(120, time.Minute), cards: cardCache{slot: make(chan struct{}, 1)}, newGroups: newWindowLimiter(groupsOwned, newGroupsWindow), ownNotes: newWindowLimiter(notedOwnAnAction, time.Hour), guessNotes: newWindowLimiter(1, noteAgain), addressNotes: newWindowLimiter(notedAddresses, noteAgain)}
 }
 
 type ctxKey struct{}
@@ -199,6 +201,7 @@ func (s *Server) Handler() http.Handler {
 	s.setupRoutes(mux)
 	s.passkeyRoutes(mux)
 	s.adminRoutes(mux)
+	s.eventRoutes(mux)
 	s.metricsRoutes(mux)
 	s.auditRoutes(mux)
 	s.agentRoutes(mux)

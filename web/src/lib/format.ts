@@ -75,12 +75,16 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocal
 
 const fullDate = fmt({ year: 'numeric', month: 'short', day: 'numeric' })
 const monthYear = fmt({ month: 'short', year: 'numeric' })
+const dayTime = fmt({ month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+const dateTime = fmt({ dateStyle: 'long', timeStyle: 'medium' })
 
 /** Moments the API gives as Unix seconds. */
 export const at = {
   date: (unix: number) => fullDate.format(unix * 1000),
   monthDay: (unix: number) => monthDay.format(unix * 1000),
   monthYear: (unix: number) => monthYear.format(unix * 1000),
+  dayTime: (unix: number) => dayTime.format(unix * 1000),
+  dateTime: (unix: number) => dateTime.format(unix * 1000),
   /** "5 min ago", then the date once it is over a day old. */
   ago: (unix: number) => {
     const s = Math.max(0, Date.now() / 1000 - unix)
