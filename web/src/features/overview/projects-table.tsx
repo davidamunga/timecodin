@@ -187,7 +187,10 @@ export function ProjectsTable({ s, slug, lines, spend }: { s: Summaries; slug: s
                   <button
                     type="button"
                     onClick={h.column.getToggleSortingHandler()}
-                    className="flex cursor-pointer items-center gap-0.5"
+                    className={cx(
+                      'flex cursor-pointer items-center gap-0.5 pointer-coarse:-my-1.5 pointer-coarse:min-h-11',
+                      h.id === 'seconds' && 'ms-auto', // over its figures
+                    )}
                   >
                     {flexRender(h.column.columnDef.header, h.getContext())}
                     <ChevronSortDown

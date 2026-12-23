@@ -142,7 +142,7 @@ export function WeeklyReport({ on }: { on: boolean }) {
       title="Weekly report"
       about="Last week’s coding time, top projects and goals, sent to your email on Monday morning. Skipped after a week with no coding."
     >
-      <SwitchField label="Weekly report" checked={shown} disabled={save.busy} onChange={save.run}>
+      <SwitchField label="Weekly report" checked={shown} onChange={save.run}>
         {shown ? 'On' : 'Off'}
       </SwitchField>
       {on && (

@@ -1,4 +1,5 @@
 import { createRouter } from '@tanstack/react-router'
+import { Crashed, NotFound } from './components/dead-end'
 import { routeTree } from './routeTree.gen'
 
 // Made-up data for checking the pages, with ?data=worst. Never in a build.
@@ -9,6 +10,8 @@ export function getRouter() {
     routeTree,
     scrollRestoration: true,
     defaultPendingComponent: () => <div className="boot" aria-busy="true" />,
+    defaultNotFoundComponent: NotFound,
+    defaultErrorComponent: Crashed,
   })
 }
 

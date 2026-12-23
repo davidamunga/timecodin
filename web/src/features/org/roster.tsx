@@ -12,6 +12,7 @@ import { FormError, LoadError } from '../../components/ui/feedback'
 import { VirtualList } from '../../components/ui/virtual-list'
 import { useAction } from '../../hooks/use-action'
 import { api, type Member, type OrgListItem, type Role } from '../../lib/api'
+import { ask } from '../../lib/ask'
 import { at } from '../../lib/format'
 import { membersQuery, meQuery, orgsQuery } from '../../lib/queries'
 
@@ -37,9 +38,14 @@ export function Roster({ org }: { org: OrgListItem }) {
     onSuccess: (_, username) => (username === me ? navigate({ to: '/' }) : undefined),
     refresh,
   })
-  const askRemove = (username: string) => {
-    if (window.confirm(username === me ? `Leave ${org.name}?` : `Remove ${username} from ${org.name}?`))
-      remove.run(username)
+  const askRemove = async (username: string) => {
+    const leaving = username === me
+    const sure = await ask({
+      title: leaving ? `Leave ${org.name}?` : `Remove ${username} from ${org.name}?`,
+      yes: leaving ? 'Leave' : 'Remove',
+      danger: true,
+    })
+    if (sure) remove.run(username)
   }
 
   return (

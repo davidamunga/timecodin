@@ -1,3 +1,4 @@
+import { Hint } from '../../components/ui/hint'
 import { ProgressBar } from '../../components/ui/progress-bar'
 import type { Insights } from '../../lib/api'
 import { projectColors, rankSegments } from '../../lib/colors'
@@ -58,18 +59,18 @@ function StreakGauge({ streak }: { streak: Insights['streak'] }) {
       <div className="gauge-label">
         <span className="gauge-title">Streak</span>
         <span className="gauge-sub">{note}</span>
-        <span
-          className="freezes"
-          title="A freeze covers one missed day. You earn one for each week of streak, up to two."
-        >
+        <span className="freezes">
           {[0, 1].map((i) => (
             <i key={i} className={i < streak.freezes ? 'freeze on' : 'freeze'} />
           ))}
-          <span className="small muted">
+          <Hint
+            className="small muted ms-0.5"
+            text="A freeze covers one missed day. You earn one for each week of streak, up to two."
+          >
             {streak.freezes === 0
               ? `freeze in ${plural(streak.next_freeze_in, 'day')}`
               : `${plural(streak.freezes, 'freeze')} ready`}
-          </span>
+          </Hint>
         </span>
       </div>
     </div>
@@ -88,8 +89,8 @@ function FocusGauge({ focus }: { focus: Insights['focus'] }) {
         </span>
       </p>
       <div className="gauge-label">
-        <span className="gauge-title" title={`An unbroken run of ${focus.min_seconds / 60}+ minutes on one project`}>
-          Focus sessions
+        <span className="gauge-title">
+          <Hint text={`An unbroken run of ${focus.min_seconds / 60}+ minutes on one project.`}>Focus sessions</Hint>
         </span>
         <span className="gauge-sub">
           {focus.week} this week

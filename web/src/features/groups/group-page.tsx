@@ -9,6 +9,7 @@ import { Segmented } from '../../components/ui/segmented'
 import { useAction } from '../../hooks/use-action'
 import { useTitle } from '../../hooks/use-title'
 import { ApiError, api, type BoardDays, type Group } from '../../lib/api'
+import { ask } from '../../lib/ask'
 import { plural } from '../../lib/format'
 import { groupQuery, keys } from '../../lib/queries'
 import { GetCounted } from '../community/get-counted'
@@ -97,11 +98,17 @@ export function GroupPage({ slug, days, onDays }: Props) {
               size="small"
               aria-label={`Remove ${r.username}`}
               disabled={remove.busy}
-              onClick={() =>
-                window.confirm(
-                  `Remove ${r.username} from ${group.name}?${group.private ? ' The invite link stops working too.' : ''}`,
-                ) && remove.run(r.username)
-              }
+              onClick={async () => {
+                if (
+                  await ask({
+                    title: `Remove ${r.username} from ${group.name}?`,
+                    about: group.private ? 'The invite link stops working too.' : undefined,
+                    yes: 'Remove',
+                    danger: true,
+                  })
+                )
+                  remove.run(r.username)
+              }}
             >
               Remove
             </Button>

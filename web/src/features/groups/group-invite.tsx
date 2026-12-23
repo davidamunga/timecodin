@@ -5,6 +5,7 @@ import { FormError } from '../../components/ui/feedback'
 import { Setting } from '../../components/ui/setting'
 import { useAction } from '../../hooks/use-action'
 import { api, type Group } from '../../lib/api'
+import { ask } from '../../lib/ask'
 
 /** How others get in: a public group's address, or a private one's link. */
 export function GroupInvite({ group }: { group: Group }) {
@@ -29,7 +30,16 @@ export function GroupInvite({ group }: { group: Group }) {
       <Button
         variant="secondary"
         disabled={make.busy}
-        onClick={() => window.confirm('Make a new link? Any link you made before stops working.') && make.run()}
+        onClick={async () => {
+          if (
+            await ask({
+              title: 'Make a new link?',
+              about: 'Any link you made before stops working.',
+              yes: 'Make a new link',
+            })
+          )
+            make.run()
+        }}
       >
         Make a new link
       </Button>

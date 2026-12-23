@@ -7,6 +7,7 @@ import { TextField } from '../../components/ui/fields'
 import { Setting } from '../../components/ui/setting'
 import { useAction } from '../../hooks/use-action'
 import { api, type Group } from '../../lib/api'
+import { ask } from '../../lib/ask'
 import { keys } from '../../lib/queries'
 
 /** The owner's settings. Key it by the group, so its fields start afresh. */
@@ -46,7 +47,12 @@ export function GroupSettings({ group, removed }: { group: Group; removed: strin
           <Button
             variant="secondary"
             disabled={hide.busy}
-            onClick={() => window.confirm(`Make ${group.name} private? You can’t undo this.`) && hide.run()}
+            onClick={async () => {
+              if (
+                await ask({ title: `Make ${group.name} private?`, about: 'You can’t undo this.', yes: 'Make private' })
+              )
+                hide.run()
+            }}
           >
             Make private
           </Button>
@@ -94,7 +100,9 @@ export function LeaveGroup({ group, owner }: { group: Group; owner: boolean }) {
       <Button
         variant="secondary"
         disabled={leave.busy}
-        onClick={() => window.confirm(`Leave ${group.name}? ${about}`) && leave.run()}
+        onClick={async () => {
+          if (await ask({ title: `Leave ${group.name}?`, about: about, yes: 'Leave', danger: true })) leave.run()
+        }}
       >
         Leave
       </Button>
@@ -114,7 +122,17 @@ export function DeleteGroup({ group }: { group: Group }) {
       <Button
         variant="danger"
         disabled={remove.busy}
-        onClick={() => window.confirm(`Delete ${group.name} for everyone? You can’t undo this.`) && remove.run()}
+        onClick={async () => {
+          if (
+            await ask({
+              title: `Delete ${group.name} for everyone?`,
+              about: 'You can’t undo this.',
+              yes: 'Delete group',
+              danger: true,
+            })
+          )
+            remove.run()
+        }}
       >
         Delete group
       </Button>
