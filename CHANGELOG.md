@@ -3,6 +3,41 @@
 What changed in each version of the TimeCodin server and program, newest
 first. The VS Code extension has [its own](editors/vscode/CHANGELOG.md).
 
+## 0.9.0
+
+### Minor Changes
+
+- **Leaderboards and groups have one address for everyone, without your
+  username.** Copy the link from the page and share it: visitors are invited to
+  sign in and join, and a public group's link shows its name and size in a picture
+  of its own. Old links still work.
+
+### Patch Changes
+
+- **The Server page is easier to find.** If you run the server, open it from a button on your Account page, from the ⌘K menu, or with `G` then `V`.
+- **Small things work better, above all on phones.** Buttons and tabs are easier
+  to tap, questions such as "Delete this group?" say what will happen in
+  TimeCodin's own dialog, and dotted words like "Focus sessions" explain
+  themselves when you tap them. A wrong address or a failed page now shows a way
+  back, the Account page has links to its sections, and the keyboard can skip
+  the top bar. TimeCodin also has an icon for your phone's home screen.
+- **Long names fit on phones.** Leaderboards, groups and profiles no longer cut
+  off or cover long names, countries and links, and their buttons stay readable
+  with large text. A profile picture that can't load shows your pattern instead,
+  descriptions in Arabic and Hebrew read the right way, and big numbers have
+  separators.
+- **TimeCodin now says what it is in a new line: time tracking for Developers and
+  Agents.** You'll see it on the sign-in and About pages, in link previews and in
+  the VS Code Marketplace.
+- **The web app feels right on phones.** Tapping a field no longer zooms the page
+  on an iPhone, taps respond at once without a gray flash or a stuck highlight,
+  and the bar behind the clock follows your theme. Pages clear the notch when the
+  phone is held sideways, and the top bar fits small screens and large text.
+- **Change your mind as fast as you like.** Quick clicks on a menu, a list or a switch all count now, and the last one is always the one that's saved. A setting you change just before you leave the page is saved too. You can click the page as soon as a dialog starts to close, and Escape still works if you open it again halfway.
+- **Pages hold still while they load.** On a slow connection, buttons and text no
+  longer jump when fonts, numbers or your profile arrive. The sign-in button also
+  stays put when a password is wrong.
+
 ## 0.8.0
 
 ### Minor Changes
