@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/davidamunga/timecodin/internal/heartbeat"
@@ -29,19 +30,21 @@ func (o *sqlOrgs) Rules(ctx context.Context, userID int64) ([]heartbeat.Rule, er
 	}
 	defer rows.Close()
 	out := []heartbeat.Rule{}
+	names := o.box.opener()
 	for rows.Next() {
 		var r heartbeat.Rule
 		if err := rows.Scan(&r.ID, &r.Kind, &r.Match, &r.Target); err != nil {
 			return nil, err
 		}
+		names.open(labelRule, userID, &r.Match, &r.Target)
 		out = append(out, r)
 	}
-	return out, rows.Err()
+	return out, errors.Join(rows.Err(), names.err)
 }
 
 func (o *sqlOrgs) AddRule(ctx context.Context, userID int64, r heartbeat.Rule) (heartbeat.Rule, error) {
 	err := o.db.QueryRowContext(ctx, o.q(`INSERT INTO project_rules (user_id, kind, pattern, target, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id`),
-		userID, r.Kind, r.Match, r.Target, time.Now().Unix()).Scan(&r.ID)
+		userID, r.Kind, o.box.seal(labelRule, userID, r.Match), o.box.seal(labelRule, userID, r.Target), time.Now().Unix()).Scan(&r.ID)
 	return r, err
 }
 
@@ -65,20 +68,23 @@ func (o *sqlOrgs) ManualEntries(ctx context.Context, userID int64, from, to floa
 	}
 	defer rows.Close()
 	out := []ManualEntry{}
+	names := o.box.opener()
 	for rows.Next() {
 		var m ManualEntry
 		if err := rows.Scan(&m.ID, &m.Start, &m.Duration, &m.Project, &m.Note, &m.Created); err != nil {
 			return nil, err
 		}
+		names.open(labelProject, userID, &m.Project)
+		names.open(labelNote, userID, &m.Note)
 		out = append(out, m)
 	}
-	return out, rows.Err()
+	return out, errors.Join(rows.Err(), names.err)
 }
 
 func (o *sqlOrgs) AddManualEntry(ctx context.Context, userID int64, m ManualEntry) (ManualEntry, error) {
 	m.Created = time.Now().Unix()
 	err := o.db.QueryRowContext(ctx, o.q(`INSERT INTO manual_entries (user_id, start_time, duration, project, note, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id`),
-		userID, m.Start, m.Duration, m.Project, m.Note, m.Created).Scan(&m.ID)
+		userID, m.Start, m.Duration, o.box.seal(labelProject, userID, m.Project), o.box.seal(labelNote, userID, m.Note), m.Created).Scan(&m.ID)
 	return m, err
 }
 

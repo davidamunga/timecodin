@@ -46,14 +46,16 @@ func (o *sqlOrgs) Computers(ctx context.Context, userID int64) ([]Computer, erro
 	}
 	defer rows.Close()
 	out := []Computer{}
+	names := o.box.opener()
 	for rows.Next() {
 		var c Computer
 		if err := rows.Scan(&c.ID, &c.Name, &c.Hint, &c.Created, &c.LastUsed); err != nil {
 			return nil, err
 		}
+		names.open(labelComputer, userID, &c.Name)
 		out = append(out, c)
 	}
-	return out, rows.Err()
+	return out, errors.Join(rows.Err(), names.err)
 }
 
 // AddComputer makes a key for a computer. It looks like the account key (a
@@ -65,7 +67,7 @@ func (o *sqlOrgs) AddComputer(ctx context.Context, userID int64, name string) (s
 	}
 	c := Computer{Name: name, Hint: key[len(key)-4:], Created: time.Now().Unix()}
 	err = o.db.QueryRowContext(ctx, o.q(`INSERT INTO computer_keys (user_id, name, key_hash, hint, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id`),
-		userID, name, hashKey(key), c.Hint, c.Created).Scan(&c.ID)
+		userID, o.box.seal(labelComputer, userID, name), hashKey(key), c.Hint, c.Created).Scan(&c.ID)
 	return key, c, err
 }
 

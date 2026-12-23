@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
+	"strings"
 	"time"
 )
 
@@ -23,20 +25,23 @@ func finishUser(ctx context.Context, o *sqlOrgs, u User, del func(context.Contex
 
 func (o *sqlOrgs) UserProjects(ctx context.Context, userID int64) ([]string, error) {
 	rows, err := o.db.QueryContext(ctx, o.q(
-		`SELECT DISTINCT project FROM heartbeats WHERE user_id = ? AND project <> '' ORDER BY project LIMIT 5000`), userID)
+		`SELECT DISTINCT project FROM heartbeats WHERE user_id = ? AND project <> '' LIMIT 5000`), userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := []string{}
+	names := o.box.opener()
 	for rows.Next() {
 		var p string
 		if err := rows.Scan(&p); err != nil {
 			return nil, err
 		}
+		names.open(labelProject, userID, &p)
 		out = append(out, p)
 	}
-	return out, rows.Err()
+	slices.Sort(out) // the database sees only encrypted names
+	return slices.Compact(out), errors.Join(rows.Err(), names.err)
 }
 
 // DeleteUser removes a user and everything that belongs only to them.
@@ -147,18 +152,21 @@ type ProjectSpan struct {
 // ProjectSpans lists each project with its first and last heartbeat.
 func (o *sqlOrgs) ProjectSpans(ctx context.Context, userID int64) ([]ProjectSpan, error) {
 	rows, err := o.db.QueryContext(ctx, o.q(`SELECT project, MIN(time), MAX(time) FROM heartbeats
-		WHERE user_id = ? AND project <> '' GROUP BY project ORDER BY project LIMIT 5000`), userID)
+		WHERE user_id = ? AND project <> '' GROUP BY project LIMIT 5000`), userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var out []ProjectSpan
+	names := o.box.opener()
 	for rows.Next() {
 		var p ProjectSpan
 		if err := rows.Scan(&p.Name, &p.First, &p.Last); err != nil {
 			return nil, err
 		}
+		names.open(labelProject, userID, &p.Name)
 		out = append(out, p)
 	}
-	return out, rows.Err()
+	slices.SortFunc(out, func(a, b ProjectSpan) int { return strings.Compare(a.Name, b.Name) })
+	return out, errors.Join(rows.Err(), names.err)
 }

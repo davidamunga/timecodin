@@ -27,7 +27,7 @@ func TestOldOutboxGetsNewColumns(t *testing.T) {
 	db.Close()
 
 	for range 2 { // opening twice changes nothing more
-		st, err := Open(ctx, path)
+		st, err := Open(ctx, path, KeySource{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -54,7 +54,7 @@ func TestOldProfileGetsNewColumns(t *testing.T) {
 	}
 	db.Close()
 	for range 2 {
-		st, err := Open(ctx, path)
+		st, err := Open(ctx, path, KeySource{})
 		if err != nil {
 			t.Fatal(err)
 		}

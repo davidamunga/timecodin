@@ -39,6 +39,9 @@ func (o *sqlOrgs) Prefs(ctx context.Context, userID int64) (Prefs, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return Prefs{}, nil
 	}
+	if err == nil {
+		p.DigestURL, err = o.box.unseal(labelDigest, userID, p.DigestURL)
+	}
 	p.WeekendsOff, p.DigestEnabled = weekends == 1, digest == 1
 	return p, err
 }
@@ -55,7 +58,7 @@ func (o *sqlOrgs) SetPrefs(ctx context.Context, userID int64, p Prefs) error {
 	if _, err := tx.ExecContext(ctx, o.q(`INSERT INTO user_prefs
 		(user_id, weekly_goal_minutes, weekends_off, timezone, digest_url, digest_enabled, digest_sent_week)
 		VALUES (?, ?, ?, ?, ?, ?, ?)`),
-		userID, p.WeeklyGoalMinutes, boolInt(p.WeekendsOff), p.Timezone, p.DigestURL, boolInt(p.DigestEnabled), p.DigestSentWeek); err != nil {
+		userID, p.WeeklyGoalMinutes, boolInt(p.WeekendsOff), p.Timezone, o.box.seal(labelDigest, userID, p.DigestURL), boolInt(p.DigestEnabled), p.DigestSentWeek); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -71,6 +74,7 @@ func (o *sqlOrgs) DigestDue(ctx context.Context) ([]DigestTarget, error) {
 	}
 	defer rows.Close()
 	var out []DigestTarget
+	names := o.box.opener()
 	for rows.Next() {
 		var t DigestTarget
 		var weekends int
@@ -79,9 +83,10 @@ func (o *sqlOrgs) DigestDue(ctx context.Context) ([]DigestTarget, error) {
 			return nil, err
 		}
 		t.Prefs.WeekendsOff, t.Prefs.DigestEnabled = weekends == 1, true
+		names.open(labelDigest, t.UserID, &t.Prefs.DigestURL)
 		out = append(out, t)
 	}
-	return out, rows.Err()
+	return out, errors.Join(rows.Err(), names.err)
 }
 
 func (o *sqlOrgs) MarkDigestSent(ctx context.Context, userID int64, week string) error {
@@ -96,19 +101,22 @@ func (o *sqlOrgs) ProjectGoals(ctx context.Context, userID int64) (map[string]in
 	}
 	defer rows.Close()
 	out := map[string]int{}
+	names := o.box.opener()
 	for rows.Next() {
 		var p string
 		var m int
 		if err := rows.Scan(&p, &m); err != nil {
 			return nil, err
 		}
+		names.open(labelProject, userID, &p)
 		out[p] = m
 	}
-	return out, rows.Err()
+	return out, errors.Join(rows.Err(), names.err)
 }
 
 // SetProjectGoal sets a weekly goal for one project; 0 removes it.
 func (o *sqlOrgs) SetProjectGoal(ctx context.Context, userID int64, project string, weeklyMinutes int) error {
+	project = o.box.seal(labelProject, userID, project)
 	if _, err := o.db.ExecContext(ctx, o.q(`DELETE FROM project_goals WHERE user_id = ? AND project = ?`), userID, project); err != nil {
 		return err
 	}

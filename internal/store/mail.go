@@ -166,9 +166,11 @@ func (o *sqlOrgs) QueueMail(ctx context.Context, m Mail) error {
 	if m.Kind == "" {
 		m.Kind = MailAccount
 	}
+	// A waiting message may hold a link that signs in.
+	seal := func(s string) string { return o.box.seal(labelMail, 0, s) }
 	now := time.Now().Unix()
 	_, err := o.db.ExecContext(ctx, o.q(`INSERT INTO outbox (to_addr, subject, body, html, unsub, data, kind, created_at, next_try) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
-		m.To, m.Subject, m.Body, m.HTML, m.Unsub, m.Data, m.Kind, now, now)
+		m.To, seal(m.Subject), seal(m.Body), seal(m.HTML), seal(m.Unsub), seal(m.Data), m.Kind, now, now)
 	return err
 }
 
@@ -181,14 +183,16 @@ func (o *sqlOrgs) DueMail(ctx context.Context, now time.Time, limit int) ([]Mail
 	}
 	defer rows.Close()
 	var out []Mail
+	names := o.box.opener()
 	for rows.Next() {
 		var m Mail
 		if err := rows.Scan(&m.ID, &m.Kind, &m.To, &m.Subject, &m.Body, &m.HTML, &m.Unsub, &m.Data, &m.Attempts, &m.Created); err != nil {
 			return nil, err
 		}
+		names.open(labelMail, 0, &m.Subject, &m.Body, &m.HTML, &m.Unsub, &m.Data)
 		out = append(out, m)
 	}
-	return out, rows.Err()
+	return out, errors.Join(rows.Err(), names.err)
 }
 
 // MailSent marks a message delivered and forgets its body, which may hold a

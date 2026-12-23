@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"time"
 
@@ -28,7 +27,7 @@ type Forward struct {
 
 const forwardCols = `user_id, url, api_key, enabled, last_id, sent, last_ok, last_error, created_at`
 
-func scanForward(row interface{ Scan(...any) error }) (Forward, error) {
+func (o *sqlOrgs) scanForward(row interface{ Scan(...any) error }) (Forward, error) {
 	var f Forward
 	var enabled int
 	err := row.Scan(&f.UserID, &f.URL, &f.APIKey, &enabled, &f.LastID, &f.Sent, &f.LastOK, &f.LastError, &f.CreatedAt)
@@ -36,11 +35,14 @@ func scanForward(row interface{ Scan(...any) error }) (Forward, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return Forward{}, ErrNotFound
 	}
+	if err == nil {
+		f.APIKey, err = o.box.unseal(labelForward, f.UserID, f.APIKey)
+	}
 	return f, err
 }
 
 func (o *sqlOrgs) Forward(ctx context.Context, userID int64) (Forward, error) {
-	return scanForward(o.db.QueryRowContext(ctx, o.q(`SELECT `+forwardCols+` FROM forwards WHERE user_id = ?`), userID))
+	return o.scanForward(o.db.QueryRowContext(ctx, o.q(`SELECT `+forwardCols+` FROM forwards WHERE user_id = ?`), userID))
 }
 
 // SetForward creates or replaces the user's forward. With history false it
@@ -61,7 +63,7 @@ func (o *sqlOrgs) SetForward(ctx context.Context, userID int64, url, apiKey stri
 		return Forward{}, err
 	}
 	if _, err := tx.ExecContext(ctx, o.q(`INSERT INTO forwards (user_id, url, api_key, enabled, last_id, created_at) VALUES (?, ?, ?, 1, ?, ?)`),
-		userID, url, apiKey, start, time.Now().Unix()); err != nil {
+		userID, url, o.box.seal(labelForward, userID, apiKey), start, time.Now().Unix()); err != nil {
 		return Forward{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -98,7 +100,7 @@ func (o *sqlOrgs) EnabledForwards(ctx context.Context) ([]Forward, error) {
 	defer rows.Close()
 	var out []Forward
 	for rows.Next() {
-		f, err := scanForward(rows)
+		f, err := o.scanForward(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -121,8 +123,12 @@ func (o *sqlOrgs) ForwardProgress(ctx context.Context, userID, lastID int64, sen
 
 // HeartbeatsAfterID returns up to limit heartbeats with id > afterID, by id.
 func (o *sqlOrgs) HeartbeatsAfterID(ctx context.Context, userID, afterID int64, limit int) ([]heartbeat.Heartbeat, error) {
+	deps := "dependencies"
+	if o.pg { // a list there, and JSON in SQLite
+		deps = "array_to_json(dependencies)::text"
+	}
 	rows, err := o.db.QueryContext(ctx, o.q(`
-		SELECT id, time, entity, type, category, project, branch, language, dependencies,
+		SELECT id, time, entity, type, category, project, branch, language, `+deps+`,
 		       lines, lineno, cursorpos, is_write, machine, user_agent, editor, os,
 		       ai_line_changes, human_line_changes
 		FROM heartbeats WHERE user_id = ? AND id > ? ORDER BY id LIMIT ?`), userID, afterID, limit)
@@ -131,6 +137,7 @@ func (o *sqlOrgs) HeartbeatsAfterID(ctx context.Context, userID, afterID int64, 
 	}
 	defer rows.Close()
 	var out []heartbeat.Heartbeat
+	names := o.box.opener()
 	for rows.Next() {
 		var h heartbeat.Heartbeat
 		var deps string
@@ -140,10 +147,11 @@ func (o *sqlOrgs) HeartbeatsAfterID(ctx context.Context, userID, afterID int64, 
 			&h.Editor, &h.OS, &aiLines, &humanLines); err != nil {
 			return nil, err
 		}
-		_ = json.Unmarshal([]byte(deps), &h.Dependencies)
+		h.Dependencies = unpackDeps(deps)
+		names.heartbeat(userID, &h)
 		h.Lines, h.LineNo, h.CursorPos = intPtr(lines), intPtr(lineno), intPtr(cursor)
 		h.AILineChange, h.HumanLineChg = intPtr(aiLines), intPtr(humanLines)
 		out = append(out, h)
 	}
-	return out, rows.Err()
+	return out, errors.Join(rows.Err(), names.err)
 }

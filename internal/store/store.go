@@ -236,6 +236,9 @@ type Store interface {
 
 	Orgs
 
+	// CleanUp finishes what encrypting the database left to do. It can hold
+	// up other queries for a moment, so run it when the server is up.
+	CleanUp(ctx context.Context) error
 	Close() error
 }
 

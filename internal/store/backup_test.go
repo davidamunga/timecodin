@@ -11,7 +11,7 @@ func TestBackup(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 	src := filepath.Join(dir, "timecodin.db")
-	st, err := OpenSQLite(src)
+	st, err := OpenSQLite(src, KeySource{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestBackup(t *testing.T) {
 	if err := Backup(ctx, src, out); err == nil {
 		t.Fatal("must refuse to overwrite an existing file")
 	}
-	cp, err := OpenSQLite(out)
+	cp, err := OpenSQLite(out, KeySource{File: src + ".key"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestBackup(t *testing.T) {
 func TestRestore(t *testing.T) {
 	ctx, dir := t.Context(), t.TempDir()
 	db, copied := filepath.Join(dir, "live.db"), filepath.Join(dir, "copy.db")
-	st, err := OpenSQLite(db)
+	st, err := OpenSQLite(db, KeySource{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	for path, want := range map[string]int{db: 1, kept: 2} {
-		st, err := OpenSQLite(path)
+		st, err := OpenSQLite(path, KeySource{File: db + ".key"})
 		if err != nil {
 			t.Fatal(err)
 		}

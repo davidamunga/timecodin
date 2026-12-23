@@ -120,6 +120,7 @@ Every flag has an environment variable. The flag wins when you give both.
 | `-db` | `TIMECODIN_DB` | `~/.timecodin/timecodin.db` | A SQLite file path, or a `postgres://` URL. |
 | `-signup` | `TIMECODIN_SIGNUP=true` | off | Lets anyone create an account. Use this for a public instance. |
 | `-admin` | `TIMECODIN_ADMINS` | the first account | Usernames, separated by commas, that may open the server admin page. Nobody can sign up with these names: make the account with `timecodin user create`, then `timecodin user password`. |
+| `-key-file` | `TIMECODIN_KEY_FILE` | next to a SQLite database | The file with the [encryption key](#encryption). `TIMECODIN_KEY` can hold the key itself instead. |
 | `-max-stored` | `TIMECODIN_MAX_STORED` | `2000000` with `-signup` | The most heartbeats one account may keep. `0` means no limit. |
 | `-max-db-mb` | `TIMECODIN_MAX_DB_MB` | `2048` with `-signup` | New heartbeats are refused once the database is this many MB, so it can't fill the disk. Editors keep them and send them later. `0` means no limit. |
 | `-demo` | `TIMECODIN_DEMO=true` | off | Adds the read-only demo account and offers it on the login page. |
@@ -168,6 +169,41 @@ is at `/data/timecodin.db` in the volume. For a server with HTTPS, use the
 Compose file in the [server guide](docs/self-hosting.md#with-docker). To build
 the image yourself: `docker build -t timecodin .`
 
+## Encryption
+
+The server encrypts the details that can give work away before they reach the
+database: the names of projects, branches, files, folders and computers,
+dependencies, rules and notes. It does the same with secrets it has to use
+again: two-step sign-in secrets, forwarding keys, digest addresses and emails
+that wait to be sent. Passwords and keys that people sign in with are only
+stored as hashes.
+
+Someone who gets hold of the database or a backup can still read usernames,
+email and IP addresses, times, languages, editors, and the names of
+organizations, teams and groups. They can see that two entries are about the
+same project, but not which. Encryption doesn't help against someone who controls the
+running server, since the server has the key.
+
+**SQLite.** The first start makes a key next to the database, such as
+`timecodin.db.key`, and encrypts what is there. It first copies the database to
+`timecodin.db.before-encryption`. That copy is readable; the server removes it
+after two weeks, and you can do so sooner. Expect the database to become up to
+twice as large.
+
+**Keep a copy of the key somewhere else**, such as a password manager. Backups
+don't include it, and without it nobody can get the names back. To move the
+server, take the key along with the database.
+
+**Postgres.** Several servers can share the database, so you make the key, after
+your own `pg_dump`. Give every server the same one:
+
+```bash
+openssl rand -base64 32   # put it in TIMECODIN_KEY, or in the file TIMECODIN_KEY_FILE names
+```
+
+Without a key, a Postgres database isn't encrypted. Once it is, the server
+doesn't start without that key.
+
 ## Backups
 
 **SQLite.** Make a copy with the server still running:
@@ -183,6 +219,7 @@ docker exec timecodin /timecodin backup /data/backups/
 ```
 
 To restore, stop the server and run `timecodin restore -db <database> <copy>`.
+The copy needs the [key](#encryption) the database had when you made it.
 
 **Postgres.** Use `pg_dump`:
 
