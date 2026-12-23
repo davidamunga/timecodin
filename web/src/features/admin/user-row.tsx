@@ -11,6 +11,8 @@ import { at } from '../../lib/format'
 import { adminQuery, keys } from '../../lib/queries'
 
 export function UserRow({ user: u }: { user: AdminUser }) {
+  const [open, setOpen] = useState(false)
+  const others = !u.you && !u.demo
   return (
     <li>
       <div className="admin-user-head">
@@ -31,6 +33,11 @@ export function UserRow({ user: u }: { user: AdminUser }) {
               Demo
             </Chip>
           )}
+          {u.suspended && (
+            <Chip variant="caption" color="neutral">
+              Suspended
+            </Chip>
+          )}
           {u.off_leaderboard && (
             <Chip variant="caption" color="neutral">
               Off leaderboard
@@ -47,12 +54,24 @@ export function UserRow({ user: u }: { user: AdminUser }) {
           {u.first_seen ? ` · since ${at.monthYear(u.first_seen)}` : ''}
         </span>
       </div>
-      {!u.you && !u.demo && <UserActions user={u} />}
+      {others && (
+        <LinkButton
+          variant="secondary"
+          size="small"
+          aria-label={`Manage ${u.username}`}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Close' : 'Manage'}
+        </LinkButton>
+      )}
+      {others && open && <UserActions user={u} />}
     </li>
   )
 }
 
-type Step = { at: 'choose' } | { at: 'password' } | { at: 'made'; password: string } | { at: 'delete' }
+type Step =
+  { at: 'choose' } | { at: 'password' } | { at: 'made'; password: string } | { at: 'suspend' } | { at: 'delete' }
 
 function UserActions({ user: u }: { user: AdminUser }) {
   const [step, setStep] = useState<Step>({ at: 'choose' })
@@ -64,6 +83,7 @@ function UserActions({ user: u }: { user: AdminUser }) {
         <ResetPassword user={u} onMade={(password) => setStep({ at: 'made', password })} onCancel={back} />
       )}
       {step.at === 'made' && <MadePassword username={u.username} password={step.password} onDone={back} />}
+      {step.at === 'suspend' && <Suspend user={u} onDone={back} />}
       {step.at === 'delete' && <DeleteUser user={u} onCancel={back} />}
     </div>
   )
@@ -71,6 +91,7 @@ function UserActions({ user: u }: { user: AdminUser }) {
 
 function Choices({ user: u, onStep }: { user: AdminUser; onStep: (s: Step) => void }) {
   const reset = useAction(() => api.adminResetTwoFactor(u.id), { refresh: [adminQuery.queryKey] })
+  const restore = useAction(() => api.adminSuspend(u.id, false), { refresh: [adminQuery.queryKey, keys.leaderboard] })
   const board = useAction(() => api.adminLeaderboard(u.id, !u.off_leaderboard), {
     refresh: [adminQuery.queryKey, keys.leaderboard],
   })
@@ -112,6 +133,15 @@ function Choices({ user: u, onStep }: { user: AdminUser; onStep: (s: Step) => vo
         <LinkButton
           variant="secondary"
           size="small"
+          aria-label={u.suspended ? `Let ${u.username} back in` : `Suspend ${u.username}`}
+          disabled={restore.busy}
+          onClick={() => (u.suspended ? restore.run() : onStep({ at: 'suspend' }))}
+        >
+          {u.suspended ? 'Let back in' : 'Suspend'}
+        </LinkButton>
+        <LinkButton
+          variant="secondary"
+          size="small"
           className="text-text-error-primary"
           aria-label={`Delete ${u.username}`}
           onClick={() => onStep({ at: 'delete' })}
@@ -119,7 +149,31 @@ function Choices({ user: u, onStep }: { user: AdminUser; onStep: (s: Step) => vo
           Delete
         </LinkButton>
       </div>
-      <FormError>{reset.error ?? board.error}</FormError>
+      <FormError>{reset.error ?? board.error ?? restore.error}</FormError>
+    </>
+  )
+}
+
+function Suspend({ user: u, onDone }: { user: AdminUser; onDone: () => void }) {
+  const suspend = useAction(() => api.adminSuspend(u.id, true), {
+    onSuccess: onDone,
+    refresh: [adminQuery.queryKey, keys.leaderboard],
+  })
+  return (
+    <>
+      <p className="small">
+        This signs {u.username} out and keeps them out. Their editors’ time isn’t taken, and their public page and place
+        on the leaderboard are hidden. Nothing is deleted, and you can let them back in.
+      </p>
+      <div className="inline-form">
+        <Button variant="secondary" disabled={suspend.busy} onClick={() => suspend.run()}>
+          Suspend {u.username}
+        </Button>
+        <LinkButton variant="secondary" size="small" onClick={onDone}>
+          Cancel
+        </LinkButton>
+      </div>
+      <FormError>{suspend.error}</FormError>
     </>
   )
 }

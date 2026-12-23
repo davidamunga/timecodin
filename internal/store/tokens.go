@@ -55,15 +55,19 @@ func (o *sqlOrgs) CreateToken(ctx context.Context, userID int64, name string) (s
 // once a minute, to keep reads cheap).
 func (o *sqlOrgs) UserByToken(ctx context.Context, tok string) (User, error) {
 	var u User
+	var off bool
 	var id, last int64
 	h := hashToken(tok)
-	err := o.db.QueryRowContext(ctx, o.q(`SELECT u.id, u.username, t.id, t.last_used FROM api_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ?`), h).
-		Scan(&u.ID, &u.Username, &id, &last)
+	err := o.db.QueryRowContext(ctx, o.q(`SELECT u.id, u.username, `+suspendedCol+`, t.id, t.last_used FROM api_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = ?`), h).
+		Scan(&u.ID, &u.Username, &off, &id, &last)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
 	if err != nil {
 		return User{}, err
+	}
+	if off {
+		return User{}, ErrSuspended
 	}
 	if now := time.Now().Unix(); now-last >= 60 {
 		o.db.ExecContext(ctx, o.q(`UPDATE api_tokens SET last_used = ? WHERE id = ?`), now, id)

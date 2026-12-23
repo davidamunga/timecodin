@@ -57,13 +57,17 @@ func (s *sqliteStore) CreateSession(ctx context.Context, userID int64, ttl time.
 
 func (s *sqliteStore) UserBySession(ctx context.Context, token string) (User, error) {
 	var u User
+	var off bool
 	err := s.db.QueryRowContext(ctx, `
-		SELECT u.id, u.username FROM sessions s JOIN users u ON u.id = s.user_id
-		WHERE s.token_hash = ? AND s.expires_at > ?`, hashKey(token), time.Now().Unix()).Scan(&u.ID, &u.Username)
+		SELECT u.id, u.username, `+suspendedCol+` FROM sessions s JOIN users u ON u.id = s.user_id
+		WHERE s.token_hash = ? AND s.expires_at > ?`, hashKey(token), time.Now().Unix()).Scan(&u.ID, &u.Username, &off)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
-	return u, err
+	if err != nil {
+		return User{}, err
+	}
+	return letIn(u, off)
 }
 
 func (s *sqliteStore) DeleteSession(ctx context.Context, token string) error {
@@ -108,13 +112,17 @@ func (s *pgStore) CreateSession(ctx context.Context, userID int64, ttl time.Dura
 
 func (s *pgStore) UserBySession(ctx context.Context, token string) (User, error) {
 	var u User
+	var off bool
 	err := s.pool.QueryRow(ctx, `
-		SELECT u.id, u.username FROM sessions s JOIN users u ON u.id = s.user_id
-		WHERE s.token_hash = $1 AND s.expires_at > $2`, hashKey(token), time.Now().Unix()).Scan(&u.ID, &u.Username)
+		SELECT u.id, u.username, `+suspendedCol+` FROM sessions s JOIN users u ON u.id = s.user_id
+		WHERE s.token_hash = $1 AND s.expires_at > $2`, hashKey(token), time.Now().Unix()).Scan(&u.ID, &u.Username, &off)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
-	return u, err
+	if err != nil {
+		return User{}, err
+	}
+	return letIn(u, off)
 }
 
 func (s *pgStore) DeleteSession(ctx context.Context, token string) error {

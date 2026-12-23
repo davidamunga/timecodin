@@ -98,6 +98,12 @@ type Store interface {
 	BoardBans(ctx context.Context) (map[int64]bool, error)
 	SetBoardBan(ctx context.Context, userID int64, banned bool) error
 
+	// Accounts a server admin keeps out.
+	Suspended(ctx context.Context, userID int64) (bool, error)
+	SetSuspended(ctx context.Context, userID int64, suspended bool) error
+
+	Health(ctx context.Context, since time.Time) (Health, error)
+
 	// Pictures copied from the account someone signs in with.
 	Avatar(ctx context.Context, userID int64) (Avatar, error)
 	SetAvatar(ctx context.Context, userID int64, a Avatar) error

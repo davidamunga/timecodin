@@ -28,6 +28,8 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/users/{id}/password", s.admin(s.adminResetPassword))
 	mux.HandleFunc("DELETE /api/admin/users/{id}/2fa", s.admin(s.adminResetTwoFactor))
 	mux.HandleFunc("PUT /api/admin/users/{id}/leaderboard", s.admin(s.adminLeaderboard))
+	mux.HandleFunc("PUT /api/admin/users/{id}/suspended", s.admin(s.adminSuspend))
+	mux.HandleFunc("GET /api/admin/health", s.admin(s.getHealth))
 	mux.HandleFunc("DELETE /api/admin/users/{id}", s.admin(s.adminDeleteUser))
 }
 
@@ -291,6 +293,43 @@ func (s *Server) adminLeaderboard(w http.ResponseWriter, r *http.Request, me sto
 	}
 	s.adminDid(r, me, u, action, "")
 	s.log.Info("admin changed leaderboard", "admin", me.Username, "user", u.Username, "off", in.Off)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// adminSuspend keeps someone out without deleting anything, or lets them back
+// in. While suspended nobody can sign in to the account, its keys and tokens
+// are refused, and it is on no leaderboard or public page.
+func (s *Server) adminSuspend(w http.ResponseWriter, r *http.Request, me store.User) {
+	u, ok := s.target(w, r, me)
+	if !ok {
+		return
+	}
+	var in struct {
+		Suspended bool `json:"suspended"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if s.isDemo(u) {
+		writeErr(w, http.StatusBadRequest, "The demo account is shared by every visitor")
+		return
+	}
+	was, err := s.store.Suspended(r.Context(), u.ID)
+	if err == nil {
+		err = s.store.SetSuspended(r.Context(), u.ID, in.Suspended)
+	}
+	if err != nil {
+		s.fail(w, err, "admin suspend")
+		return
+	}
+	if was != in.Suspended {
+		action := "user.unsuspend"
+		if in.Suspended {
+			action = "user.suspend"
+		}
+		s.adminDid(r, me, u, action, "")
+		s.log.Info("admin changed suspension", "admin", me.Username, "user", u.Username, "suspended", in.Suspended)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

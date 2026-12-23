@@ -106,7 +106,11 @@ func (s *Server) publicUserNamed(ctx context.Context, name string) (store.User, 
 	if err != nil {
 		return store.User{}, store.Profile{}, err
 	}
-	if !p.Public {
+	off, err := s.store.Suspended(ctx, u.ID)
+	if err != nil {
+		return store.User{}, store.Profile{}, err
+	}
+	if !p.Public || off {
 		return store.User{}, store.Profile{}, errNotPublic
 	}
 	return u, p, nil

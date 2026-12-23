@@ -404,6 +404,22 @@ export type AdminUser = {
   demo: boolean
   you: boolean
   off_leaderboard: boolean
+  suspended: boolean
+}
+export type ServerProblem =
+  'disk_low' | 'database_big' | 'backup_none' | 'backup_old' | 'mail_failed' | 'mail_waiting' | 'guessing' | 'one_step'
+export type ServerHealth = {
+  problems: ServerProblem[]
+  started_at: number
+  database: number
+  /** 0 when there is none, like the one for emails. */
+  database_limit: number
+  disk: { free: number; total: number } | null
+  /** Whether the server can tell when it was last backed up. */
+  backups: boolean
+  last_backup: number
+  mail: { waiting: number; failed: number; sent: number; limit: number } | null
+  guessed: number
 }
 export type AdminView = {
   users: AdminUser[]
@@ -555,6 +571,8 @@ export const api = {
   adminResetPassword: (id: number) => send<{ password: string }>('POST', `/api/admin/users/${id}/password`),
   adminResetTwoFactor: (id: number) => send('DELETE', `/api/admin/users/${id}/2fa`),
   adminLeaderboard: (id: number, off: boolean) => send('PUT', `/api/admin/users/${id}/leaderboard`, { off }),
+  serverHealth: () => request<ServerHealth>('/api/admin/health'),
+  adminSuspend: (id: number, suspended: boolean) => send('PUT', `/api/admin/users/${id}/suspended`, { suspended }),
   adminDeleteUser: (id: number, confirm: string) => send('DELETE', `/api/admin/users/${id}`, { confirm }),
   tokens: () => request<{ data: ApiToken[] }>('/api/account/tokens').then((r) => r.data),
   createToken: (name: string) => send<{ token: string; data: ApiToken }>('POST', '/api/account/tokens', { name }),

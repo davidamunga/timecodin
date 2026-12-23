@@ -84,10 +84,11 @@ func (o *sqlOrgs) people(ctx context.Context, query string, args ...any) ([]Pers
 }
 
 // BoardPeople lists everyone who chose to be on the leaderboard, except
-// those a server admin took off it.
+// those a server admin took off it or suspended.
 func (o *sqlOrgs) BoardPeople(ctx context.Context) ([]Person, error) {
 	return o.people(ctx, `SELECT `+personCols+`, '' FROM users u `+avatarJoin+`
 		WHERE ap.public = 1 AND ap.leaderboard = 1 AND NOT EXISTS (SELECT 1 FROM board_bans b WHERE b.user_id = u.id)
+			AND `+notSuspended+`
 		ORDER BY u.username`)
 }
 
@@ -209,7 +210,7 @@ func (o *sqlOrgs) CanSeeAvatar(ctx context.Context, viewer, owner int64) (bool, 
 	}
 	var n int
 	err := o.db.QueryRowContext(ctx, o.q(`SELECT
-		(SELECT COUNT(*) FROM profiles WHERE user_id = ? AND public = 1)
+		(SELECT COUNT(*) FROM profiles u WHERE u.user_id = ? AND u.public = 1 AND NOT EXISTS (SELECT 1 FROM suspensions su WHERE su.user_id = u.user_id))
 		+ (SELECT COUNT(*) FROM org_members a JOIN org_members b ON b.org_id = a.org_id WHERE a.user_id = ? AND b.user_id = ?)
 		+ (SELECT COUNT(*) FROM coding_group_members a JOIN coding_group_members b ON b.group_id = a.group_id
 			WHERE a.user_id = ? AND b.user_id = ? AND a.role <> 'removed' AND b.role <> 'removed')

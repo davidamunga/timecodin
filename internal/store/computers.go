@@ -86,15 +86,19 @@ func (o *sqlOrgs) DeleteComputer(ctx context.Context, userID, id int64) error {
 // at most once a minute.
 func (o *sqlOrgs) userByComputerKey(ctx context.Context, key string) (User, error) {
 	var u User
+	var off bool
 	var id, last int64
 	h := hashKey(key)
-	err := o.db.QueryRowContext(ctx, o.q(`SELECT u.id, u.username, c.id, c.last_used FROM computer_keys c JOIN users u ON u.id = c.user_id WHERE c.key_hash = ?`), h).
-		Scan(&u.ID, &u.Username, &id, &last)
+	err := o.db.QueryRowContext(ctx, o.q(`SELECT u.id, u.username, `+suspendedCol+`, c.id, c.last_used FROM computer_keys c JOIN users u ON u.id = c.user_id WHERE c.key_hash = ?`), h).
+		Scan(&u.ID, &u.Username, &off, &id, &last)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
 	if err != nil {
 		return User{}, err
+	}
+	if off {
+		return User{}, ErrSuspended
 	}
 	if now := time.Now().Unix(); now-last >= 60 {
 		_, _ = o.db.ExecContext(ctx, o.q(`UPDATE computer_keys SET last_used = ? WHERE id = ?`), now, id)

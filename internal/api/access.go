@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -36,6 +37,12 @@ const (
 	keyWindow   = 15 * time.Minute
 )
 
+// writeSuspended answers someone who proved who they are but whom a server
+// admin keeps out.
+func writeSuspended(w http.ResponseWriter) {
+	writeErr(w, http.StatusForbidden, "This account is suspended. Ask the person who runs this server about it.")
+}
+
 // identify works out who sent the request and how. It writes the 401 or 429
 // itself when it cannot.
 func (s *Server) identify(w http.ResponseWriter, r *http.Request) (store.User, via, bool) {
@@ -47,6 +54,10 @@ func (s *Server) identify(w http.ResponseWriter, r *http.Request) (store.User, v
 		}
 		if strings.HasPrefix(key, store.TokenPrefix) {
 			u, err := s.store.UserByToken(r.Context(), key)
+			if errors.Is(err, store.ErrSuspended) {
+				writeSuspended(w)
+				return store.User{}, 0, false
+			}
 			if err != nil {
 				s.keyFails.fail(ip)
 				writeErr(w, http.StatusUnauthorized, "invalid token")
@@ -55,6 +66,10 @@ func (s *Server) identify(w http.ResponseWriter, r *http.Request) (store.User, v
 			return u, viaToken, true
 		}
 		u, err := s.store.UserByAPIKey(r.Context(), key)
+		if errors.Is(err, store.ErrSuspended) {
+			writeSuspended(w)
+			return store.User{}, 0, false
+		}
 		if err != nil {
 			s.keyFails.fail(ip)
 			writeErr(w, http.StatusUnauthorized, "invalid api key")

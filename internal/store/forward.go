@@ -93,7 +93,8 @@ func (o *sqlOrgs) DeleteForward(ctx context.Context, userID int64) error {
 }
 
 func (o *sqlOrgs) EnabledForwards(ctx context.Context) ([]Forward, error) {
-	rows, err := o.db.QueryContext(ctx, `SELECT `+forwardCols+` FROM forwards WHERE enabled = 1`)
+	rows, err := o.db.QueryContext(ctx, `SELECT `+forwardCols+` FROM forwards
+		WHERE enabled = 1 AND NOT EXISTS (SELECT 1 FROM suspensions su WHERE su.user_id = forwards.user_id)`)
 	if err != nil {
 		return nil, err
 	}

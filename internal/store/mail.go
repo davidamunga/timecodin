@@ -314,7 +314,7 @@ func (o *sqlOrgs) ReportTargets(ctx context.Context) ([]ReportTarget, error) {
 		LEFT JOIN user_prefs p ON p.user_id = e.user_id
 		LEFT JOIN mail_prefs m ON m.user_id = e.user_id
 		LEFT JOIN mail_bounces b ON b.email = e.email
-		WHERE e.email <> '' AND e.verified_at > 0 AND b.email IS NULL AND COALESCE(m.weekly, 1) = 1`)
+		WHERE e.email <> '' AND e.verified_at > 0 AND b.email IS NULL AND COALESCE(m.weekly, 1) = 1 AND `+notSuspended)
 	if err != nil {
 		return nil, err
 	}

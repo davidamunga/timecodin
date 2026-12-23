@@ -108,7 +108,7 @@ func withAdvisoryLock(ctx context.Context, pool *pgxpool.Pool, fn func(*pgxpool.
 // Open picks the backend from the DSN: postgres:// or postgresql:// URLs use
 // Postgres, anything else is a SQLite file path.
 func Open(ctx context.Context, dsn string, key KeySource) (Store, error) {
-	if len(dsn) >= 11 && (dsn[:11] == "postgres://" || (len(dsn) >= 13 && dsn[:13] == "postgresql://")) {
+	if IsPostgres(dsn) {
 		return OpenPostgres(ctx, dsn, key)
 	}
 	return OpenSQLite(dsn, key)
@@ -140,12 +140,16 @@ func (s *pgStore) CreateUser(ctx context.Context, username string) (User, string
 
 func (s *pgStore) UserByAPIKey(ctx context.Context, key string) (User, error) {
 	var u User
+	var off bool
 	err := s.pool.QueryRow(ctx,
-		`SELECT id, username FROM users WHERE api_key_hash = $1`, hashKey(key)).Scan(&u.ID, &u.Username)
+		`SELECT u.id, u.username, `+suspendedCol+` FROM users u WHERE u.api_key_hash = $1`, hashKey(key)).Scan(&u.ID, &u.Username, &off)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s.userByComputerKey(ctx, key)
 	}
-	return u, err
+	if err != nil {
+		return User{}, err
+	}
+	return letIn(u, off)
 }
 
 func (s *pgStore) UserCount(ctx context.Context) (int, error) {

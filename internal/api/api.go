@@ -83,6 +83,12 @@ type Config struct {
 	// MaxDatabaseBytes stops new heartbeats once the database is this big, so
 	// it can't fill the disk. Zero means no limit.
 	MaxDatabaseBytes int64
+	// DataDir is the folder a SQLite database is in, so the Server page can
+	// tell how full its disk is. Empty on Postgres.
+	DataDir string
+	// BackupDirs are where the Server page looks for copies of the database,
+	// to say when the last one was made.
+	BackupDirs []string
 	// Version is this program's version, like 0.3.0.
 	Version string
 	// LatestRelease finds the newest release, to tell admins about it. Nil
@@ -100,6 +106,7 @@ type Server struct {
 	log     *slog.Logger
 	cfg     Config
 	timeout float64
+	started time.Time
 	// limiter counts wrong passwords, codes and passkeys per address;
 	// passwordGuesses and codeGuesses count them per account (see guess).
 	limiter *failureLimiter
@@ -152,7 +159,7 @@ type Server struct {
 }
 
 func New(s store.Store, log *slog.Logger, cfg Config) *Server {
-	return &Server{store: s, log: log, cfg: cfg, timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), passwordGuesses: newWindowLimiter(accountPasswords, failureWindow), codeGuesses: newWindowLimiter(accountCodes, codeWindow), passkeyStarts: newWindowLimiter(passkeyStartMax, failureWindow), signups: newWindowLimiter(signupMax, signupWindow), keyFails: newWindowLimiter(keyFailures, keyWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), mailKick: make(chan struct{}, 1), deviceStarts: newWindowLimiter(deviceStarts, time.Hour), deviceGuess: newWindowLimiter(deviceGuesses, 15*time.Minute), touched: map[string]time.Time{}, emailSends: newWindowLimiter(emailSendMax, emailSendWindow), metrics: newMetrics(), usage: newUsage(), historySlots: make(chan struct{}, 2), asks: newWindowLimiter(asksMax, asksWindow), hookTests: newWindowLimiter(10, time.Hour), profileViews: newWindowLimiter(60, time.Minute), publicCache: insightsCache{ttl: publicInsightsTTL}, boardViews: newWindowLimiter(120, time.Minute), avatarTries: newWindowLimiter(avatarTries, avatarAge), uploads: newWindowLimiter(uploadTries, time.Hour), avatarSlot: make(chan struct{}, 1), pageViews: newWindowLimiter(120, time.Minute), cards: cardCache{slot: make(chan struct{}, 1)}, newGroups: newWindowLimiter(groupsOwned, newGroupsWindow), ownNotes: newWindowLimiter(notedOwnAnAction, time.Hour), guessNotes: newWindowLimiter(1, noteAgain), addressNotes: newWindowLimiter(notedAddresses, noteAgain)}
+	return &Server{store: s, log: log, cfg: cfg, started: time.Now(), timeout: heartbeat.DefaultTimeout, limiter: newLimiter(), passwordGuesses: newWindowLimiter(accountPasswords, failureWindow), codeGuesses: newWindowLimiter(accountCodes, codeWindow), passkeyStarts: newWindowLimiter(passkeyStartMax, failureWindow), signups: newWindowLimiter(signupMax, signupWindow), keyFails: newWindowLimiter(keyFailures, keyWindow), hashSlots: make(chan struct{}, max(2, runtime.NumCPU())), ingest: newIngestLimiter(ingestBurst, ingestRefill), forwardKick: make(chan struct{}, 1), mailKick: make(chan struct{}, 1), deviceStarts: newWindowLimiter(deviceStarts, time.Hour), deviceGuess: newWindowLimiter(deviceGuesses, 15*time.Minute), touched: map[string]time.Time{}, emailSends: newWindowLimiter(emailSendMax, emailSendWindow), metrics: newMetrics(), usage: newUsage(), historySlots: make(chan struct{}, 2), asks: newWindowLimiter(asksMax, asksWindow), hookTests: newWindowLimiter(10, time.Hour), profileViews: newWindowLimiter(60, time.Minute), publicCache: insightsCache{ttl: publicInsightsTTL}, boardViews: newWindowLimiter(120, time.Minute), avatarTries: newWindowLimiter(avatarTries, avatarAge), uploads: newWindowLimiter(uploadTries, time.Hour), avatarSlot: make(chan struct{}, 1), pageViews: newWindowLimiter(120, time.Minute), cards: cardCache{slot: make(chan struct{}, 1)}, newGroups: newWindowLimiter(groupsOwned, newGroupsWindow), ownNotes: newWindowLimiter(notedOwnAnAction, time.Hour), guessNotes: newWindowLimiter(1, noteAgain), addressNotes: newWindowLimiter(notedAddresses, noteAgain)}
 }
 
 type ctxKey struct{}

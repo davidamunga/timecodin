@@ -124,10 +124,11 @@ pre { font-size: 0.75rem; line-height: 1.7; }
 
 
 .nav { position: relative; max-width: calc(var(--col) + 2 * var(--gutter)); margin: 0 auto; padding: 0 var(--gutter); display: flex; justify-content: center; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; }
-.nav a { position: relative; padding: 0.7rem 0.7rem 0.75rem; text-decoration: none; color: var(--ink-3); font-weight: 500; white-space: nowrap; transition: color 0.15s; }
-.nav a:hover { color: var(--ink); }
-.nav a[aria-current='page'] { color: var(--ink); }
-.nav a[aria-current='page']::after { content: ''; position: absolute; left: 0.7rem; right: 0.7rem; bottom: 0; height: 2px; border-radius: 1px; background: var(--accent); }
+:is(.nav, .subnav) a { position: relative; padding: 0.7rem 0.7rem 0.75rem; text-decoration: none; color: var(--ink-3); font-weight: 500; white-space: nowrap; transition: color 0.15s; }
+.subnav { display: flex; justify-content: center; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; }
+:is(.nav, .subnav) a:hover { color: var(--ink); }
+:is(.nav, .subnav) a[aria-current='page'] { color: var(--ink); }
+:is(.nav, .subnav) a[aria-current='page']::after { content: ''; position: absolute; left: 0.7rem; right: 0.7rem; bottom: 0; height: 2px; border-radius: 1px; background: var(--accent); }
 
 .site-foot { padding: 0 var(--gutter) 2.5rem; text-align: center; color: var(--ink-3); font-size: var(--step--1); }
 .site-foot a { color: inherit; text-decoration-color: var(--rule); text-underline-offset: 0.2em; }
@@ -655,8 +656,15 @@ pre { font-size: 0.75rem; line-height: 1.7; }
 .admin-user-head { display: grid; gap: 0.15rem; }
 .admin-user-head b { margin-right: 0.4rem; }
 .admin-user-head .tag { margin-right: 0.3rem; }
-.admin-user-actions { display: grid; gap: 0.4rem; justify-items: end; }
-@media (max-width: 40rem) { .admin-users > li { grid-template-columns: 1fr; } .admin-user-actions { justify-items: start; } }
+.admin-user-actions { grid-column: 1 / -1; display: grid; gap: 0.4rem; justify-items: start; }
+.admin-find { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
+.admin-find > :first-child { flex: 1 1 14rem; }
+.problems { list-style: none; margin: 0; padding: 0; }
+.problems li { padding: 0.8rem 0; border-bottom: 1px solid var(--rule); }
+.problems b { font-weight: 500; }
+.problems p { color: var(--ink-3); font-size: var(--step--1); max-width: 60ch; }
+.facts > div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 1rem; padding: 0.55rem 0; border-bottom: 1px solid var(--rule); }
+.facts dt { color: var(--ink-3); }
 
 /* Org activity */
 .audit-log { list-style: none; margin: 0 0 1rem; padding: 0; }

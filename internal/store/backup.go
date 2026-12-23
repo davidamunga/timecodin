@@ -10,11 +10,17 @@ import (
 	"time"
 )
 
+// IsPostgres says whether a database address is a Postgres one, and not the
+// path of a SQLite file.
+func IsPostgres(dsn string) bool {
+	return strings.HasPrefix(dsn, "postgres://") || strings.HasPrefix(dsn, "postgresql://")
+}
+
 // Backup writes a consistent copy of a SQLite database to out while the
 // server may still be running. Postgres has pg_dump for this, so it is refused
 // with a pointer to that instead.
 func Backup(ctx context.Context, dsn, out string) error {
-	if strings.HasPrefix(dsn, "postgres://") || strings.HasPrefix(dsn, "postgresql://") {
+	if IsPostgres(dsn) {
 		return errors.New("for Postgres, use pg_dump: pg_dump --format=custom --file=timecodin.dump \"$TIMECODIN_DB\"")
 	}
 	if _, err := os.Stat(dsn); err != nil {
@@ -45,7 +51,7 @@ func Backup(ctx context.Context, dsn, out string) error {
 // Restore puts the backup at from in the place of the SQLite database at dsn,
 // and returns where it kept what was there. The server must be stopped.
 func Restore(ctx context.Context, from, dsn string) (kept string, err error) {
-	if strings.HasPrefix(dsn, "postgres://") || strings.HasPrefix(dsn, "postgresql://") {
+	if IsPostgres(dsn) {
 		return "", errors.New("for Postgres, use pg_restore")
 	}
 	db, err := sql.Open("sqlite", "file:"+from+"?mode=ro")

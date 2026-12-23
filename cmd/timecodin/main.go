@@ -95,6 +95,9 @@ func usage() {
   timecodin hook <agent>                     called by an agent's hooks (JSON on stdin)`)
 }
 
+// systemBackups is where backups often are on a Linux server.
+const systemBackups = "/var/backups/timecodin"
+
 func defaultDB() string {
 	if v := os.Getenv("TIMECODIN_DB"); v != "" {
 		return v
@@ -132,6 +135,7 @@ func serve(args []string) error {
 	keyFile := fs.String("key-file", os.Getenv("TIMECODIN_KEY_FILE"), "file with the key that encrypts names and secrets in the database (default: next to a SQLite database, made the first time)")
 	maxStored := fs.Int("max-stored", envInt("TIMECODIN_MAX_STORED", -1), "most heartbeats one account may keep (0: no limit; default: 2000000 with -signup, else no limit)")
 	maxDB := fs.Int("max-db-mb", envInt("TIMECODIN_MAX_DB_MB", -1), "stop taking heartbeats when the database reaches this many MB, so it can't fill the disk (0: no limit; default: 2048 with -signup, else no limit)")
+	backups := fs.String("backups", os.Getenv("TIMECODIN_BACKUPS"), "folder the Server page looks in to say when a SQLite database was last backed up (default: backups, next to the database, and "+systemBackups+")")
 	updateCheck := fs.Bool("update-check", os.Getenv("TIMECODIN_UPDATE_CHECK") != "false", "ask GitHub once a day whether a newer version is out, and tell the admin (it installs nothing)")
 	fs.Parse(args)
 	// Anyone can fill a server with open sign-up, so it starts with limits.
@@ -182,6 +186,13 @@ func serve(args []string) error {
 	// A private instance (no open signup) may forward to its own network, such
 	// as a team server on the LAN; a public one may not.
 	cfg := api.Config{Metrics: *metricsOn || *metricsToken != "", MetricsToken: *metricsToken, Admins: adminList, AllowSignup: *signup, UI: web.UI(), ForwardPrivate: !*signup, PublicURL: *publicURL, SourceURL: *sourceURL, MaxInFlight: *maxRequests, MaxStored: *maxStored, MaxDatabaseBytes: int64(*maxDB) << 20}
+	if !store.IsPostgres(*dbPath) {
+		cfg.DataDir = filepath.Dir(*dbPath)
+		cfg.BackupDirs = []string{filepath.Join(cfg.DataDir, "backups"), systemBackups}
+		if *backups != "" {
+			cfg.BackupDirs = []string{*backups}
+		}
+	}
 	cfg.Version, cfg.UpdateCommand, cfg.ReleaseRepo = version, updateCommand(), updateRepo()
 	// A build of one's own has no version to compare.
 	if *updateCheck && version != "dev" {

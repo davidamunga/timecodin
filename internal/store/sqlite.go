@@ -183,12 +183,16 @@ func (s *sqliteStore) CreateUser(ctx context.Context, username string) (User, st
 
 func (s *sqliteStore) UserByAPIKey(ctx context.Context, key string) (User, error) {
 	var u User
+	var off bool
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, username FROM users WHERE api_key_hash = ?`, hashKey(key)).Scan(&u.ID, &u.Username)
+		`SELECT u.id, u.username, `+suspendedCol+` FROM users u WHERE u.api_key_hash = ?`, hashKey(key)).Scan(&u.ID, &u.Username, &off)
 	if err == sql.ErrNoRows {
 		return s.userByComputerKey(ctx, key)
 	}
-	return u, err
+	if err != nil {
+		return User{}, err
+	}
+	return letIn(u, off)
 }
 
 func (s *sqliteStore) UserCount(ctx context.Context) (int, error) {
