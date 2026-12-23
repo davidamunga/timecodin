@@ -80,7 +80,6 @@ export function Ledger({
                     style={{
                       width: `${(it.total_seconds / max) * 100}%`,
                       ['--tone' as string]: tone,
-                      animationDelay: `${Math.min(row.index, 10) * 35}ms`,
                     }}
                   />
                 </span>

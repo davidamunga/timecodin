@@ -9,11 +9,14 @@ const stepText = (a: Achievement, target: number) =>
 const valueText = (a: Achievement) =>
   a.unit === 'seconds' ? duration(a.value) : a.unit === 'days' ? plural(a.value, 'day') : a.value.toLocaleString()
 
-export function LevelBar({ level: l }: { level: Level }) {
+export function LevelBar({ level: l, isNew }: { level: Level; isNew?: boolean }) {
   return (
     <div className="level">
       <div className="ms-row">
-        <span className="level-name">Level {l.level}</span>
+        <span className="level-name">
+          Level {l.level}
+          {isNew && <span className="move-new small"> New</span>}
+        </span>
         <span className="num small muted">
           {(l.next - l.points).toLocaleString()} points to level {l.level + 1}
         </span>

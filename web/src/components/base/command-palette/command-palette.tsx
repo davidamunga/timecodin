@@ -35,19 +35,15 @@ import { cx } from "@/utils/cx";
  *   </CommandPalette>
  *
  * Promoted from the docs site's component search: a black/20 scrim and a
- * compact radius/2xl panel 12vh from the top that fades in, lifts 10px and
- * sharpens from a 4px blur over 200ms; a 40px search row over 32px rows
+ * compact radius/2xl panel 12vh from the top; a 40px search row over 32px rows
  * (the 10px rows sit concentric 6px inside the 16px panel) in a scrolling
  * list with the shared progressive top blur; and a footer of key hints.
  * Every Kbd inside the panel, a custom footer's too, takes the lighter
  * `kbd-subtle-background` chip, since it sits on white and the hover grey
  * rather than on a grey search pill.
  *
- * Micro-motion while searching, in CSS so it adds no dependency: one
- * highlight glides between rows as the keys or the pointer move it, the list
- * eases to its new height as results come and go, rows that appear fade and
- * rise 4px in (`@starting-style`), and a clear button pops in once there is
- * a query. Reduced motion keeps every change and drops the movement.
+ * Nothing animates: it is opened and driven from the keyboard, many times a
+ * day.
  *
  * Built on React Aria's Autocomplete and Menu in a modal dialog, so the
  * input keeps focus while arrows move a virtual highlight through the list,
@@ -61,7 +57,7 @@ import { cx } from "@/utils/cx";
 
 type IconComponent = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>;
 
-/** The highlighted row hands its element to the palette's gliding highlight, and takes it back. */
+/** The highlighted row hands its element to the palette's one highlight, and takes it back. */
 const HighlightContext = createContext<{ show: (row: HTMLElement) => void; release: (row: HTMLElement) => void } | null>(null);
 
 function HighlightAnchor() {
@@ -126,15 +122,12 @@ export function CommandPalette({
   const isOpen = controlledOpen ?? uncontrolledOpen;
   const inputValue = controlledInput ?? uncontrolledInput;
 
-  // The list frame eases between heights; the highlight is one element that
-  // glides between rows. Both are written straight to the DOM, so a keystroke
-  // or a scroll never re-renders the rows to move them.
-  const frameRef = useRef<HTMLDivElement>(null);
+  // The highlight is one element written straight to the DOM, so a keystroke
+  // or a scroll never re-renders the rows to move it.
   const listRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const glowRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLElement | null>(null);
-  const shownRef = useRef(false);
 
   const place = useCallback(() => {
     const glow = glowRef.current;
@@ -142,41 +135,12 @@ export function CommandPalette({
     if (!glow) return;
     if (!row || !row.isConnected) {
       glow.style.opacity = "0";
-      shownRef.current = false;
       return;
     }
-    const geometry = `translate(${row.offsetLeft}px, ${row.offsetTop}px)`;
-    if (!shownRef.current) {
-      // Appearing: land on the row, then fade in, rather than sliding in from the last spot.
-      glow.style.transition = "none";
-      glow.style.transform = geometry;
-      glow.style.width = `${row.offsetWidth}px`;
-      glow.style.height = `${row.offsetHeight}px`;
-      void glow.offsetHeight;
-      glow.style.transition = "";
-    }
-    glow.style.transform = geometry;
+    glow.style.transform = `translate(${row.offsetLeft}px, ${row.offsetTop}px)`;
     glow.style.width = `${row.offsetWidth}px`;
     glow.style.height = `${row.offsetHeight}px`;
     glow.style.opacity = "1";
-    shownRef.current = true;
-  }, []);
-
-  const resize = useCallback((animate: boolean) => {
-    const frame = frameRef.current;
-    if (!frame) return;
-    // Measure the list at its natural height (capped by the frame's max-height),
-    // then ease from the old height to it.
-    const from = frame.style.height;
-    frame.style.height = "auto";
-    const to = `${frame.offsetHeight}px`;
-    if (!animate || !from || from === to) {
-      frame.style.height = to;
-      return;
-    }
-    frame.style.height = from;
-    void frame.offsetHeight;
-    frame.style.height = to;
   }, []);
 
   const highlight = useRef({
@@ -196,31 +160,18 @@ export function CommandPalette({
     if (!isOpen) return;
     const list = listRef.current;
     if (!list) return;
-    shownRef.current = false;
-    resize(false);
     place();
-    // React Aria fills the list a frame or two after the panel mounts. Until
-    // the panel's 200ms entrance is over the list takes its height at once,
-    // so the first open never grows from the empty state.
-    let settled = false;
-    const settle = window.setTimeout(() => {
-      settled = true;
-    }, 240);
     let frame = 0;
     const observer = new MutationObserver(() => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        resize(settled);
-        place();
-      });
+      frame = requestAnimationFrame(place);
     });
     observer.observe(list, { childList: true, subtree: true });
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
-      window.clearTimeout(settle);
     };
-  }, [isOpen, place, resize]);
+  }, [isOpen, place]);
 
   const setOpen = (next: boolean) => {
     setUncontrolledOpen(next);
@@ -250,21 +201,13 @@ export function CommandPalette({
       onOpenChange={setOpen}
       isDismissable
       dir={direction}
-      className="group/palette fixed inset-x-0 top-0 z-100 flex h-(--visual-viewport-height) items-start justify-center px-4 pt-[12vh]"
+      className="fixed inset-x-0 top-0 z-100 flex h-(--visual-viewport-height) items-start justify-center px-4 pt-[12vh]"
     >
       <div
         aria-hidden
-        className="absolute inset-0 bg-black/20 transition-opacity duration-150 ease-out group-data-[entering]/palette:opacity-0 group-data-[exiting]/palette:opacity-0"
+        className="absolute inset-0 bg-black/20"
       />
-      <AriaModal
-        className={cx(
-          "relative flex max-h-[min(520px,76vh)] w-full max-w-[520px] flex-col outline-none",
-          "transition-[opacity,translate,scale,filter] duration-200 ease-out",
-          "data-[entering]:opacity-0 data-[exiting]:opacity-0",
-          "motion-safe:data-[entering]:translate-y-2.5 motion-safe:data-[entering]:scale-[0.98] motion-safe:data-[entering]:blur-[4px]",
-          "motion-safe:data-[exiting]:translate-y-2 motion-safe:data-[exiting]:scale-[0.98] motion-safe:data-[exiting]:blur-[3px]",
-        )}
-      >
+      <AriaModal className="relative flex max-h-[min(520px,76vh)] w-full max-w-[520px] flex-col outline-none">
         <AriaDialog
           aria-label={label}
           className={cx(
@@ -307,8 +250,7 @@ export function CommandPalette({
               </AriaButton>
             </AriaSearchField>
             <div
-              ref={frameRef}
-              className="relative flex min-h-0 flex-col transition-[height] duration-200 ease-out motion-reduce:transition-none"
+              className="relative flex min-h-0 flex-col"
             >
               {/* The highlight rides a track that follows the list's scroll,
                   behind the transparent list. */}
@@ -316,7 +258,7 @@ export function CommandPalette({
                 <div ref={trackRef} className="absolute inset-x-0 top-0">
                   <div
                     ref={glowRef}
-                    className="absolute top-0 left-0 rounded-2lg bg-dropdown-item-hover-background opacity-0 transition-[transform,height,width,opacity] duration-150 ease-out motion-reduce:transition-none"
+                    className="absolute top-0 left-0 rounded-2lg bg-dropdown-item-hover-background opacity-0"
                   />
                 </div>
               </div>
@@ -333,7 +275,7 @@ export function CommandPalette({
                     onAction?.(key);
                   }}
                   renderEmptyState={() => (
-                    <div className="flex min-h-28 flex-col items-center justify-center gap-1 px-4 text-center text-body-medium text-text-tertiary transition-[opacity,translate] duration-200 ease-out starting:translate-y-1 starting:opacity-0">
+                    <div className="flex min-h-28 flex-col items-center justify-center gap-1 px-4 text-center text-body-medium text-text-tertiary">
                       {localize(emptyState)}
                     </div>
                   )}
@@ -393,9 +335,8 @@ export function CommandPaletteItem({ icon: Icon, description, shortcut, classNam
       {...props}
       textValue={props.textValue ?? (typeof children === "string" ? children : undefined)}
       className={cx(
-        // The highlight is the palette's gliding layer behind the list, so rows stay transparent.
+        // The highlight is the palette's own layer behind the list, so rows stay transparent.
         "flex w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-2lg px-2 py-1.5 text-start outline-none",
-        "transition-[opacity,translate] duration-200 ease-out starting:opacity-0 motion-safe:starting:translate-y-1",
         "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
         className,
       )}
@@ -426,7 +367,7 @@ export function CommandPaletteSection({ title, className, children }: CommandPal
   return (
     <AriaMenuSection className={cx("flex flex-col gap-0.5 [&:not(:first-child)]:pt-1.5", className)}>
       {title ? (
-        <AriaHeader className="px-2 pt-1 pb-0.5 text-body-2-medium text-text-tertiary transition-opacity duration-200 ease-out starting:opacity-0">
+        <AriaHeader className="px-2 pt-1 pb-0.5 text-body-2-medium text-text-tertiary">
           {title}
         </AriaHeader>
       ) : null}
