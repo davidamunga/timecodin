@@ -156,8 +156,11 @@ only.
 
 - Use plain words and short sentences. Start with what to do, then why.
 - Give each command its own block, with nothing in it to remove first.
-- Pictures in `docs/images` show the sample data (`timecodin serve -demo`), once
-  in light and once in dark. Never use a real person's time.
+- Pictures in `docs/images` show the sample data (`timecodin serve -demo`).
+  Never use a real person's time.
+- Make one picture that suits a light and a dark page. A `<picture>` with two
+  versions follows the computer's theme, not GitHub's, so it can show the wrong
+  one.
 - The app and older versions link to the README's `#quick-start`,
   `#connect-your-editor`, `#encryption`, `#the-server-page` and `#activity`. Keep
   those working.

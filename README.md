@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://timecodin.com"><img src="docs/images/banner.png" alt="timecodin. Time tracking for Developers and Agents" width="100%"></a>
+  <a href="https://timecodin.com"><img src="docs/images/readme.png" alt="timecodin. Time tracking for Developers and Agents. Below, a week in the app: 75 hours and 8 minutes, with a bar for each day" width="100%"></a>
 </p>
 
 <p align="center">
@@ -16,13 +16,6 @@ time, so there is no timer to start or stop.
 
 Use it on [timecodin.com](https://timecodin.com), or run it yourself. It is one
 program with the website inside.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-    <img src="docs/images/overview-light.png" alt="The overview page: 75 hours and 8 minutes coded in a week, with a bar for each day" width="760">
-  </picture>
-</p>
 
 ## What you get
 
