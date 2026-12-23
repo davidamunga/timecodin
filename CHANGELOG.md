@@ -3,6 +3,16 @@
 What changed in each version of the TimeCodin server and program, newest
 first. The VS Code extension has [its own](editors/vscode/CHANGELOG.md).
 
+## 0.10.0
+
+### Minor Changes
+
+- **A front page for visitors.** It says what TimeCodin is, shows a sample week and has a button to sign up. The server's admin turns it on in Settings on the Server page; until then visitors get the sign-in form as before. On servers that let anyone sign up, public profiles, About, Help and What's new now have a sign-up button too, and `/signup` and `/register` work.
+
+### Patch Changes
+
+- **The Light theme no longer mixes in dark colors.** On a computer in dark mode, opening an address that doesn't exist could lose the theme you picked. From then on, grey text was too pale to read and some controls were black, until you reloaded.
+
 ## 0.9.0
 
 ### Minor Changes
