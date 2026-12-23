@@ -34,6 +34,9 @@
   --color-button-ghost-foreground: var(--color-text-secondary);
   --color-button-ghost-disabled-foreground: var(--color-text-disabled);
 
+  /* Key caps, such as ⌘ K. */
+  --color-kbd-foreground: light-dark(var(--color-neutral-700), var(--color-neutral-200));
+
   /* In the dark, BoardUI's segmented track is the page's own colour. */
   --color-segmented-control-background: light-dark(var(--color-neutral-100), var(--color-neutral-850, oklch(0.24 0 0)));
   --color-segmented-control-selected-background: light-dark(var(--color-white), var(--color-neutral-700));
@@ -535,7 +538,7 @@ main:focus { outline: none; }
 .gauge { display: flex; align-items: center; gap: 0.9rem; min-width: 0; }
 .gauge-label { display: grid; gap: 0.15rem; min-width: 0; }
 .gauge-title { font-weight: 500; }
-.gauge-sub { font-size: var(--step--1); color: var(--ink-2); text-align: left; }
+.gauge-sub { justify-self: start; font-size: var(--step--1); color: var(--ink-2); text-align: left; }
 .gauge-big { margin: 0; font: 600 var(--step-2) / 1 var(--text); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; display: grid; justify-items: center; min-width: 3.5rem; }
 .gauge-big small { font-size: 0.6875rem; font-weight: 400; color: var(--ink-3); letter-spacing: 0; margin-top: 0.2rem; }
 
