@@ -20,7 +20,6 @@ import {
   today,
 } from "@internationalized/date";
 import { Calendar } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/base/buttons/button";
 import { useTemplateCopy } from "@/components/foundations/template-copy/template-copy";
 import {
@@ -183,39 +182,30 @@ function Footer({
   return localize((
     <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 pe-4">
       <div className="flex flex-wrap items-center gap-2.5">
-        <AnimatePresence>
-          {value && (
-            <motion.div
-              key="range-summary"
-              initial={{ opacity: 0, y: -12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -12 }}
-              transition={{ duration: 0.25, ease: [0.34, 1.2, 0.64, 1] }}
-              className="flex flex-wrap items-center gap-2.5"
-            >
-              <div className="flex items-center gap-[5px]">
-                <DateChipInput
-                  date={value.start}
-                  label="Start date"
-                  onCommit={(start) =>
-                    onChange({ start, end: start.compare(value.end) > 0 ? start : value.end })
-                  }
-                />
-                <span className="text-body-medium text-text-secondary">-</span>
-                <DateChipInput
-                  date={value.end}
-                  label="End date"
-                  onCommit={(end) =>
-                    onChange({ start: end.compare(value.start) < 0 ? end : value.start, end })
-                  }
-                />
-              </div>
-              <span className="rounded-xl bg-background-tertiary-default px-2 py-2 text-body-medium text-text-secondary">
-                {tooLong ? "Too long: a year at most" : `${daysInRange(value)} day${daysInRange(value) === 1 ? "" : "s"} selected`}
-              </span>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {value && (
+          <div className="flex flex-wrap items-center gap-2.5 transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] starting:opacity-0 motion-safe:starting:-translate-y-1">
+            <div className="flex items-center gap-[5px]">
+              <DateChipInput
+                date={value.start}
+                label="Start date"
+                onCommit={(start) =>
+                  onChange({ start, end: start.compare(value.end) > 0 ? start : value.end })
+                }
+              />
+              <span className="text-body-medium text-text-secondary">-</span>
+              <DateChipInput
+                date={value.end}
+                label="End date"
+                onCommit={(end) =>
+                  onChange({ start: end.compare(value.start) < 0 ? end : value.start, end })
+                }
+              />
+            </div>
+            <span className="rounded-xl bg-background-tertiary-default px-2 py-2 text-body-medium text-text-secondary">
+              {tooLong ? "Too long: a year at most" : `${daysInRange(value)} day${daysInRange(value) === 1 ? "" : "s"} selected`}
+            </span>
+          </div>
+        )}
       </div>
       <div className="flex items-center gap-2.5">
         <Button variant="secondary" onClick={onCancel}>

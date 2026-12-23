@@ -6,7 +6,7 @@ import { ui } from '../../lib/store'
 import { Waiting } from './waiting'
 
 /** Step 2: the one command. The wizard moves on when the computer appears. */
-export function ConnectStep({ onLater }: { onLater: () => void }) {
+export function ConnectStep({ connected, onLater }: { connected: boolean; onLater: () => void }) {
   const key = useStore(ui, (s) => s.freshKey)
   return (
     <>
@@ -14,7 +14,9 @@ export function ConnectStep({ onLater }: { onLater: () => void }) {
       <p className="muted small sm:hidden">
         On your phone? Sign in at {window.location.host} on the computer you code on. This will be waiting there.
       </p>
-      <Waiting>Waiting for your computer. This page moves on by itself.</Waiting>
+      <Waiting done={connected}>
+        {connected ? 'Your computer is connected.' : 'Waiting for your computer. This page moves on by itself.'}
+      </Waiting>
       {key && (
         <details className="wizard-more">
           <summary>Using a WakaTime plugin instead?</summary>

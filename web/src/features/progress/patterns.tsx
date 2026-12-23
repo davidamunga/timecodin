@@ -1,63 +1,26 @@
-import { useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
 import { SectionHead } from '../../components/masthead'
 import type { Insights } from '../../lib/api'
-import { type Colors, projectColors, rankSegments } from '../../lib/colors'
 import { duration, label } from '../../lib/format'
-import { insightsQuery } from '../../lib/queries'
-import { DayBar } from './day-bar'
 
 const hourFmt = new Intl.DateTimeFormat(undefined, { hour: 'numeric' })
 const hourName = (h: number) => hourFmt.format(new Date(2026, 0, 1, h))
 
-/** Your week as stacked day timelines, and the hours you tend to code. */
-export function Patterns() {
-  const q = useQuery(insightsQuery)
-  const colors = useMemo(() => projectColors(rankSegments(q.data?.week.flatMap((d) => d.segments) ?? [])), [q.data])
-  if (!q.data) return null
-  const n = q.data
-  if (n.week.every((d) => d.seconds === 0) && n.rhythm.hours.every((h) => h === 0)) return null
+/** The hours you tend to code, and how scattered your days were. */
+export function Patterns({ insights }: { insights: Insights }) {
+  const rhythm = insights.rhythm.hours.some((x) => x > 0)
+  const week = insights.week.some((d) => d.seconds > 0)
+  if (!rhythm && !week) return null
   return (
-    <section className="section" aria-label="Your patterns">
-      <SectionHead title="Your week" aside={<span className="muted small">sessions by hour</span>} />
-      <WeekTimeline week={n.week} frozen={n.streak.frozen} colors={colors} />
-      <div className="patterns">
-        <RhythmClock rhythm={n.rhythm} />
-        <CalmDays week={n.week} calm={n.calm} />
+    <section className="section" aria-label="When you code">
+      <SectionHead
+        title="When you code"
+        aside={<span className="muted small">Last {insights.rhythm.days} days</span>}
+      />
+      <div className="pr-patterns">
+        {rhythm && <RhythmClock rhythm={insights.rhythm} />}
+        {week && <CalmDays week={insights.week} calm={insights.calm} />}
       </div>
     </section>
-  )
-}
-
-export function WeekTimeline({ week, frozen, colors }: { week: Insights['week']; frozen: string[]; colors: Colors }) {
-  const now = Date.now() / 1000
-  return (
-    <ol className="week-rows">
-      {week.map((d, i) => (
-        <li key={d.date}>
-          <span className="week-day">
-            {i === week.length - 1 ? 'Today' : label.weekdayDay(d.date)}
-            {frozen.includes(d.date) && (
-              <span className="week-freeze" title="A streak freeze covered this day">
-                frozen
-              </span>
-            )}
-          </span>
-          <DayBar
-            date={d.date}
-            segments={d.segments}
-            colors={colors}
-            now={i === week.length - 1 ? now : undefined}
-            ticks={i === week.length - 1}
-            label={`${label.weekdayDay(d.date)}: ${duration(d.seconds)}`}
-          />
-          <span className="week-total num">
-            {d.seconds > 0 ? duration(d.seconds) : '—'}
-            {d.focus > 0 && <small>{d.focus} focus</small>}
-          </span>
-        </li>
-      ))}
-    </ol>
   )
 }
 
@@ -65,7 +28,7 @@ export function WeekTimeline({ week, frozen, colors }: { week: Insights['week'];
  * How scattered each day was: project switches per hour of coding. Fewer
  * than one an hour, over half an hour or more of coding, is a calm day.
  */
-export function CalmDays({ week, calm }: { week: Insights['week']; calm: Insights['calm'] }) {
+function CalmDays({ week, calm }: { week: Insights['week']; calm: Insights['calm'] }) {
   const most = Math.max(2, ...week.map((d) => d.switches_per_hour))
   const diff = calm.week - calm.last_week
   return (
@@ -112,7 +75,7 @@ export function CalmDays({ week, calm }: { week: Insights['week']; calm: Insight
  * A 24-hour clock with midnight at the top. Each spoke is how much of the last
  * 30 days' coding fell in that hour; the busiest is marked.
  */
-export function RhythmClock({ rhythm }: { rhythm: Insights['rhythm'] }) {
+function RhythmClock({ rhythm }: { rhythm: Insights['rhythm'] }) {
   const max = Math.max(...rhythm.hours)
   if (max === 0) return null
   const total = rhythm.hours.reduce((a, b) => a + b, 0)

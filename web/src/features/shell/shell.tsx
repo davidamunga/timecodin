@@ -53,6 +53,7 @@ export function Shell({
   useHotkey('Mod+K', () => setPalette(true))
   useHotkey('?', () => setHelp(true))
   useHotkey(['G', 'O'], () => go('/o/$org'))
+  useHotkey(['G', 'P'], () => go('/o/$org/progress'))
   useHotkey(['G', 'I'], () => go('/o/$org/agents'))
   useHotkey(['G', 'F'], () => go('/o/$org/folders'))
   useHotkey(['G', 'L'], () => go('/o/$org/leaderboard'))

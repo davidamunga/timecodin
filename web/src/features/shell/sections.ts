@@ -4,6 +4,7 @@ export type Section = { key: string; label: string; to: string; keys: string; pe
 
 const SECTIONS: Section[] = [
   { key: 'overview', label: 'Overview', to: '/o/$org', keys: 'G O', personal: true },
+  { key: 'progress', label: 'Progress', to: '/o/$org/progress', keys: 'G P', personal: true },
   { key: 'agents', label: 'Agents', to: '/o/$org/agents', keys: 'G I', personal: true },
   { key: 'folders', label: 'Folders', to: '/o/$org/folders', keys: 'G F', personal: true },
   { key: 'leaderboard', label: 'Leaderboard', to: '/o/$org/leaderboard', keys: 'G L', personal: true },

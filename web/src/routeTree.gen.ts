@@ -37,6 +37,7 @@ import { Route as OOrgAgentsRouteImport } from './routes/o.$org.agents'
 import { Route as OOrgFoldersRouteImport } from './routes/o.$org.folders'
 import { Route as OOrgLeaderboardRouteImport } from './routes/o.$org.leaderboard'
 import { Route as OOrgMembersRouteImport } from './routes/o.$org.members'
+import { Route as OOrgProgressRouteImport } from './routes/o.$org.progress'
 import { Route as OOrgSettingsRouteImport } from './routes/o.$org.settings'
 import { Route as OOrgGroupsIndexRouteImport } from './routes/o.$org.groups.index'
 import { Route as OOrgGroupsGroupRouteImport } from './routes/o.$org.groups.$group'
@@ -184,6 +185,11 @@ const OOrgMembersRoute = OOrgMembersRouteImport.update({
   path: '/members',
   getParentRoute: () => OOrgRoute,
 } as any)
+const OOrgProgressRoute = OOrgProgressRouteImport.update({
+  id: '/progress',
+  path: '/progress',
+  getParentRoute: () => OOrgRoute,
+} as any)
 const OOrgSettingsRoute = OOrgSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -243,6 +249,7 @@ export interface FileRoutesByFullPath {
   '/o/$org/folders': typeof OOrgFoldersRoute
   '/o/$org/leaderboard': typeof OOrgLeaderboardRoute
   '/o/$org/members': typeof OOrgMembersRoute
+  '/o/$org/progress': typeof OOrgProgressRoute
   '/o/$org/settings': typeof OOrgSettingsRoute
   '/o/$org/': typeof OOrgIndexRoute
   '/o/$org/groups/$group': typeof OOrgGroupsGroupRoute
@@ -278,6 +285,7 @@ export interface FileRoutesByTo {
   '/o/$org/folders': typeof OOrgFoldersRoute
   '/o/$org/leaderboard': typeof OOrgLeaderboardRoute
   '/o/$org/members': typeof OOrgMembersRoute
+  '/o/$org/progress': typeof OOrgProgressRoute
   '/o/$org/settings': typeof OOrgSettingsRoute
   '/o/$org': typeof OOrgIndexRoute
   '/o/$org/groups/$group': typeof OOrgGroupsGroupRoute
@@ -315,6 +323,7 @@ export interface FileRoutesById {
   '/o/$org/folders': typeof OOrgFoldersRoute
   '/o/$org/leaderboard': typeof OOrgLeaderboardRoute
   '/o/$org/members': typeof OOrgMembersRoute
+  '/o/$org/progress': typeof OOrgProgressRoute
   '/o/$org/settings': typeof OOrgSettingsRoute
   '/o/$org/': typeof OOrgIndexRoute
   '/o/$org/groups/$group': typeof OOrgGroupsGroupRoute
@@ -353,6 +362,7 @@ export interface FileRouteTypes {
     | '/o/$org/folders'
     | '/o/$org/leaderboard'
     | '/o/$org/members'
+    | '/o/$org/progress'
     | '/o/$org/settings'
     | '/o/$org/'
     | '/o/$org/groups/$group'
@@ -388,6 +398,7 @@ export interface FileRouteTypes {
     | '/o/$org/folders'
     | '/o/$org/leaderboard'
     | '/o/$org/members'
+    | '/o/$org/progress'
     | '/o/$org/settings'
     | '/o/$org'
     | '/o/$org/groups/$group'
@@ -424,6 +435,7 @@ export interface FileRouteTypes {
     | '/o/$org/folders'
     | '/o/$org/leaderboard'
     | '/o/$org/members'
+    | '/o/$org/progress'
     | '/o/$org/settings'
     | '/o/$org/'
     | '/o/$org/groups/$group'
@@ -655,6 +667,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OOrgMembersRouteImport
       parentRoute: typeof OOrgRoute
     }
+    '/o/$org/progress': {
+      id: '/o/$org/progress'
+      path: '/progress'
+      fullPath: '/o/$org/progress'
+      preLoaderRoute: typeof OOrgProgressRouteImport
+      parentRoute: typeof OOrgRoute
+    }
     '/o/$org/settings': {
       id: '/o/$org/settings'
       path: '/settings'
@@ -707,6 +726,7 @@ interface OOrgRouteChildren {
   OOrgFoldersRoute: typeof OOrgFoldersRoute
   OOrgLeaderboardRoute: typeof OOrgLeaderboardRoute
   OOrgMembersRoute: typeof OOrgMembersRoute
+  OOrgProgressRoute: typeof OOrgProgressRoute
   OOrgSettingsRoute: typeof OOrgSettingsRoute
   OOrgIndexRoute: typeof OOrgIndexRoute
   OOrgGroupsGroupRoute: typeof OOrgGroupsGroupRoute
@@ -723,6 +743,7 @@ const OOrgRouteChildren: OOrgRouteChildren = {
   OOrgFoldersRoute: OOrgFoldersRoute,
   OOrgLeaderboardRoute: OOrgLeaderboardRoute,
   OOrgMembersRoute: OOrgMembersRoute,
+  OOrgProgressRoute: OOrgProgressRoute,
   OOrgSettingsRoute: OOrgSettingsRoute,
   OOrgIndexRoute: OOrgIndexRoute,
   OOrgGroupsGroupRoute: OOrgGroupsGroupRoute,

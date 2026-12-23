@@ -11,3 +11,9 @@ export function tokens(n: number) {
   if (n >= 1e3) return `${Math.round(n / 1e3)}k`
   return String(n)
 }
+
+/** What an AI spend figure means, and what it leaves out. */
+export function spendNote(unpriced = 0) {
+  const missing = unpriced > 0 ? ` ${tokens(unpriced)} tokens from models without a known price are left out.` : ''
+  return `What your coding agents’ tokens would cost at list API prices. On a subscription you pay a flat fee instead.${missing}`
+}

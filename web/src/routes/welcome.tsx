@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { AboutStep } from '../features/welcome/about-step'
 import { CodeStep } from '../features/welcome/code-step'
 import { ConnectStep } from '../features/welcome/connect-step'
@@ -36,10 +36,25 @@ function Welcome() {
   const connected = active || (setup?.computers ?? 0) > 0
   useTitle('Set up TimeCodin')
 
-  // Their computer appeared, or was there already: nothing left to do here.
+  // The step someone was seen waiting on, so news that arrives while they watch can be marked.
+  const [watched, setWatched] = useState<2 | 3>()
   useEffect(() => {
-    if (step === 2 && connected) navigate({ search: { step: 3, next }, replace: true })
-  }, [step, connected, next, navigate])
+    if (!setup) return
+    if (step === 2 && !connected) setWatched(2)
+    if (step === 3 && !active) setWatched(3)
+  }, [setup, step, connected, active])
+
+  // Their computer appeared: say so for a moment. It was there already: move straight on.
+  useEffect(() => {
+    if (step !== 2 || !connected) return
+    const go = () => navigate({ search: { step: 3, next }, replace: true })
+    if (watched !== 2) {
+      go()
+      return
+    }
+    const timer = setTimeout(go, 1200)
+    return () => clearTimeout(timer)
+  }, [step, connected, watched, next, navigate])
 
   if (!me || !setup) return null
   const leave = () => {
@@ -65,17 +80,19 @@ function Welcome() {
       <StepPage
         key="connect"
         step={2}
+        fresh={connected && watched === 2 ? 2 : undefined}
         done={done}
         title="Connect your computer"
         intro={<p>One command, on the computer you code on.</p>}
       >
-        <ConnectStep onLater={leave} />
+        <ConnectStep connected={connected} onLater={leave} />
       </StepPage>
     )
   return (
     <StepPage
       key={active ? 'works' : 'code'}
       step={3}
+      fresh={active && watched === 3 ? 3 : undefined}
       done={done}
       title={active ? 'It works' : 'Now write some code'}
       intro={

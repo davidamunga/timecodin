@@ -1,21 +1,17 @@
-import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { LinkButton } from '@/components/base/buttons/link-button'
 import { SectionHead } from '../../components/masthead'
 import { ProgressBar } from '../../components/ui/progress-bar'
-import type { Progress } from '../../lib/api'
+import type { Insights, Progress } from '../../lib/api'
 import { duration, label, plural } from '../../lib/format'
-import { insightsQuery } from '../../lib/queries'
 
 const value = (p: Progress, v: number) =>
   p.unit === 'seconds' ? duration(v) : p.unit === 'days' ? plural(v, 'day') : String(v)
 
 /** What you're close to next, and what you've already reached. */
-export function Milestones() {
-  const q = useQuery(insightsQuery)
+export function Milestones({ milestones }: { milestones: Insights['milestones'] }) {
   const [all, setAll] = useState(false)
-  if (!q.data) return null
-  const { next, earned } = q.data.milestones
+  const { next, earned } = milestones
   if (!next.length && !earned.length) return null
   const shown = all ? earned : earned.slice(0, 6)
   return (

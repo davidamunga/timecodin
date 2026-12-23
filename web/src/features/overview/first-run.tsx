@@ -1,21 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
 import { RouterButton } from '@/components/ui/router-button'
 import { BracedTotal } from '../../components/braced-total'
 import { ConnectGuide } from '../../components/connect'
 import type { OrgListItem } from '../../lib/api'
-import { insightsQuery } from '../../lib/queries'
-import { Now } from './now'
 
-/** The empty state explains setup instead of showing zeros. Someone who coded
- * lately keeps their streak and goal; a new account sees only how to start. */
+/** The empty state explains setup instead of showing zeros. */
 export function FirstRun({ org }: { org: OrgListItem }) {
-  const { data } = useQuery(insightsQuery)
-  return (
-    <>
-      {org.personal ? <ConnectGuide /> : <NobodyYet slug={org.slug} />}
-      {data?.rhythm.hours.some((x) => x > 0) && <Now team={!org.personal} />}
-    </>
-  )
+  return org.personal ? <ConnectGuide /> : <NobodyYet slug={org.slug} />
 }
 
 function NobodyYet({ slug }: { slug: string }) {

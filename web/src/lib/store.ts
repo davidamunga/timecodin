@@ -23,6 +23,10 @@ function write(key: string, value: string) {
   }
 }
 
+/** The last goal or level this browser has shown someone, so news is marked once. */
+export const lastSeen = (key: string) => read(`timecodin.seen.${key}`)
+export const markSeen = (key: string, value: string) => write(`timecodin.seen.${key}`, value)
+
 export const ui = createStore({
   theme: (read(KEYS.theme) as ThemePref | null) ?? 'system',
   lastOrg: read(KEYS.org) as string | null,

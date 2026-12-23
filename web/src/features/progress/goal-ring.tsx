@@ -1,11 +1,14 @@
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button } from '@/components/base/buttons/button'
 import { LinkButton } from '@/components/base/buttons/link-button'
 import { InputBase } from '@/components/base/input/input'
 import { FormError } from '../../components/ui/feedback'
+import { useMoment } from '../../hooks/use-moment'
 import { useSavePrefs } from '../../hooks/use-prefs'
 import type { Insights } from '../../lib/api'
 import { duration, minutesFromHours } from '../../lib/format'
+import { meQuery } from '../../lib/queries'
 
 type Goal = Insights['goal']
 
@@ -47,12 +50,20 @@ const AROUND = 2 * Math.PI * R
 
 function Ring({ goal }: { goal: Goal }) {
   const has = goal.target > 0
+  const { data: me } = useQuery(meQuery)
+  const { ref, moment } = useMoment(
+    `goal.${me?.username ?? ''}`,
+    has && goal.reached ? goal.week_of : null,
+    (last) => last !== goal.week_of,
+  )
   const share = has ? Math.min(1, goal.done / goal.target) : 0
   const pace = has ? Math.min(1, goal.expect / goal.target) : 0
   const percent = `${Math.round(share * 100)}%`
   return (
     <svg
       viewBox="0 0 76 76"
+      ref={ref}
+      data-moment={moment}
       className="goal-ring"
       role="img"
       aria-label={has ? `${percent} of the weekly goal` : 'No weekly goal'}
