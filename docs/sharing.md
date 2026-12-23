@@ -28,10 +28,7 @@ hide file names for the whole organization.
 ## Your public page
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="images/profile-dark.png">
-    <img src="images/profile-light.png" alt="A public page with a name, country, level, streak and the time coded in 30 days" width="620">
-  </picture>
+  <img src="images/profile.png" alt="A public page with a name, country, level, streak and the time coded in 30 days" width="620">
 </p>
 
 **Share my coding time** on the account page gives you a page at `/u/<name>`,
@@ -55,10 +52,7 @@ username.
 ## Leaderboards
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="images/leaderboard-dark.png">
-    <img src="images/leaderboard-light.png" alt="The leaderboard, with people's countries, languages and time in the last 7 days" width="620">
-  </picture>
+  <img src="images/leaderboard.png" alt="The leaderboard, with people's countries, languages and time in the last 7 days" width="620">
 </p>
 
 The leaderboard at `/leaderboard` ranks everyone who joined it by time coded in
