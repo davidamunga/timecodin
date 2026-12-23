@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SplatRouteImport } from './routes/$'
 import { Route as OpenRouteImport } from './routes/_open'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as ChangelogRouteImport } from './routes/changelog'
@@ -34,6 +35,7 @@ import { Route as OpenGroupsGroupRouteImport } from './routes/_open.groups.$grou
 import { Route as OpenLeaderboardSplatRouteImport } from './routes/_open.leaderboard.$'
 import { Route as GroupsJoinTokenRouteImport } from './routes/groups.join.$token'
 import { Route as OOrgIndexRouteImport } from './routes/o.$org.index'
+import { Route as OOrgSplatRouteImport } from './routes/o.$org.$'
 import { Route as OOrgAccountRouteImport } from './routes/o.$org.account'
 import { Route as OOrgAdminRouteImport } from './routes/o.$org.admin'
 import { Route as OOrgAgentsRouteImport } from './routes/o.$org.agents'
@@ -51,6 +53,11 @@ import { Route as OOrgGroupsGroupRouteImport } from './routes/o.$org_.groups.$gr
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SplatRoute = SplatRouteImport.update({
+  id: '/$',
+  path: '/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OpenRoute = OpenRouteImport.update({
@@ -172,6 +179,11 @@ const OOrgIndexRoute = OOrgIndexRouteImport.update({
   path: '/',
   getParentRoute: () => OOrgRoute,
 } as any)
+const OOrgSplatRoute = OOrgSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => OOrgRoute,
+} as any)
 const OOrgAccountRoute = OOrgAccountRouteImport.update({
   id: '/account',
   path: '/account',
@@ -240,6 +252,7 @@ const OOrgGroupsGroupRoute = OOrgGroupsGroupRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$': typeof SplatRoute
   '/about': typeof AboutRoute
   '/changelog': typeof ChangelogRoute
   '/device': typeof DeviceRoute
@@ -261,6 +274,7 @@ export interface FileRoutesByFullPath {
   '/groups/$group': typeof OpenGroupsGroupRoute
   '/leaderboard/$': typeof OpenLeaderboardSplatRoute
   '/groups/join/$token': typeof GroupsJoinTokenRoute
+  '/o/$org/$': typeof OOrgSplatRoute
   '/o/$org/account': typeof OOrgAccountRoute
   '/o/$org/admin': typeof OOrgAdminRoute
   '/o/$org/agents': typeof OOrgAgentsRoute
@@ -279,6 +293,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$': typeof SplatRoute
   '/about': typeof AboutRoute
   '/changelog': typeof ChangelogRoute
   '/device': typeof DeviceRoute
@@ -299,6 +314,7 @@ export interface FileRoutesByTo {
   '/groups/$group': typeof OpenGroupsGroupRoute
   '/leaderboard/$': typeof OpenLeaderboardSplatRoute
   '/groups/join/$token': typeof GroupsJoinTokenRoute
+  '/o/$org/$': typeof OOrgSplatRoute
   '/o/$org/account': typeof OOrgAccountRoute
   '/o/$org/admin': typeof OOrgAdminRoute
   '/o/$org/agents': typeof OOrgAgentsRoute
@@ -318,6 +334,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$': typeof SplatRoute
   '/_open': typeof OpenRouteWithChildren
   '/about': typeof AboutRoute
   '/changelog': typeof ChangelogRoute
@@ -340,6 +357,7 @@ export interface FileRoutesById {
   '/_open/groups/$group': typeof OpenGroupsGroupRoute
   '/_open/leaderboard/$': typeof OpenLeaderboardSplatRoute
   '/groups/join/$token': typeof GroupsJoinTokenRoute
+  '/o/$org/$': typeof OOrgSplatRoute
   '/o/$org/account': typeof OOrgAccountRoute
   '/o/$org/admin': typeof OOrgAdminRoute
   '/o/$org/agents': typeof OOrgAgentsRoute
@@ -360,6 +378,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/$'
     | '/about'
     | '/changelog'
     | '/device'
@@ -381,6 +400,7 @@ export interface FileRouteTypes {
     | '/groups/$group'
     | '/leaderboard/$'
     | '/groups/join/$token'
+    | '/o/$org/$'
     | '/o/$org/account'
     | '/o/$org/admin'
     | '/o/$org/agents'
@@ -399,6 +419,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/$'
     | '/about'
     | '/changelog'
     | '/device'
@@ -419,6 +440,7 @@ export interface FileRouteTypes {
     | '/groups/$group'
     | '/leaderboard/$'
     | '/groups/join/$token'
+    | '/o/$org/$'
     | '/o/$org/account'
     | '/o/$org/admin'
     | '/o/$org/agents'
@@ -437,6 +459,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/$'
     | '/_open'
     | '/about'
     | '/changelog'
@@ -459,6 +482,7 @@ export interface FileRouteTypes {
     | '/_open/groups/$group'
     | '/_open/leaderboard/$'
     | '/groups/join/$token'
+    | '/o/$org/$'
     | '/o/$org/account'
     | '/o/$org/admin'
     | '/o/$org/agents'
@@ -478,6 +502,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SplatRoute: typeof SplatRoute
   OpenRoute: typeof OpenRouteWithChildren
   AboutRoute: typeof AboutRoute
   ChangelogRoute: typeof ChangelogRoute
@@ -510,6 +535,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$': {
+      id: '/$'
+      path: '/$'
+      fullPath: '/$'
+      preLoaderRoute: typeof SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_open': {
@@ -680,6 +712,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OOrgIndexRouteImport
       parentRoute: typeof OOrgRoute
     }
+    '/o/$org/$': {
+      id: '/o/$org/$'
+      path: '/$'
+      fullPath: '/o/$org/$'
+      preLoaderRoute: typeof OOrgSplatRouteImport
+      parentRoute: typeof OOrgRoute
+    }
     '/o/$org/account': {
       id: '/o/$org/account'
       path: '/account'
@@ -789,6 +828,7 @@ const OpenRouteChildren: OpenRouteChildren = {
 const OpenRouteWithChildren = OpenRoute._addFileChildren(OpenRouteChildren)
 
 interface OOrgRouteChildren {
+  OOrgSplatRoute: typeof OOrgSplatRoute
   OOrgAccountRoute: typeof OOrgAccountRoute
   OOrgAdminRoute: typeof OOrgAdminRoute
   OOrgAgentsRoute: typeof OOrgAgentsRoute
@@ -803,6 +843,7 @@ interface OOrgRouteChildren {
 }
 
 const OOrgRouteChildren: OOrgRouteChildren = {
+  OOrgSplatRoute: OOrgSplatRoute,
   OOrgAccountRoute: OOrgAccountRoute,
   OOrgAdminRoute: OOrgAdminRoute,
   OOrgAgentsRoute: OOrgAgentsRoute,
@@ -820,6 +861,7 @@ const OOrgRouteWithChildren = OOrgRoute._addFileChildren(OOrgRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SplatRoute: SplatRoute,
   OpenRoute: OpenRouteWithChildren,
   AboutRoute: AboutRoute,
   ChangelogRoute: ChangelogRoute,
