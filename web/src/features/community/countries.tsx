@@ -1,7 +1,7 @@
+import { Country } from '../../components/country'
 import { SectionHead } from '../../components/masthead'
 import type { Leaderboard } from '../../lib/api'
 import type { BoardView } from '../../lib/board-search'
-import { countryName } from '../../lib/countries'
 import { duration, plural } from '../../lib/format'
 import { BoardLink } from './board-link'
 
@@ -17,7 +17,7 @@ export function Countries({ rows, view, org }: Props) {
         {rows.map((r) => (
           <li key={r.code}>
             <BoardLink {...view} org={org} country={r.code}>
-              {countryName(r.code)}
+              <Country code={r.code} />
             </BoardLink>
             <span className="time-track" aria-hidden>
               <i style={{ width: `${(r.total_seconds / max) * 100}%` }} />

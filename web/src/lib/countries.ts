@@ -268,3 +268,45 @@ export const englishNames = new Map(
 export const countries = [...englishNames.keys()]
   .map((code) => ({ value: code, label: countryName(code) }))
   .sort((a, b) => a.label.localeCompare(b.label))
+
+/** A country's flag: its code written in the letters that make one. */
+export const flag = (code: string) =>
+  /^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map((c) => 0x1f1a5 + c.charCodeAt(0))) : ''
+
+/** What people type for a country besides its name and code. */
+const ALSO: Record<string, string[]> = {
+  AE: ['uae'],
+  CD: ['drc'],
+  CI: ['ivory coast'],
+  CZ: ['czech republic'],
+  GB: ['uk', 'great britain', 'england', 'scotland', 'wales'],
+  KR: ['korea'],
+  MM: ['burma'],
+  NL: ['holland'],
+  SZ: ['swaziland'],
+  TR: ['turkey'],
+  US: ['usa', 'america'],
+}
+
+const bare = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[’']/g, '').toLowerCase().trim()
+
+/** Whether what someone typed means this country: part of its name, in their
+ * language or in English, its code, or another common name. */
+export function countryMatches(code: string, typed: string) {
+  const q = bare(typed)
+  return (
+    code.toLowerCase() === q ||
+    [countryName(code), englishNames.get(code) ?? ''].some((name) => bare(name).includes(q)) ||
+    (ALSO[code] ?? []).some((name) => name.startsWith(q))
+  )
+}
+
+/** The country whose clock this computer keeps, to suggest it. Nothing is
+ * sent anywhere, and a browser that can't tell suggests none. */
+export function guessCountry(zone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
+  type Zoned = Intl.Locale & { getTimeZones?: () => string[] | undefined }
+  return [...englishNames.keys()].find((code) => {
+    const place: Zoned = new Intl.Locale('und', { region: code })
+    return place.getTimeZones?.()?.includes(zone)
+  })
+}

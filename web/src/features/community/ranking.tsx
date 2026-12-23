@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { Country } from '../../components/country'
 import { PersonAvatar } from '../../components/person-avatar'
 import type { Ranked } from '../../lib/api'
 import { boardSlug } from '../../lib/board-address'
-import { countryName } from '../../lib/countries'
 import { duration, plural } from '../../lib/format'
 import { BoardLink } from './board-link'
 import { OpenToWork } from './open-to-work'
@@ -60,7 +60,7 @@ function RowAbout({ row: r, org }: { row: Ranked; org?: string }) {
     <span className="row-sub row-about">
       {r.country && (
         <BoardLink org={org} country={r.country}>
-          {countryName(r.country)}
+          <Country code={r.country} />
         </BoardLink>
       )}
       {r.languages.map((l) => (

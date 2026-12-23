@@ -5,8 +5,9 @@ import { type BoardPlace, boardSlug } from './board-address'
 export type BoardView = BoardPlace & { days?: BoardDays; q?: string; page?: number }
 
 /** What the leaderboard inside the app is narrowed to, kept in the address.
- * join is the country picked for someone who comes from a public one. */
-export type BoardSearch = BoardView & { join?: string }
+ * join is the country picked for someone who comes from a public one.
+ * everywhere asks for the whole one, as without it the person's own country opens. */
+export type BoardSearch = BoardView & { join?: string; everywhere?: boolean }
 
 const code = (v: unknown) => (typeof v === 'string' && /^[A-Z]{2}$/.test(v) ? v : undefined)
 
@@ -26,4 +27,8 @@ export const boardSearch = (s: Record<string, unknown>): BoardSearch => ({
   // Go, but also 1C or a number, which the router reads as one.
   language: boardSlug(String(s.language ?? '')) || undefined,
   join: code(s.join),
+  everywhere: s.everywhere === true || undefined,
 })
+
+/** Whether nothing says which country or language. */
+export const isEverywhere = (v: BoardView) => !v.country && !v.language

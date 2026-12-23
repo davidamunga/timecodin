@@ -3,13 +3,13 @@ import { useRef } from 'react'
 import { Pagination } from '@/components/base/pagination/pagination'
 import { RowsSkeleton } from '../../components/loading'
 import { SectionHead } from '../../components/masthead'
+import { CountryField } from '../../components/ui/country-field'
 import { LoadError } from '../../components/ui/feedback'
 import { SelectField } from '../../components/ui/fields'
 import { Segmented } from '../../components/ui/segmented'
 import type { BoardDays } from '../../lib/api'
-import { boardSlug } from '../../lib/board-address'
+import { boardSlug, placeName } from '../../lib/board-address'
 import type { BoardView } from '../../lib/board-search'
-import { countryName } from '../../lib/countries'
 import { plural } from '../../lib/format'
 import { leaderboardQuery } from '../../lib/queries'
 import { BoardLink } from './board-link'
@@ -40,7 +40,6 @@ export function Leaderboard({ view, onView, org }: Props) {
   const place = { days: view.days, country, language }
   const b = q.data
   // What is picked stays on offer, even when nobody matches it.
-  const codes = [...new Set([...(country ? [country] : []), ...(b?.countries.map((c) => c.code) ?? [])])]
   const languages = new Map((b?.languages ?? []).map((l) => [boardSlug(l), l]))
   if (language && !languages.has(language)) languages.set(language, b?.language || language)
 
@@ -53,15 +52,7 @@ export function Leaderboard({ view, onView, org }: Props) {
           onChange={(v) => change({ days: v === '7' ? undefined : (Number(v) as BoardDays) })}
           options={PERIODS}
         />
-        <SelectField
-          label="Country"
-          value={country ?? ANY}
-          onChange={(v) => change({ country: v === ANY ? undefined : v })}
-          options={[
-            { value: ANY, label: 'Everywhere' },
-            ...codes.map((c) => ({ value: c, label: countryName(c) })).sort((a, z) => a.label.localeCompare(z.label)),
-          ]}
-        />
+        <CountryField label="Country" none="Everywhere" value={country} onChange={(v) => change({ country: v })} />
         <SelectField
           label="Language"
           value={language ?? ANY}
@@ -93,7 +84,7 @@ export function Leaderboard({ view, onView, org }: Props) {
               {find
                 ? `Nobody on this leaderboard matches “${find}”.`
                 : country || language
-                  ? 'Nobody here matches that yet.'
+                  ? `Nobody has coded and joined ${country ? `in ${placeName(country)}` : 'here'} yet. Yours could be the first name.`
                   : 'Nobody has coded and joined yet. You could be first.'}
             </p>
           ) : (

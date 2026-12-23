@@ -1,14 +1,19 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { boardPath } from '../../lib/board-address'
-import type { BoardView } from '../../lib/board-search'
+import { type BoardView, isEverywhere } from '../../lib/board-search'
 
 /** A link to the leaderboard of a country or language: inside the app when
  * org is given, otherwise its public page. */
 export function BoardLink({ org, children, ...view }: BoardView & { org?: string; children: ReactNode }) {
   if (org)
     return (
-      <Link to="/o/$org/leaderboard" params={{ org }} search={view} className="board-link">
+      <Link
+        to="/o/$org/leaderboard"
+        params={{ org }}
+        search={{ ...view, everywhere: isEverywhere(view) || undefined }}
+        className="board-link"
+      >
         {children}
       </Link>
     )

@@ -1,16 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Button } from '@/components/base/buttons/button'
+import { CountryField } from '../../components/ui/country-field'
 import { FormError, FormNote, LoadError } from '../../components/ui/feedback'
-import { SelectField, TextField } from '../../components/ui/fields'
+import { TextField } from '../../components/ui/fields'
 import { Setting } from '../../components/ui/setting'
 import type { Me, Profile } from '../../lib/api'
-import { countries } from '../../lib/countries'
 import { profileQuery } from '../../lib/queries'
 import { Picture } from './picture'
 import { useSaveProfile } from './use-save-profile'
-
-const NONE = 'none'
 
 /** What others read beside your username, wherever they can see you. */
 export function AboutYou({ me }: { me: Me }) {
@@ -28,7 +26,7 @@ export function AboutYou({ me }: { me: Me }) {
 function Details({ profile }: { profile: Profile }) {
   const [name, setName] = useState(profile.display_name)
   const [bio, setBio] = useState(profile.bio)
-  const [country, setCountry] = useState(profile.country || NONE)
+  const [country, setCountry] = useState(profile.country)
   const save = useSaveProfile()
   return (
     <Setting
@@ -39,16 +37,16 @@ function Details({ profile }: { profile: Profile }) {
         className="grid gap-3"
         onSubmit={(e) => {
           e.preventDefault()
-          save.run({ display_name: name, bio, country: country === NONE ? '' : country })
+          save.run({ display_name: name, bio, country })
         }}
       >
         <TextField label="Name" maxLength={40} autoComplete="name" value={name} onChange={setName} />
         <TextField label="Introduction" maxLength={160} value={bio} onChange={setBio} />
-        <SelectField
+        <CountryField
           label="Country"
+          none="Rather not say"
           value={country}
-          onChange={setCountry}
-          options={[{ value: NONE, label: 'Rather not say' }, ...countries]}
+          onChange={(code) => setCountry(code ?? '')}
         />
         <div>
           <Button type="submit" variant="secondary" disabled={save.busy}>

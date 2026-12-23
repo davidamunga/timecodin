@@ -2,22 +2,21 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Button } from '@/components/base/buttons/button'
+import { CountryField } from '../../components/ui/country-field'
 import { FormError } from '../../components/ui/feedback'
-import { SelectField } from '../../components/ui/fields'
 import { useAction } from '../../hooks/use-action'
 import { api } from '../../lib/api'
-import { countries } from '../../lib/countries'
+import { guessCountry } from '../../lib/countries'
 import { keys, profileQuery } from '../../lib/queries'
 import { GetCounted } from './get-counted'
 
-const NONE = 'none'
-
 /** For someone not on the leaderboard: what joining shows, and the button. from is
- * the country whose leaderboard brought them here. */
+ * the country whose leaderboard brought them here; without one, their clock suggests it. */
 export function JoinBoard({ org, from }: { org: string; from?: string }) {
   const qc = useQueryClient()
   const { data: p } = useQuery(profileQuery)
   const [picked, setPicked] = useState<string>()
+  const [suggested] = useState(() => guessCountry())
   const join = useAction(api.setProfile, {
     onSuccess: (next) => qc.setQueryData(profileQuery.queryKey, next),
     refresh: [keys.leaderboard, keys.groups, keys.public],
@@ -35,7 +34,7 @@ export function JoinBoard({ org, from }: { org: string; from?: string }) {
         <GetCounted place="the leaderboard" />
       </>
     )
-  const country = picked ?? (p.country || from || NONE)
+  const country = picked ?? (p.country || from || suggested || '')
   return (
     <section className="join-board" aria-label="Join the leaderboard">
       <p>
@@ -47,16 +46,13 @@ export function JoinBoard({ org, from }: { org: string; from?: string }) {
         .
       </p>
       <div className="inline-form">
-        <SelectField
+        <CountryField
           label="Your country"
+          none="Rather not say"
           value={country}
-          onChange={setPicked}
-          options={[{ value: NONE, label: 'Rather not say' }, ...countries]}
+          onChange={(code) => setPicked(code ?? '')}
         />
-        <Button
-          disabled={join.busy}
-          onClick={() => join.run({ public: true, leaderboard: true, country: country === NONE ? '' : country })}
-        >
+        <Button disabled={join.busy} onClick={() => join.run({ public: true, leaderboard: true, country })}>
           Join the leaderboard
         </Button>
       </div>
