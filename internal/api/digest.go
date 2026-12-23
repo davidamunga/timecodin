@@ -99,7 +99,7 @@ func (s *Server) DigestOnce(ctx context.Context, now time.Time) {
 		local := now.In(loc)
 		week := weekStart(local)
 		s.goalAlert(ctx, client, t, local)
-		if t.Prefs.DigestSentWeek == week.Format(time.DateOnly) || local.Before(week.Add(digestHour*time.Hour)) {
+		if t.Prefs.DigestSentWeek >= week.Format(time.DateOnly) || local.Before(week.Add(digestHour*time.Hour)) {
 			continue
 		}
 		err := s.sendDigest(ctx, client, t.UserID, t.Prefs.DigestURL, loc, week)

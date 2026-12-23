@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -184,7 +185,11 @@ func fetchToday(c client.Config) (todayResult, error) {
 	if err != nil {
 		return todayResult{}, err
 	}
-	req, err := http.NewRequest(http.MethodGet, base+"/users/current/status_bar/today", nil)
+	today := base + "/users/current/status_bar/today"
+	if zone := client.Zone(); zone != "" {
+		today += "?" + url.Values{"timezone": {zone}}.Encode()
+	}
+	req, err := http.NewRequest(http.MethodGet, today, nil)
 	if err != nil {
 		return todayResult{}, err
 	}

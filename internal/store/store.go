@@ -132,6 +132,7 @@ type Store interface {
 	// Goals, streak rules and the weekly digest.
 	Prefs(ctx context.Context, userID int64) (Prefs, error)
 	SetPrefs(ctx context.Context, userID int64, p Prefs) error
+	SetTimezone(ctx context.Context, userID int64, name string) error
 	DigestDue(ctx context.Context) ([]DigestTarget, error)
 	MarkDigestSent(ctx context.Context, userID int64, week string) error
 	ProjectGoals(ctx context.Context, userID int64) (map[string]int, error)

@@ -10,7 +10,7 @@ import (
 type Prefs struct {
 	WeeklyGoalMinutes int    `json:"weekly_goal_minutes"` // 0 = no goal
 	WeekendsOff       bool   `json:"weekends_off"`        // weekends don't break a streak
-	Timezone          string `json:"timezone"`            // IANA name, for the digest's week
+	Timezone          string `json:"timezone"`            // IANA name: where their days begin
 	DigestURL         string `json:"digest_url"`          // Slack or Discord incoming webhook
 	DigestEnabled     bool   `json:"digest_enabled"`
 	DigestSentWeek    string `json:"digest_sent_week"` // Monday of the last week sent
@@ -141,5 +141,13 @@ func (o *sqlOrgs) GoalAlerts(ctx context.Context, userID int64) (off bool, sentW
 func (o *sqlOrgs) SetGoalAlerts(ctx context.Context, userID int64, off bool, sentWeek string) error {
 	_, err := o.db.ExecContext(ctx, o.q(`INSERT INTO goal_alerts (user_id, off, sent_week) VALUES (?, ?, ?)
 		ON CONFLICT (user_id) DO UPDATE SET off = excluded.off, sent_week = excluded.sent_week`), userID, boolInt(off), sentWeek)
+	return err
+}
+
+// SetTimezone changes only the zone, so it can't undo another change made at
+// the same moment.
+func (o *sqlOrgs) SetTimezone(ctx context.Context, userID int64, name string) error {
+	_, err := o.db.ExecContext(ctx, o.q(`INSERT INTO user_prefs (user_id, timezone) VALUES (?, ?)
+		ON CONFLICT (user_id) DO UPDATE SET timezone = excluded.timezone`), userID, name)
 	return err
 }

@@ -15,6 +15,7 @@ import json
 import os
 import pathlib
 import platform
+import re
 import shutil
 import socket
 import subprocess
@@ -41,7 +42,7 @@ def main():
     work = pathlib.Path(tempfile.mkdtemp())
     files = {}
     built = work / EXE
-    subprocess.run(["go", "build", "-ldflags", f"-X main.release={TAG}", "-o", str(built), "./cmd/timecodin"], cwd=ROOT, check=True)
+    subprocess.run(["go", "build", "-trimpath", "-ldflags", f"-X main.release={TAG}", "-o", str(built), "./cmd/timecodin"], cwd=ROOT, check=True)
 
     arch = "arm64" if platform.machine().lower() in ("arm64", "aarch64") and not WINDOWS else "amd64"
     system = {"Darwin": "darwin", "Linux": "linux", "Windows": "windows"}[platform.system()]
@@ -79,6 +80,7 @@ def main():
     port = free_port()
     address = f"http://127.0.0.1:{port}"
     env = dict(os.environ, HOME=str(work / "server"))
+    env.pop("GOROOT", None)  # its list of time zones must come from the program
     log = open(work / "server.log", "w")
     server = subprocess.Popen([str(built), "serve", "-addr", f"127.0.0.1:{port}", "-db", str(work / "t.db"), "-update-check=false"], env=env, stdout=log, stderr=log)
     try:
@@ -89,6 +91,7 @@ def main():
                 break
             except OSError:
                 time.sleep(0.1)
+        knows_time_zones(address, work / "server.log")
         repo = "$repo" if WINDOWS else "davidamunga/timecodin"
         real = f"https://github.com/{repo}/releases"
         assert script.count(real) == 1, "where the script gets releases has moved"
@@ -104,6 +107,18 @@ def main():
         log.close()
         github.shutdown()
         shutil.rmtree(work, ignore_errors=True)
+
+
+def knows_time_zones(address, log):
+    """Windows has no list of them, so the program brings its own."""
+    for _ in range(50):
+        found = re.search(r"API key: (\S+)", log.read_text())
+        if found:
+            break
+        time.sleep(0.1)
+    ask = urllib.request.Request(f"{address}/api/v1/users/current/status_bar/today?timezone=Africa/Nairobi", headers={"Authorization": "Bearer " + found[1]})
+    today = json.load(urllib.request.urlopen(ask))["data"]["range"]
+    assert today["start"].endswith("T21:00:00Z"), today
 
 
 def check(shell, script, home, address, files, archive, good):

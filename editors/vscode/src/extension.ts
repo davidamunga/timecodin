@@ -278,7 +278,9 @@ function run(args: string[], input?: string): Promise<string> {
     return Promise.reject(new Error('the timecodin program was not found'))
   }
   return new Promise((resolve, reject) => {
-    const child = execFile(exe, args, { timeout: 15_000, windowsHide: true }, (err, stdout, stderr) => {
+    // So that today begins at this computer's midnight.
+    const env = { ...process.env, TIMECODIN_TIMEZONE: Intl.DateTimeFormat().resolvedOptions().timeZone }
+    const child = execFile(exe, args, { timeout: 15_000, windowsHide: true, env }, (err, stdout, stderr) => {
       if (err) reject(new Error(stderr.replace(/^error:\s*/, '').trim() || err.message))
       else resolve(stdout)
     })

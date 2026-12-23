@@ -338,7 +338,7 @@ func (s *Server) postHeartbeats(w http.ResponseWriter, r *http.Request, u store.
 }
 
 func (s *Server) getHeartbeats(w http.ResponseWriter, r *http.Request, u store.User) {
-	from, to, ok := dayRange(w, r)
+	from, to, ok := s.dayRange(w, r, u)
 	if !ok {
 		return
 	}
@@ -351,7 +351,7 @@ func (s *Server) getHeartbeats(w http.ResponseWriter, r *http.Request, u store.U
 }
 
 func (s *Server) getDurations(w http.ResponseWriter, r *http.Request, u store.User) {
-	from, to, ok := dayRange(w, r)
+	from, to, ok := s.dayRange(w, r, u)
 	if !ok {
 		return
 	}
@@ -377,8 +377,12 @@ func (s *Server) getDurations(w http.ResponseWriter, r *http.Request, u store.Us
 // getStatusBar returns today's total, shaped like WakaTime's status bar
 // endpoint, which the editor plugins poll to render the "Xh Ym" label.
 func (s *Server) getStatusBar(w http.ResponseWriter, r *http.Request, u store.User) {
-	now := time.Now()
-	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	loc, ok := s.zoneFor(w, r, u.ID)
+	if !ok {
+		return
+	}
+	now := time.Now().In(loc)
+	start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
 	spans, _, err := s.activity(r.Context(), u.ID, float64(start.Unix()), float64(start.AddDate(0, 0, 1).Unix()), s.timeout, false)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "query failed")
@@ -398,21 +402,16 @@ func (s *Server) getStatusBar(w http.ResponseWriter, r *http.Request, u store.Us
 			"text":          humanText(secs),
 			"total_seconds": secs,
 		},
-		"range": map[string]any{"start": start.UTC(), "end": start.AddDate(0, 0, 1).UTC(), "timezone": now.Location().String()},
+		"range": map[string]any{"start": start.UTC(), "end": start.AddDate(0, 0, 1).UTC(), "timezone": loc.String()},
 	}})
 }
 
-// dayRange parses ?date=YYYY-MM-DD (default today, server local time) and
+// dayRange parses ?date=YYYY-MM-DD (default today) and
 // ?timezone=... into a [from, to) epoch range.
-func dayRange(w http.ResponseWriter, r *http.Request) (from, to float64, ok bool) {
-	loc := time.Local
-	if tz := r.URL.Query().Get("timezone"); tz != "" {
-		l, err := time.LoadLocation(tz)
-		if err != nil {
-			writeErr(w, http.StatusBadRequest, "invalid timezone")
-			return 0, 0, false
-		}
-		loc = l
+func (s *Server) dayRange(w http.ResponseWriter, r *http.Request, u store.User) (from, to float64, ok bool) {
+	loc, ok := s.zoneFor(w, r, u.ID)
+	if !ok {
+		return 0, 0, false
 	}
 	day := time.Now().In(loc)
 	if d := r.URL.Query().Get("date"); d != "" {

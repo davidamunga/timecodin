@@ -15,7 +15,7 @@ import (
 // day, member and project, in hours. It shows only the members the summaries
 // show, and leaves out those who opted out of the leaderboard (other than you).
 func (s *Server) getOrgReport(w http.ResponseWriter, r *http.Request, u store.User, org store.Org, role store.Role) {
-	rg, ok := parseRange(w, r)
+	rg, ok := s.parseRange(w, r, u)
 	if !ok {
 		return
 	}

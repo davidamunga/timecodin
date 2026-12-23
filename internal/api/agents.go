@@ -595,7 +595,7 @@ func (a *agentReport) json() map[string]any {
 // getAgents reports what your coding agents did over a date range, next to
 // the time you spent yourself. Query: start, end, timezone, as for summaries.
 func (s *Server) getAgents(w http.ResponseWriter, r *http.Request, u store.User) {
-	rg, ok := parseRange(w, r)
+	rg, ok := s.parseRange(w, r, u)
 	if !ok {
 		return
 	}
@@ -615,7 +615,7 @@ func (s *Server) getAgents(w http.ResponseWriter, r *http.Request, u store.User)
 // named. Prompt by prompt detail stays personal: recent prompts and what
 // is running now are only the caller's own.
 func (s *Server) getOrgAgents(w http.ResponseWriter, r *http.Request, u store.User, org store.Org, role store.Role) {
-	rg, ok := parseRange(w, r)
+	rg, ok := s.parseRange(w, r, u)
 	if !ok {
 		return
 	}
@@ -663,7 +663,7 @@ func (s *Server) getOrgAgents(w http.ResponseWriter, r *http.Request, u store.Us
 // beside the time. It is the cost from getOrgAgents without the time, which
 // is what takes long to add up, and covers the same people.
 func (s *Server) getOrgSpend(w http.ResponseWriter, r *http.Request, u store.User, org store.Org, role store.Role) {
-	rg, ok := parseRange(w, r)
+	rg, ok := s.parseRange(w, r, u)
 	if !ok {
 		return
 	}
