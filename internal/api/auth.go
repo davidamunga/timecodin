@@ -22,7 +22,7 @@ const (
 
 // A valid bcrypt hash compared against when the username is unknown, so login
 // takes the same time whether or not the account exists.
-var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("timecodin-dummy"), bcrypt.DefaultCost)
+var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("timecodin-dummy"), passwordCost)
 
 func (s *Server) authRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/register", s.register)
