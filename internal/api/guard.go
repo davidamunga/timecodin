@@ -149,12 +149,16 @@ func (s *Server) checkPassword(ctx context.Context, hash, password string) (bool
 	return ok, err
 }
 
+// passwordCost is how hard a password is to hash, and so to guess. Only the
+// tests change it.
+var passwordCost = bcrypt.DefaultCost
+
 // hashPassword makes the stored hash for a new password, using a slot.
 func (s *Server) hashPassword(ctx context.Context, password string) (string, error) {
 	var hash []byte
 	var herr error
 	if err := s.withHashSlot(ctx, func() {
-		hash, herr = bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+		hash, herr = bcrypt.GenerateFromPassword([]byte(password), passwordCost)
 	}); err != nil {
 		return "", err
 	}
