@@ -146,6 +146,11 @@ type agentTurn struct {
 }
 
 func (t *agentTurn) add(e store.AgentEvent) {
+	// "Start on X" is often asked on main, or on the branch before it. The work
+	// belongs to the branch it ended on, but not to main after a merge.
+	if e.Branch != "" && e.Project == t.Project && (t.Branch == "" || !mainBranch(e.Branch)) {
+		t.Branch = e.Branch
+	}
 	t.Tools += e.Tools
 	t.Cost += e.Cost
 	for m, u := range e.Usage {
@@ -155,6 +160,14 @@ func (t *agentTurn) add(e store.AgentEvent) {
 		p := t.Usage[m]
 		t.Usage[m] = store.AgentUsage{Input: p.Input + u.Input, Output: p.Output + u.Output, CacheWrite: p.CacheWrite + u.CacheWrite, CacheRead: p.CacheRead + u.CacheRead}
 	}
+}
+
+func mainBranch(name string) bool {
+	switch name {
+	case "main", "master", "trunk", "develop":
+		return true
+	}
+	return false
 }
 
 // cost is the reported cost, or else an estimate; unpriced counts tokens

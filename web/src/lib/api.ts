@@ -115,11 +115,23 @@ export type FileNode = { name: string; path: string; seconds: number; children?:
 
 export type BranchLife = { name: string; first: number; last: number; seconds: number; days: Record<string, number> }
 
+/** What one branch took: your time, your agents' time and what they cost. */
+export type BranchWork = {
+  name: string
+  you_seconds: number
+  agent_seconds: number
+  turns: number
+  cost: number
+  unpriced_tokens: number
+}
+
 export type ProjectSummary = Omit<Summaries, 'members' | 'scope' | 'lines'> & {
   tree?: FileNode
   project: string
   branches: Item[]
   branch_lives?: BranchLife[]
+  /** Empty when no agent worked on the project. */
+  branch_work?: BranchWork[]
   files: Item[]
   files_hidden: boolean
   members: MemberTotal[]

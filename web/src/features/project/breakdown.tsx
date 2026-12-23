@@ -7,6 +7,7 @@ import { SectionHead } from '../../components/masthead'
 import { Stat, Stats } from '../../components/ui/stats'
 import type { Item, ProjectSummary } from '../../lib/api'
 import { busiestDay, daysCoded, duration, label, merge } from '../../lib/format'
+import { BranchCosts } from './branch-costs'
 import { BranchLives } from './branch-lives'
 import { ProjectGoal } from './project-goal'
 import { Treemap } from './treemap'
@@ -33,16 +34,26 @@ export function Breakdown({ p, personal, cost = 0 }: { p: ProjectSummary; person
           <BranchLives lives={p.branch_lives} dates={p.data.map((d) => d.date)} />
         </section>
       )}
-      <section className="section split two" aria-label="Branches and languages">
-        <div>
-          <SectionHead title="Branches" aside={<span className="muted small">{p.branches.length}</span>} />
-          <Ledger items={p.branches} noun="branch" />
-        </div>
-        <div>
-          <SectionHead title="Languages" />
-          <Ledger items={languages} noun="language" logo="language" />
-        </div>
-      </section>
+      {p.branch_work?.length ? (
+        <>
+          <BranchCosts work={p.branch_work} personal={personal} />
+          <section className="section">
+            <SectionHead title="Languages" />
+            <Ledger items={languages} noun="language" logo="language" />
+          </section>
+        </>
+      ) : (
+        <section className="section split two" aria-label="Branches and languages">
+          <div>
+            <SectionHead title="Branches" aside={<span className="muted small">{p.branches.length}</span>} />
+            <Ledger items={p.branches} noun="branch" />
+          </div>
+          <div>
+            <SectionHead title="Languages" />
+            <Ledger items={languages} noun="language" logo="language" />
+          </div>
+        </section>
+      )}
       <section className="section">
         <SectionHead title="Files" aside={<span className="muted small">top {p.files.length}</span>} />
         {p.files_hidden && (
