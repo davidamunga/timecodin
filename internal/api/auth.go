@@ -56,6 +56,9 @@ func (s *Server) authRoutes(mux *http.ServeMux) {
 		if s.cfg.SourceURL != "" {
 			cfg["source"] = s.cfg.SourceURL
 		}
+		if s.cfg.Version != "" {
+			cfg["version"] = s.cfg.Version
+		}
 		if s.cfg.Demo != nil {
 			cfg["demo"] = s.cfg.Demo
 		}

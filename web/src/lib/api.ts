@@ -553,6 +553,7 @@ export const api = {
       email: boolean
       passkeys: boolean
       source?: string
+      version?: string
     }>('/api/auth/config'),
   confirmStatus: () =>
     request<{ fresh: boolean; password: boolean; two_factor: boolean; passkey: boolean; providers: Provider[] }>(

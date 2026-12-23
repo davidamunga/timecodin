@@ -101,6 +101,7 @@ func TestLinkPreviews(t *testing.T) {
 		"/login":                     {homeTitle, false},
 		"/about":                     {"About", false},
 		"/help":                      {"Help", false},
+		"/changelog":                 {"What’s new", false},
 		"/leaderboard":               {"Coding leaderboard", false},
 		"/leaderboard/kenya/go":      {"Go coders in Kenya", false},
 		"/leaderboard/japan":         {"Top coders in Japan", false},
@@ -151,7 +152,7 @@ func TestLinkPreviews(t *testing.T) {
 		t.Fatal(err)
 	}
 	const at = "https://time.example"
-	if got, want := strings.Join(urls.Loc, " "), strings.Join([]string{at + "/", at + "/about", at + "/help", at + "/leaderboard", at + "/leaderboard/go", at + "/leaderboard/kenya",
+	if got, want := strings.Join(urls.Loc, " "), strings.Join([]string{at + "/", at + "/about", at + "/changelog", at + "/help", at + "/leaderboard", at + "/leaderboard/go", at + "/leaderboard/kenya",
 		at + "/leaderboard/kenya/go", at + "/u/ada"}, " "); got != want {
 		t.Errorf("sitemap: %s", got)
 	}
