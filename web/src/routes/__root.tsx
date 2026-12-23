@@ -3,9 +3,10 @@ import monoFont from '@fontsource-variable/martian-mono/files/martian-mono-latin
 import { HotkeysProvider } from '@tanstack/react-hotkeys'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect } from 'react'
 import { ConfirmGate } from '../components/confirm-gate'
 import { queryClient } from '../lib/query'
+import { BAR_COLOR, syncBarColor } from '../lib/store'
 import appCss from '../styles.css?url'
 
 // Applied before first paint so a dark-theme user never sees a paper flash.
@@ -15,7 +16,7 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
       { name: 'color-scheme', content: 'light dark' },
       { title: 'TimeCodin' },
     ],
@@ -36,6 +37,7 @@ export const Route = createRootRoute({
 })
 
 function RootComponent() {
+  useEffect(syncBarColor, [])
   return (
     <RootDocument>
       <QueryClientProvider client={queryClient}>
@@ -57,6 +59,9 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a constant in this file; it must run before first paint */}
         <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
         <HeadContent />
+        {/* Here, as the router keeps only one tag of each name. */}
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content={BAR_COLOR.light} />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content={BAR_COLOR.dark} />
       </head>
       <body>
         {children}

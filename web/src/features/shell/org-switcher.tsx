@@ -22,7 +22,7 @@ export function OrgSwitcher({ org, orgs }: { org: OrgListItem; orgs: OrgListItem
     <Dropdown isOpen={open} onOpenChange={setOpen}>
       <DropdownTrigger
         aria-label={`Organization: ${org.name}. Switch organization`}
-        className="flex h-8 min-w-14 items-center gap-1 rounded-lg px-2 text-body-medium text-text-primary hover:bg-background-primary-hover"
+        className="flex h-8 min-w-14 items-center max-sm:max-w-max max-sm:grow max-sm:basis-14 gap-1 rounded-lg px-2 text-body-medium text-text-primary hover:bg-background-primary-hover"
       >
         <span className="max-w-36 truncate sm:max-w-56">{org.name}</span>
         <ChevronDownSmall
