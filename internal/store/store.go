@@ -101,6 +101,9 @@ type Store interface {
 	// Pictures copied from the account someone signs in with.
 	Avatar(ctx context.Context, userID int64) (Avatar, error)
 	SetAvatar(ctx context.Context, userID int64, a Avatar) error
+	SetOwnPicture(ctx context.Context, userID int64, image []byte) error
+	DeleteOwnPicture(ctx context.Context, userID int64) error
+	HasOwnPicture(ctx context.Context, userID int64) (bool, error)
 	AvatarVersion(ctx context.Context, userID int64) (int64, error)
 	CanSeeAvatar(ctx context.Context, viewer, owner int64) (bool, error)
 

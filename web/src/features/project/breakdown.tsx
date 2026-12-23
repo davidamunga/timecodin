@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { AiSpend } from '../../components/ai-spend'
 import { BracedTotal } from '../../components/braced-total'
 import { DailyChart } from '../../components/daily-chart'
 import { Ledger } from '../../components/ledger'
@@ -11,7 +12,7 @@ import { ProjectGoal } from './project-goal'
 import { Treemap } from './treemap'
 
 /** One project over a period: when, on which branches and files, by whom. */
-export function Breakdown({ p, personal }: { p: ProjectSummary; personal: boolean }) {
+export function Breakdown({ p, personal, cost = 0 }: { p: ProjectSummary; personal: boolean; cost?: number }) {
   const languages = useMemo(() => merge(p.data, (d) => d.languages), [p])
   return (
     <>
@@ -19,7 +20,7 @@ export function Breakdown({ p, personal }: { p: ProjectSummary; personal: boolea
         <BracedTotal seconds={p.cumulative_total.seconds} />
       </section>
       <ProjectGoal project={p.project} />
-      <Facts p={p} personal={personal} languages={languages.length} />
+      <Facts p={p} personal={personal} languages={languages.length} cost={cost} />
       <section className="section" aria-label="Time by day">
         <DailyChart days={p.data} by="languages" />
       </section>
@@ -55,7 +56,9 @@ export function Breakdown({ p, personal }: { p: ProjectSummary; personal: boolea
   )
 }
 
-function Facts({ p, personal, languages }: { p: ProjectSummary; personal: boolean; languages: number }) {
+type FactsProps = { p: ProjectSummary; personal: boolean; languages: number; cost: number }
+
+function Facts({ p, personal, languages, cost }: FactsProps) {
   const best = busiestDay(p.data)
   const main = p.branches.find((b) => b.name !== 'Other')
   return (
@@ -70,6 +73,7 @@ function Facts({ p, personal, languages }: { p: ProjectSummary; personal: boolea
         <span className="stat-name">{main?.name ?? '—'}</span>
       </Stat>
       <Stat name={personal ? 'Languages' : 'People'}>{personal ? languages : p.members.length}</Stat>
+      <AiSpend cost={cost} seconds={p.cumulative_total.seconds} />
     </Stats>
   )
 }

@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"net/http"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -23,7 +25,8 @@ import (
 
 const (
 	boardDays = 30
-	boardTop  = 100
+	boardPage = 50     // people on one page
+	boardFind = 60     // longest search
 	boardHeld = 20_000 // most people whose days are kept in memory
 
 	// Language names come from whoever sends the time, so a person keeps only
@@ -92,6 +95,7 @@ type boardRow struct {
 	Country     string   `json:"country,omitempty"`
 	Avatar      int64    `json:"avatar,omitempty"`
 	Public      bool     `json:"public"`
+	Hireable    bool     `json:"hireable,omitempty"`
 	Total       float64  `json:"total_seconds"`
 	ActiveDays  int      `json:"active_days"`
 	Languages   []string `json:"languages"` // most used first
@@ -283,7 +287,7 @@ func rank(people []store.Person, got map[int64]*personDays, days int, lang strin
 	counts := isLanguage(lang)
 	for _, p := range people {
 		row := boardRow{id: p.ID, Username: p.Username, DisplayName: p.DisplayName, Country: p.Country, Avatar: p.Avatar,
-			Public: p.Public, Role: p.Role, You: p.ID == me, langs: map[string]float64{}}
+			Public: p.Public, Hireable: p.Hireable, Role: p.Role, You: p.ID == me, langs: map[string]float64{}}
 		if d := got[p.ID]; d != nil {
 			for _, day := range d.days[boardDays-days:] {
 				var t float64
@@ -342,6 +346,29 @@ func boardPeriod(r *http.Request) int {
 
 func (s *Server) boardRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/public/leaderboard", s.getBoard)
+}
+
+func isYou(r boardRow) bool { return r.You }
+
+// findPeople keeps those with find, in lower case, in their name or
+// username. They keep the place they have among everyone.
+func findPeople(rows []boardRow, find string) []boardRow {
+	out := []boardRow{}
+	for _, r := range rows {
+		if strings.Contains(strings.ToLower(r.Username), find) || strings.Contains(strings.ToLower(r.DisplayName), find) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// pageOf cuts out the page asked for, or the nearest there is.
+func pageOf(rows []boardRow, asked string) (cut []boardRow, page, pages int) {
+	pages = max(1, (len(rows)+boardPage-1)/boardPage)
+	page, _ = strconv.Atoi(asked)
+	page = min(max(page, 1), pages)
+	from := (page - 1) * boardPage
+	return rows[from:min(from+boardPage, len(rows))], page, pages
 }
 
 type boardCountry struct {
@@ -427,16 +454,22 @@ func (s *Server) getBoard(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	resp := map[string]any{"days": days, "people": len(shown), "countries": list, "language": name, "languages": langs[:min(len(langs), 30)], "pending": pending}
-	if len(shown) > boardTop {
-		for i := range shown[boardTop:] {
-			if row := shown[boardTop+i]; row.You {
-				resp["you"] = row // further down than the list goes
-			}
-		}
-		shown = shown[:boardTop]
+	total := len(shown)
+	find := strings.ToLower(cleanLine(r.URL.Query().Get("q")))
+	if len([]rune(find)) > boardFind {
+		writeErr(w, http.StatusBadRequest, "search for something shorter")
+		return
 	}
-	resp["data"] = shown
+	if find != "" {
+		shown = findPeople(shown, find)
+	}
+	rows, page, pages := pageOf(shown, r.URL.Query().Get("page"))
+	resp := map[string]any{"days": days, "people": total, "matches": len(shown), "page": page, "pages": pages, "data": rows, "countries": list, "language": name, "languages": langs[:min(len(langs), 30)], "pending": pending}
+	if find == "" && !slices.ContainsFunc(rows, isYou) {
+		if i := slices.IndexFunc(shown, isYou); i >= 0 {
+			resp["you"] = shown[i] // on another page
+		}
+	}
 	w.Header().Set("Cache-Control", "private, no-cache")
 	writeJSON(w, http.StatusOK, resp)
 }

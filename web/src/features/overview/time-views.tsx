@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { DailyChart } from '../../components/daily-chart'
 import { type Segment, Segmented } from '../../components/ui/segmented'
-import type { Insights, Summaries } from '../../lib/api'
+import type { Insights, Spend, Summaries } from '../../lib/api'
 import { projectColors, rankSegments } from '../../lib/colors'
 import { DayBars } from './day-bars'
 import { WeekTimeline } from './patterns'
@@ -11,7 +11,17 @@ type View = 'days' | 'projects' | 'flow' | 'week'
 
 /** The period's time drawn one of several ways. Offers only the ones there
  * is something to draw in. */
-export function TimeViews({ s, long, insights }: { s: Summaries; long?: Summaries; insights?: Insights }) {
+export function TimeViews({
+  s,
+  long,
+  insights,
+  spend,
+}: {
+  s: Summaries
+  long?: Summaries
+  insights?: Insights
+  spend?: Spend
+}) {
   const [view, setView] = useState<View>('days')
   const colors = useMemo(() => projectColors(rankSegments(insights?.week.flatMap((d) => d.segments) ?? [])), [insights])
   const flow = long?.data.some((d) => d.total_seconds > 0)
@@ -25,7 +35,7 @@ export function TimeViews({ s, long, insights }: { s: Summaries; long?: Summarie
   const shown = views.some((v) => v.value === view) ? view : 'days'
   return (
     <section className="ov-time" aria-label="Time">
-      {shown === 'days' && <DayBars days={s.data} />}
+      {shown === 'days' && <DayBars days={s.data} spend={spend} />}
       {shown === 'projects' && <DailyChart days={s.data} />}
       {shown === 'flow' && long && <ProjectStream s={long} bare />}
       {shown === 'week' && insights && (

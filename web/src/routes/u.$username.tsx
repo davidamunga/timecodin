@@ -9,6 +9,7 @@ import { SectionHead } from '../components/masthead'
 import { PersonAvatar } from '../components/person-avatar'
 import { LoadError } from '../components/ui/feedback'
 import { Segmented } from '../components/ui/segmented'
+import { OpenToWork } from '../features/community/open-to-work'
 import { useTitle } from '../hooks/use-title'
 import { ApiError, type PublicProfile } from '../lib/api'
 import { countryName } from '../lib/countries'
@@ -48,6 +49,7 @@ function Profile() {
           <h1>
             <bdi>{q.data?.display_name || username}</bdi>
           </h1>
+          {q.data?.hireable && <OpenToWork />}
           {q.data && <Who p={q.data} />}
         </header>
 

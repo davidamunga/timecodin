@@ -6,6 +6,7 @@ import { boardSlug } from '../../lib/board-address'
 import { countryName } from '../../lib/countries'
 import { duration, plural } from '../../lib/format'
 import { BoardLink } from './board-link'
+import { OpenToWork } from './open-to-work'
 
 /** People in order of time coded. Used by the leaderboard and by groups. */
 export function Ranking({
@@ -85,6 +86,7 @@ function PersonName({ row: r }: { row: Ranked }) {
       )}
       {r.display_name && <span className="muted small"> {r.username}</span>}
       {r.role === 'owner' && <span className="muted small"> · owner</span>}
+      {r.hireable && <OpenToWork />}
       {r.you && <span className="muted small"> (you)</span>}
     </span>
   )

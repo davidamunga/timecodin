@@ -773,6 +773,7 @@ pre { font-size: 0.75rem; line-height: 1.7; }
 .daybars[data-dense] > li:hover .daybars-value { opacity: 1; }
 .daybars[data-dense]:hover > li:not(:hover) i { opacity: 0.35; }
 
+@media (min-width: 40.01rem) { .stats:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .ov-facts dd small { display: inline; margin-left: 0.4rem; }
 .ov-sub { margin-top: 1.75rem; }
 .ov-patterns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 3rem; }

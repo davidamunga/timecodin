@@ -1,6 +1,8 @@
 // Client for the TimeCodin API. Authentication is the HttpOnly session cookie, so
 // no token ever lives in JavaScript.
 
+import type { BoardView } from './board-search'
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -21,9 +23,13 @@ export function setConfirmHandler(fn: typeof confirmIdentity) {
  * to (such as connecting GitHub). Resolves true when confirmed. */
 export const confirmFirst = () => (confirmIdentity ? confirmIdentity() : Promise.resolve(false))
 
-async function request<T>(path: string, init?: { method?: string; json?: unknown }, retried = false): Promise<T> {
+async function request<T>(
+  path: string,
+  init?: { method?: string; json?: unknown; file?: Blob },
+  retried = false,
+): Promise<T> {
   const headers: Record<string, string> = {}
-  let body: string | undefined
+  let body: string | Blob | undefined = init?.file
   if (init?.json !== undefined) {
     headers['Content-Type'] = 'application/json'
     body = JSON.stringify(init.json)
@@ -148,9 +154,12 @@ export type Profile = {
   country: string
   leaderboard: boolean
   plain_picture: boolean
+  /** Open to work. */
+  hireable: boolean
 }
-/** Your own, and whether an admin keeps you off the leaderboard. */
-export type OwnProfile = Profile & { off_leaderboard: boolean }
+/** Your own, whether an admin keeps you off the leaderboard, and whether you
+ * uploaded your picture. */
+export type OwnProfile = Profile & { off_leaderboard: boolean; own_picture: boolean }
 
 /** One person in a ranking. avatar is the version of their picture, if any. */
 export type Ranked = {
@@ -160,6 +169,7 @@ export type Ranked = {
   country?: string
   avatar?: number
   public: boolean
+  hireable?: boolean
   total_seconds: number
   active_days: number
   /** The few they used most. */
@@ -171,9 +181,13 @@ export type BoardDays = 7 | 30
 export type Leaderboard = {
   days: BoardDays
   data: Ranked[]
-  /** Your own place, when it is further down than the list goes. */
+  /** Your own place, when it is on another page. */
   you?: Ranked
+  /** Everyone ranked, whatever was searched for. */
   people: number
+  matches: number
+  page: number
+  pages: number
   countries: { code: string; people: number; total_seconds: number }[]
   languages: string[]
   /** The name of the language asked for; empty when there is no such one. */
@@ -205,6 +219,7 @@ export type PublicProfile = {
   display_name?: string
   bio?: string
   country?: string
+  hireable?: boolean
   avatar?: number
   level?: Level
   streak?: { current: number; longest: number }
@@ -408,6 +423,13 @@ const org = (slug: string) => `/api/orgs/${encodeURIComponent(slug)}`
 /** The browser's timezone: days and weeks are the viewer's own. */
 export const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone
 
+/** What coding agents cost in dollars, at list API prices unless they say. */
+export type Spend = {
+  total: number
+  unpriced_tokens: number
+  days: { date: string; cost: number }[]
+  projects: Record<string, number>
+}
 export type AgentTurn = {
   agent: string
   project: string
@@ -578,8 +600,10 @@ export const api = {
   deleteForward: () => send('DELETE', '/api/account/forward'),
   profile: () => request<OwnProfile>('/api/account/profile'),
   setProfile: (body: Partial<Profile>) => send<OwnProfile>('PUT', '/api/account/profile', body),
-  leaderboard: (days: BoardDays, country?: string, language?: string) => {
-    const q = new URLSearchParams({ days: String(days), country: country ?? '', language: language ?? '' })
+  setPicture: (file: Blob) => request<void>('/api/account/picture', { method: 'PUT', file }),
+  deletePicture: () => send('DELETE', '/api/account/picture'),
+  leaderboard: ({ days = 7, country = '', language = '', q: find = '', page = 1 }: BoardView) => {
+    const q = new URLSearchParams({ days: String(days), country, language, q: find, page: String(page) })
     return request<Leaderboard>(`/api/public/leaderboard?${q}`)
   },
   groups: (search: string) =>
@@ -650,6 +674,8 @@ export const api = {
     `${org(slug)}/report.csv?${new URLSearchParams({ start, end, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })}`,
   agents: (start: string, end: string) =>
     request<AgentReport>(`/api/agents?${new URLSearchParams({ start, end, timezone: TZ })}`),
+  spend: (slug: string, start: string, end: string) =>
+    request<Spend>(`${org(slug)}/spend?${new URLSearchParams({ start, end, timezone: TZ })}`),
   orgAgents: (slug: string, start: string, end: string) =>
     request<AgentReport>(`${org(slug)}/agents?${new URLSearchParams({ start, end, timezone: TZ })}`),
   orgSummaries: (slug: string, start: string, end: string) => {

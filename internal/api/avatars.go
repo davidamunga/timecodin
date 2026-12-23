@@ -19,8 +19,8 @@ import (
 	"github.com/davidamunga/timecodin/internal/store"
 )
 
-// Pictures come from the account someone signs in with. TimeCodin keeps its
-// own small copy, so looking at a page never tells GitHub or Google who is
+// Pictures are uploaded, or come from the account someone signs in with.
+// TimeCodin keeps its own small copy, so looking at a page never tells GitHub or Google who is
 // looking, and the page's content policy stays closed. Everyone else gets a
 // picture the dashboard draws from their username.
 
@@ -30,10 +30,63 @@ const (
 	avatarMaxSide  = 1024
 	avatarAge      = 24 * time.Hour // how often a sign-in copies it again
 	avatarTries    = 3              // for one person in that time
+	uploadTries    = 20             // pictures one person may upload in an hour
 )
 
 func (s *Server) avatarRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/public/users/{user}/avatar", s.getAvatar)
+	mux.HandleFunc("PUT /api/account/picture", s.signedIn(s.putPicture))
+	mux.HandleFunc("DELETE /api/account/picture", s.signedIn(s.deletePicture))
+}
+
+// putPicture takes the picture itself as the body. The dashboard shrinks it
+// first, so a big photo is never sent; scripts have to stay within the limits.
+func (s *Server) putPicture(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.uploads.try(strconv.FormatInt(u.ID, 10)) {
+		w.Header().Set("Retry-After", "3600")
+		writeErr(w, http.StatusTooManyRequests, "too many pictures, try again in an hour")
+		return
+	}
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, avatarMaxBytes))
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
+		writeErr(w, http.StatusRequestEntityTooLarge, "Use a picture of up to 2 MB")
+		return
+	}
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "the picture didn't arrive whole")
+		return
+	}
+	img, err := s.shrinkOne(r.Context(), raw)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "Use a JPEG, PNG or GIF of up to 1024 by 1024 pixels")
+		return
+	}
+	if err := s.store.SetOwnPicture(r.Context(), u.ID, img); err != nil {
+		s.fail(w, err, "picture")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) deletePicture(w http.ResponseWriter, r *http.Request, u store.User) {
+	if err := s.store.DeleteOwnPicture(r.Context(), u.ID); err != nil {
+		s.fail(w, err, "picture")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// shrinkOne waits its turn: a picture takes a lot of memory while it is read,
+// so one at a time.
+func (s *Server) shrinkOne(ctx context.Context, raw []byte) ([]byte, error) {
+	select {
+	case s.avatarSlot <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	defer func() { <-s.avatarSlot }()
+	return shrinkPicture(raw)
 }
 
 // getAvatar serves a picture to those who may see it. To anyone else, a
@@ -120,7 +173,7 @@ func (s *Server) saveAvatar(ctx context.Context, userID int64, provider, from st
 		return err
 	}
 	if err == nil && (old.Provider != provider || time.Since(time.Unix(old.Updated, 0)) < avatarAge) {
-		return nil // the first sign-in connected gives the picture
+		return nil // their own upload, or the first sign-in connected, gives the picture
 	}
 	u, err := url.Parse(from)
 	if err != nil || (u.Scheme != "https" && !s.cfg.ForwardPrivate) {
@@ -144,14 +197,7 @@ func (s *Server) saveAvatar(ctx context.Context, userID int64, provider, from st
 	if err != nil {
 		return err
 	}
-	// A picture takes a lot of memory while it is read, so one at a time.
-	select {
-	case s.avatarSlot <- struct{}{}:
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-	defer func() { <-s.avatarSlot }()
-	img, err := shrinkPicture(raw)
+	img, err := s.shrinkOne(ctx, raw)
 	if err != nil {
 		return err
 	}

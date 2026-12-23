@@ -16,16 +16,17 @@ import { Pagination } from '@/components/base/pagination/pagination'
 import { Table, TableBody, TableCell, TableColumn, TableHeader, TableRow } from '@/components/base/table/table'
 import { ChevronSortDown } from '@/components/foundations/icons/chevrons'
 import { cx } from '@/utils/cx'
-import type { Lines, Summaries } from '../../lib/api'
+import { money } from '../../lib/agents'
+import type { Lines, Spend, Summaries } from '../../lib/api'
 import { duration, merge } from '../../lib/format'
 
-type Row = { name: string; seconds: number; share: number; days: number; ai: number | null }
+type Row = { name: string; seconds: number; share: number; days: number; ai: number | null; cost: number }
 
 const PAGE = 8
 
 /** Every project in the period: search, sort by any column, page through.
  * Built from BoardUI's table, search field and pagination. */
-export function ProjectsTable({ s, slug, lines }: { s: Summaries; slug: string; lines?: Lines }) {
+export function ProjectsTable({ s, slug, lines, spend }: { s: Summaries; slug: string; lines?: Lines; spend?: Spend }) {
   const data = useMemo<Row[]>(() => {
     const total = s.cumulative_total.seconds || 1
     const days = new Map<string, number>()
@@ -40,10 +41,12 @@ export function ProjectsTable({ s, slug, lines }: { s: Summaries; slug: string; 
       share: p.total_seconds / total,
       days: days.get(p.name) ?? 0,
       ai: ai.get(p.name) ?? null,
+      cost: spend?.projects[p.name] ?? 0,
     }))
-  }, [s, lines])
+  }, [s, lines, spend])
   const top = data[0]?.seconds || 1
   const withAi = data.some((r) => r.ai !== null)
+  const withCost = data.some((r) => r.cost > 0)
 
   const columns = useMemo<ColumnDef<Row>[]>(
     () => [
@@ -110,8 +113,24 @@ export function ProjectsTable({ s, slug, lines }: { s: Summaries; slug: string; 
             } satisfies ColumnDef<Row>,
           ]
         : []),
+      ...(withCost
+        ? [
+            {
+              id: 'cost',
+              accessorKey: 'cost',
+              header: 'AI spend',
+              sortDescFirst: true,
+              cell: ({ row }: { row: { original: Row } }) =>
+                row.original.cost > 0 ? (
+                  <span className="num">{money(row.original.cost)}</span>
+                ) : (
+                  <span className="text-text-tertiary">—</span>
+                ),
+            } satisfies ColumnDef<Row>,
+          ]
+        : []),
     ],
-    [slug, top, withAi],
+    [slug, top, withAi, withCost],
   )
 
   const [sorting, setSorting] = useState<SortingState>([{ id: 'seconds', desc: true }])
@@ -138,6 +157,7 @@ export function ProjectsTable({ s, slug, lines }: { s: Summaries; slug: string; 
     share: 'w-[11%]',
     days: 'w-[11%]',
     ai: 'w-[14%]',
+    cost: 'w-[13%]',
   }
   const pages = table.getPageCount()
 
