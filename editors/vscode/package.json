@@ -55,6 +55,14 @@
       {
         "command": "timecodin.toggle",
         "title": "TimeCodin: Pause or Resume Tracking"
+      },
+      {
+        "command": "timecodin.makePrivate",
+        "title": "TimeCodin: Make This Project Private"
+      },
+      {
+        "command": "timecodin.makePublic",
+        "title": "TimeCodin: Stop Keeping This Project Private"
       }
     ],
     "configuration": {

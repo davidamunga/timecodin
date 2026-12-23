@@ -27,7 +27,7 @@ key of its own, and you never copy one.
 
 ## What it sends
 
-The file path (unless you hide file names), project, git branch, language, cursor line and whether you saved,
+The path of the file inside its project (unless you hide file names), project, git branch, language, cursor line and whether you saved,
 about once every two minutes while you work, and on every save. Never the
 contents of your files.
 
@@ -39,6 +39,9 @@ When your server cannot be reached, heartbeats wait on disk in
 - **TimeCodin: Sign In**: connect to a server.
 - **TimeCodin: Open Dashboard**: also what clicking the status bar does.
 - **TimeCodin: Pause or Resume Tracking**
+- **TimeCodin: Make This Project Private**: the server gets a made-up name for
+  the open project, and no branch or file names. **Stop Keeping This Project
+  Private** undoes it.
 - **TimeCodin: Show Log**: what went wrong, if something did.
 
 ## Settings

@@ -163,3 +163,122 @@ func TestHiddenName(t *testing.T) {
 		}
 	}
 }
+
+// repo makes a git repository with a worktree next to it.
+func repo(t *testing.T) (root, worktree string) {
+	t.Helper()
+	t.Setenv("TIMECODIN_CONFIG", filepath.Join(t.TempDir(), "config"))
+	base := t.TempDir()
+	root, worktree = filepath.Join(base, "acme-merger"), filepath.Join(base, "wt")
+	meta := filepath.Join(root, ".git", "worktrees", "wt")
+	for _, d := range []string{meta, filepath.Join(root, "src", "deep"), filepath.Join(worktree, "src")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for path, text := range map[string]string{
+		filepath.Join(root, ".git", "HEAD"): "ref: refs/heads/main\n", filepath.Join(meta, "HEAD"): "ref: refs/heads/fix\n",
+		filepath.Join(worktree, ".git"): "gitdir: " + meta + "\n",
+	} {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root, worktree
+}
+
+func TestFilesAreNamedFromTheirProject(t *testing.T) {
+	root, wt := repo(t)
+	loose := t.TempDir()
+	billing := filepath.Join(root, "packages", "billing")
+	os.MkdirAll(filepath.Join(billing, "lib"), 0o755)
+	os.WriteFile(filepath.Join(billing, ".timecodin-project"), []byte("Billing\n"), 0o644)
+	for file, want := range map[string]Place{
+		filepath.Join(root, "src", "deep", "a.go"):  {Project: "acme-merger", Branch: "main", File: "src/deep/a.go"},
+		filepath.Join(root, "main.go"):              {Project: "acme-merger", Branch: "main", File: "main.go"},
+		filepath.Join(root, "gone", "x", "a.go"):    {Project: "acme-merger", Branch: "main", File: "gone/x/a.go"},
+		filepath.Join(root, "src", "..odd", "a.go"): {Project: "acme-merger", Branch: "main", File: "src/..odd/a.go"},
+		filepath.Join(wt, "src", "a.go"):            {Project: "acme-merger", Branch: "fix", File: "src/a.go"},
+		filepath.Join(billing, "lib", "a.go"):       {Project: "Billing", Branch: "main", File: "lib/a.go"},
+		filepath.Join(loose, "notes.md"):            {Project: filepath.Base(loose), File: "notes.md"},
+	} {
+		if got, err := Locate(file); err != nil || got != want {
+			t.Errorf("%s: got %+v %v, want %+v", file, got, err, want)
+		}
+	}
+}
+
+func TestPrivateProject(t *testing.T) {
+	root, wt := repo(t)
+	real, madeUp, err := MakePrivate(filepath.Join(root, "src"), "")
+	if err != nil || real != "acme-merger" || madeUp == "" {
+		t.Fatalf("%q %q %v", real, madeUp, err)
+	}
+	link := filepath.Join(t.TempDir(), "link")
+	files := []string{filepath.Join(root, "src", "deep", "a.go"), filepath.Join(root, "gone", "a.go"), filepath.Join(wt, "src", "a.go")}
+	if os.Symlink(root, link) == nil { // Windows may not allow it
+		files = append(files, filepath.Join(link, "src", "a.go"))
+	}
+	want := Place{Project: madeUp, File: "HIDDEN", Private: true}
+	for _, f := range files {
+		if got, err := Locate(f); err != nil || got != want {
+			t.Errorf("%s: got %+v %v", f, got, err)
+		}
+	}
+	if p, b := Project(root); p != madeUp || b != "" {
+		t.Errorf("agents would send %q %q", p, b)
+	}
+	if got, _ := Locate(filepath.Join(filepath.Dir(root), "acme-merger-2", "a.go")); got.Private {
+		t.Error("a folder that starts with the same name became private")
+	}
+	// Again keeps the name, unless another one is asked for.
+	if _, again, err := MakePrivate(wt, ""); err != nil || again != madeUp {
+		t.Errorf("got %q %v, want %q", again, err, madeUp)
+	}
+	if _, name, err := MakePrivate(root, "quiet-harbor-41"); err != nil || name != "quiet-harbor-41" {
+		t.Errorf("got %q %v", name, err)
+	}
+	if list, _ := PrivateProjects(); len(list) != 1 {
+		t.Errorf("want one private project: %v", list)
+	}
+
+	// A list that can't be read must not let names out.
+	good, _ := os.ReadFile(privatePath())
+	os.WriteFile(privatePath(), []byte("{"), 0o600)
+	if got, err := Locate(files[0]); err == nil || got.Project != "" || got.Branch != "" || got.File != "HIDDEN" {
+		t.Errorf("broken list: %+v %v", got, err)
+	}
+	if _, _, err := MakePrivate(root, ""); err == nil {
+		t.Error("a broken list was overwritten")
+	}
+	os.WriteFile(privatePath(), good, 0o600)
+
+	if folder, err := MakePublic(wt); err != nil || folder != root {
+		t.Errorf("off: %q %v", folder, err)
+	}
+	if got, _ := Locate(files[0]); got.Project != "acme-merger" {
+		t.Errorf("still private: %+v", got)
+	}
+}
+
+func TestWhatWaitsIsHiddenToo(t *testing.T) {
+	s := Sender{Queue: filepath.Join(t.TempDir(), "q.jsonl"), Client: http.DefaultClient}
+	line := 3
+	s.Send([]heartbeat.Heartbeat{
+		{Entity: "src/a.go", Type: "file", Time: 1766463000.123, Project: "acme-merger", Branch: "main", Language: "Go", LineNo: &line},
+		{Entity: "b.go", Type: "file", Time: 2, Project: "other", Branch: "main"},
+	})
+	if err := HideQueued(s.Queue, "acme-merger", "calm-fern-10"); err != nil {
+		t.Fatal(err)
+	}
+	got := s.take()
+	if len(got) != 2 || got[0].Project != "calm-fern-10" || got[0].Entity != "HIDDEN" || got[0].Branch != "" || got[0].Time != 1766463000.123 || *got[0].LineNo != 3 {
+		t.Errorf("got %+v", got)
+	}
+	if len(got) == 2 && (got[1].Project != "other" || got[1].Entity != "b.go" || got[1].Branch != "main") {
+		t.Errorf("another project changed: %+v", got[1])
+	}
+	if err := HideQueued(filepath.Join(t.TempDir(), "none"), "a", "b"); err != nil {
+		t.Error(err)
+	}
+}

@@ -375,7 +375,11 @@ func (s *Server) getOrgProject(w http.ResponseWriter, r *http.Request, u store.U
 
 // projectPath shortens an absolute path to the part inside the project
 // folder when it can find it: /home/kim/src/app/cmd/main.go -> cmd/main.go.
+// TimeCodin's own editor plugins send that part only.
 func projectPath(entity, project string) string {
+	if !heartbeat.FullPath(entity) {
+		return entity
+	}
 	if i := strings.LastIndex(entity, "/"+project+"/"); i >= 0 && project != "" {
 		return entity[i+len(project)+2:]
 	}
