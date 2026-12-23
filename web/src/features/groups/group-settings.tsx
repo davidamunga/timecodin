@@ -77,10 +77,10 @@ export function GroupSettings({ group, removed }: { group: Group; removed: strin
   )
 }
 
-export function LeaveGroup({ org, group, owner }: { org: string; group: Group; owner: boolean }) {
+export function LeaveGroup({ group, owner }: { group: Group; owner: boolean }) {
   const navigate = useNavigate()
   const leave = useAction(() => api.leaveGroup(group.slug), {
-    onSuccess: () => navigate({ to: '/o/$org/groups', params: { org } }),
+    onSuccess: () => navigate({ to: '/groups' }),
     refresh: [keys.groups],
   })
   const alone = group.member_count === 1
@@ -103,10 +103,10 @@ export function LeaveGroup({ org, group, owner }: { org: string; group: Group; o
   )
 }
 
-export function DeleteGroup({ org, group }: { org: string; group: Group }) {
+export function DeleteGroup({ group }: { group: Group }) {
   const navigate = useNavigate()
   const remove = useAction(() => api.deleteGroup(group.slug), {
-    onSuccess: () => navigate({ to: '/o/$org/groups', params: { org } }),
+    onSuccess: () => navigate({ to: '/groups' }),
     refresh: [keys.groups],
   })
   return (

@@ -56,7 +56,7 @@ function Login() {
   const config = Route.useLoaderData()
   const { next, error, challenge: fromProvider, reset, signup } = Route.useSearch()
   const navigate = useNavigate()
-  useTitle('TimeCodin: see where your coding time goes')
+  useTitle('TimeCodin · Time tracking for developers')
   const router = useRouter()
   const qc = useQueryClient()
   const [mode, setMode] = useState<Mode>(signup && config.signup ? 'signup' : 'signin')
@@ -83,7 +83,7 @@ function Login() {
       <SiteNav />
       <AuthPage
         title={mode === 'signup' ? 'Create your account' : 'Sign in'}
-        intro={<p>Time tracking for the editor you already use.</p>}
+        intro={<p>Time tracking for developers</p>}
         after={<SourceNote />}
       >
         <OutsideSignIn providers={config.providers} passkeys={config.passkeys && passkeysWork()} onIn={goIn} />

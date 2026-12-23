@@ -1,6 +1,6 @@
 # TimeCodin
 
-TimeCodin is automatic time tracking for developers. Its editor extension sends
+Time tracking for developers. TimeCodin’s editor extension sends
 what you work on to a TimeCodin server, which shows where your coding time goes,
 alone or in a team.
 
@@ -357,6 +357,9 @@ its own to share, such as `/leaderboard/kenya`, `/leaderboard/go` and
 `/leaderboard/kenya/go`, which invites visitors to join. Set `TIMECODIN_PUBLIC_URL`
 so that links to these pages, public profiles, groups and invites show a preview
 with a picture in chat apps, and search engines get a sitemap at `/sitemap.xml`.
+Leaderboards and groups have the same address for everyone. A visitor who opens
+the page of a public group, such as `/groups/night-shift`, sees its name, what it
+is for and its size, and is invited to join; who is in it shows after signing in.
 Everything else on the server asks search engines to stay away. Joining is a separate switch. Your country is the one you pick; the
 server never guesses it. Time typed in by hand doesn't count. An admin can keep
 an account off the leaderboard from the **Server** page.

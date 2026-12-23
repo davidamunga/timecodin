@@ -33,6 +33,9 @@ export const boardSlug = (name: string) =>
 const plain = (code: string) => (englishNames.get(code) ?? code).replace(/^the /, '')
 const bySlug = new Map([...englishNames.keys()].map((code) => [boardSlug(plain(code)), code]))
 
+/** How a language is likely written, until the server says. */
+export const guessLanguage = (slug: string) => slug.replace(/^./, (c) => c.toUpperCase())
+
 /** The part after /leaderboard/, empty for everyone. */
 export const boardPath = ({ country, language }: BoardPlace) =>
   [country && boardSlug(plain(country)), language].filter(Boolean).join('/')

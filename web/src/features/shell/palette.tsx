@@ -26,11 +26,15 @@ export function Palette({
   const navigate = useNavigate()
   const display = useFormatForDisplay()
 
+  const places = placesFor(org, admin)
+
   function run(value: string) {
     setPalette(false)
     const [kind, arg] = value.split(':')
-    if (kind === 'go') navigate({ to: arg, params: { org: org.slug } })
-    else if (kind === 'org') navigate({ to: '/o/$org', params: { org: arg } })
+    if (kind === 'go') {
+      const s = places.find((p) => p.key === arg)
+      if (s) navigate({ to: s.to, params: { org: org.slug }, search: s.search })
+    } else if (kind === 'org') navigate({ to: '/o/$org', params: { org: arg } })
     else if (kind === 'page') navigate({ to: arg })
     else if (value === 'new-org') navigate({ to: '/new' })
     else if (value === 'theme') cycleTheme()
@@ -50,10 +54,10 @@ export function Palette({
       onAction={(key) => run(String(key))}
     >
       <CommandPaletteSection title={`Go to · ${org.name}`}>
-        {placesFor(org, admin).map((s) => (
+        {places.map((s) => (
           <CommandPaletteItem
             key={s.key}
-            id={`go:${s.to}`}
+            id={`go:${s.key}`}
             shortcut={s.keys
               .split(' ')
               .map((k) => display(k as DisplayHotkey))

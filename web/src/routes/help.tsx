@@ -75,8 +75,8 @@ function Help() {
         </Question>
         <Question q="Who can see my time?">
           <p>
-            On this site only you, until you share your page, or join the <Link to="/leaderboard">leaderboard</Link>, a
-            group or an organization.
+            On this site only you, until you share your page, or join the <Link to="/leaderboard/$">leaderboard</Link>,
+            a group or an organization.
           </p>
         </Question>
       </section>

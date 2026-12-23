@@ -108,14 +108,14 @@ export function ServerActivity() {
   return (
     <section className="section">
       <SectionHead title="Activity" />
+      <p className="muted small mb-4!">
+        Admin and server entries stay for a year, entries about accounts for 90 days. People’s everyday sign-ins aren’t
+        listed here; they see their own on their account page.
+      </p>
       <div className="mb-4">
         <Segmented label="Show" value={kind} onChange={setKind} options={KINDS} />
       </div>
       <EventLog query={q} say={say} empty="Nothing yet. It starts with the version that added this list." />
-      <p className="muted small">
-        Admin and server entries stay for a year, entries about accounts for 90 days. People’s everyday sign-ins aren’t
-        listed here; they see their own on their account page.
-      </p>
     </section>
   )
 }

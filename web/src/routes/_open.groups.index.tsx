@@ -1,26 +1,30 @@
 import { useDebouncedValue } from '@tanstack/react-pacer'
 import { useQuery } from '@tanstack/react-query'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { InputBase } from '@/components/base/input/input'
 import { RowsSkeleton } from '../components/loading'
 import { Masthead } from '../components/masthead'
 import { LoadError } from '../components/ui/feedback'
 import { GroupLinks } from '../features/groups/group-links'
+import { GroupsWelcome } from '../features/groups/groups-welcome'
 import { NewGroup } from '../features/groups/new-group'
 import { groupsQuery } from '../lib/queries'
 
-export const Route = createFileRoute('/o/$org/groups/')({
+export const Route = createFileRoute('/_open/groups/')({
   validateSearch: (s: Record<string, unknown>): { q?: string } => ({
     q: typeof s.q === 'string' && s.q ? s.q : undefined,
   }),
-  component: Groups,
+  component: GroupsPage,
 })
 
+function GroupsPage() {
+  return Route.useRouteContext().org ? <Groups /> : <GroupsWelcome />
+}
+
 function Groups() {
-  const { org } = Route.useParams()
   const { q: search = '' } = Route.useSearch()
-  const navigate = useNavigate({ from: Route.fullPath })
+  const navigate = Route.useNavigate()
   const [typed, setTyped] = useState(search)
   // The address lost its search in another way, such as the Groups link.
   const [known, setKnown] = useState(search)
@@ -40,7 +44,7 @@ function Groups() {
         Compare coding time with friends, classmates or a community. Members see each other’s name, picture, country,
         coding time and top languages, never projects.
       </Masthead>
-      <NewGroup org={org} />
+      <NewGroup />
 
       {q.isError ? (
         <LoadError what="the groups" error={q.error} onRetry={q.refetch} />
@@ -55,7 +59,7 @@ function Groups() {
           {mine.length === 0 ? (
             <p className="empty-note">You’re in no groups yet. Create one above, or join a public one below.</p>
           ) : (
-            <GroupLinks org={org} groups={mine} label="Your groups" />
+            <GroupLinks groups={mine} label="Your groups" />
           )}
           <h2 className="pane-title mt-12">
             <span>Public groups</span>
@@ -76,7 +80,7 @@ function Groups() {
               {term ? `No other public group matches “${term}”.` : 'No other public groups yet.'}
             </p>
           ) : (
-            <GroupLinks org={org} groups={others} label="Public groups" />
+            <GroupLinks groups={others} label="Public groups" />
           )}
         </>
       )}

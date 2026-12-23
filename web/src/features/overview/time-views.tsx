@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { DailyChart } from '../../components/daily-chart'
+import { LinesSkeleton } from '../../components/loading'
 import { type Segment, Segmented } from '../../components/ui/segmented'
 import type { Insights, Spend, Summaries } from '../../lib/api'
 import { projectColors, rankSegments } from '../../lib/colors'
@@ -24,8 +25,9 @@ export function TimeViews({
 }) {
   const [view, setView] = useState<View>('days')
   const colors = useMemo(() => projectColors(rankSegments(insights?.week.flatMap((d) => d.segments) ?? [])), [insights])
-  const flow = long?.data.some((d) => d.total_seconds > 0)
-  const week = insights?.week.some((d) => d.seconds > 0)
+  // Offered until it is known that there is nothing to draw.
+  const flow = !long || long.data.some((d) => d.total_seconds > 0)
+  const week = !insights || insights.week.some((d) => d.seconds > 0)
   const views: Segment<View>[] = [
     { value: 'days', label: s.data.length <= 31 ? 'By day' : 'By week' },
     { value: 'projects', label: 'By project' },
@@ -37,10 +39,13 @@ export function TimeViews({
     <section className="ov-time" aria-label="Time">
       {shown === 'days' && <DayBars days={s.data} spend={spend} />}
       {shown === 'projects' && <DailyChart days={s.data} />}
-      {shown === 'flow' && long && <ProjectStream s={long} bare />}
-      {shown === 'week' && insights && (
-        <WeekTimeline week={insights.week} frozen={insights.streak.frozen} colors={colors} />
-      )}
+      {shown === 'flow' && (long ? <ProjectStream s={long} bare /> : <LinesSkeleton label="Loading 90 days" />)}
+      {shown === 'week' &&
+        (insights ? (
+          <WeekTimeline week={insights.week} frozen={insights.streak.frozen} colors={colors} />
+        ) : (
+          <LinesSkeleton label="Loading your week" />
+        ))}
       <Segmented label="Chart" value={shown} onChange={setView} options={views} />
     </section>
   )

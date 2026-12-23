@@ -3,8 +3,8 @@
 //
 //   node scripts/share-pictures.mjs
 //
-// CHROME can name another Chromium browser. Only leaderboards have pictures
-// drawn by the server, in internal/card.
+// CHROME can name another Chromium browser. Leaderboards and public groups
+// have pictures drawn by the server, in internal/card.
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -41,7 +41,7 @@ const faces = (names) =>
 
 const pictures = {
   home: `<main class="center"><h1>${side('left')}Where did your<br>coding time go?${side('right')}</h1>
-    <p>Automatic time tracking for the editor you already use</p></main>`,
+    <p>Time tracking for developers</p></main>`,
   profile: `<main class="low"><h1>Every hour of code,<br>on the record.</h1><p>See what they build with, and how often</p></main>${year()}`,
   group: `<main class="center">${side('left')}${faces(['grace', 'linus', 'otto', 'ken'])}${side('right')}
     <h1>You’re invited.</h1><p>Join the group, connect your editor, see where you stand</p></main>`,

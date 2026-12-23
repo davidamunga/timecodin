@@ -42,7 +42,7 @@ export function Shell({
   const display = useFormatForDisplay()
 
   const params = { org: org.slug }
-  const go = (to: string) => navigate({ to, params })
+  const go = (to: string, search?: { mine: true }) => navigate({ to, params, search })
 
   async function signOut() {
     await api.logout().catch(() => {})
@@ -58,8 +58,8 @@ export function Shell({
   useHotkey(['G', 'P'], () => go('/o/$org/progress'))
   useHotkey(['G', 'I'], () => go('/o/$org/agents'))
   useHotkey(['G', 'F'], () => go('/o/$org/folders'))
-  useHotkey(['G', 'L'], () => go('/o/$org/leaderboard'))
-  useHotkey(['G', 'R'], () => go('/o/$org/groups'))
+  useHotkey(['G', 'L'], () => go('/leaderboard', { mine: true }))
+  useHotkey(['G', 'R'], () => go('/groups'))
   useHotkey(['G', 'S'], () => go('/o/$org/settings'))
   useHotkey(['G', 'A'], () => go('/o/$org/account'))
   useHotkey(['G', 'T'], () => go('/o/$org/teams'), { enabled: !org.personal })
@@ -104,6 +104,7 @@ export function Shell({
             <Button
               variant="ghost"
               size="small"
+              className="min-w-14"
               onClick={cycleTheme}
               aria-label={`Theme: ${THEME_LABEL[theme]}. Change theme`}
             >

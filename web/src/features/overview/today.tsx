@@ -12,15 +12,14 @@ import { DayBar } from './day-bar'
 /**
  * Today at a glance: a timeline and one line of figures. It sits above the
  * period picker, which doesn't change it, and is always the viewer's own,
- * whichever organization is open. A new account sees nothing here.
+ * whichever organization is open.
  */
 export function Today({ org }: { org: OrgListItem }) {
   const q = useQuery(insightsQuery)
   const colors = useMemo(() => projectColors(rankSegments(q.data?.week.flatMap((d) => d.segments) ?? [])), [q.data])
   if (q.isPending) return <TodaySkeleton />
   if (!q.data) return <LoadError what="today" error={q.error} onRetry={q.refetch} />
-  const { today, goal, streak, focus, rhythm, records } = q.data
-  if (today.seconds === 0 && streak.current === 0 && rhythm.hours.every((h) => h === 0)) return null
+  const { today, goal, streak, focus, records } = q.data
 
   const projects = rankSegments(today.segments)
   const fresh = records.filter((r) => r.new)
@@ -37,7 +36,7 @@ export function Today({ org }: { org: OrgListItem }) {
       <ul className="today-facts">
         <TimeToday seconds={today.seconds} team={!org.personal} />
         {projects.length > 1 && (
-          <li className="today-projects">
+          <li className="today-projects today-more">
             {projects.slice(0, 3).map((p) => (
               <span key={p}>
                 <i className="dot" style={{ background: colors(p) }} />
@@ -49,7 +48,11 @@ export function Today({ org }: { org: OrgListItem }) {
         )}
         <WeekGoal goal={goal} org={org.slug} />
         <Streak streak={streak} />
-        {focus.today > 0 && <Fact value={focus.today}>focus {focus.today === 1 ? 'session' : 'sessions'}</Fact>}
+        {focus.today > 0 && (
+          <Fact className="today-more" value={focus.today}>
+            focus {focus.today === 1 ? 'session' : 'sessions'}
+          </Fact>
+        )}
       </ul>
       {fresh.length > 0 && (
         <p className="record-news" role="status">
@@ -66,9 +69,9 @@ export function Today({ org }: { org: OrgListItem }) {
   )
 }
 
-function Fact({ value, children }: { value: ReactNode; children: ReactNode }) {
+function Fact({ value, className, children }: { value: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <li>
+    <li className={className}>
       <b className="num">{value}</b> {children}
     </li>
   )

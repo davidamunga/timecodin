@@ -11,11 +11,16 @@ import (
 
 func TestCards(t *testing.T) {
 	long := strings.Repeat("Internationalization ", 6)
-	for name, c := range map[string]Card{
-		"board": {Title: "Go coders in Kenya", Under: "Time coded in the last 7 days", Call: "Write Go in Kenya? Get on the board", Address: "timecodin.com/leaderboard/kenya/go",
+	for name, c := range map[string]interface{ PNG() ([]byte, error) }{
+		"board": Card{Title: "Go coders in Kenya", Under: "Time coded in the last 7 days", Call: "Write Go in Kenya? Get on the board", Address: "timecodin.com/leaderboard/kenya/go",
 			Rows: []Row{{"Amina O.", "39h 55m", 1}, {"Wanjirũ wa Kamau", "22h 29m", 0.56}, {Name: "This could be you"}}},
-		"long-board": {Title: long + long, Under: long, Call: "Join", Address: long, Rows: []Row{{long, "39h 55m", 1}}},
-		"nothing":    {},
+		"long-board": Card{Title: long + long, Under: long, Call: "Join", Address: long, Rows: []Row{{long, "39h 55m", 1}}},
+		"nothing":    Card{},
+		"group": Invite{Name: "Nairobi Gophers", About: "Everyone in Nairobi who writes Go, for work or for fun. We compare weeks and drink too much coffee.",
+			Size: "12 members", Address: "timecodin.com/groups/nairobi-gophers"},
+		"short-group":  Invite{Name: "Night shift", Size: "1 member", Address: "timecodin.com/groups/night-shift"},
+		"long-group":   Invite{Name: long, About: strings.Repeat("x", 300) + " " + long, Size: "1,000 members", Address: long},
+		"empty-invite": Invite{},
 	} {
 		b, err := c.PNG()
 		if err != nil {

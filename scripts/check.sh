@@ -25,6 +25,7 @@ for part in "$@"; do
       pnpm --dir "$dir" typecheck
       pnpm --dir "$dir" test
       pnpm --dir "$dir" build
+      [ "$part" = vscode ] || node scripts/notices.mjs -check
       ;;
     *)
       echo "There is no part called $part: use go, web or vscode."

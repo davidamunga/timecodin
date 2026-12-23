@@ -27,7 +27,12 @@ function Overview() {
   useHotkey('C', () => setComparing((c) => !c))
 
   const q = useQuery({ ...summariesQuery(org.slug, p.period), placeholderData: keepPreviousData })
-  const { data: prev } = useQuery(summariesQuery(org.slug, comparison(p.period, mode)))
+  const before = useQuery({
+    ...summariesQuery(org.slug, comparison(p.period, mode)),
+    placeholderData: keepPreviousData,
+  })
+  // While the period changes, never one period beside the comparison of another.
+  const prev = before.isPlaceholderData === q.isPlaceholderData ? before.data : undefined
   const s = q.data
 
   return (
@@ -76,6 +81,7 @@ function Overview() {
           <Report
             s={s}
             prev={prev}
+            prevLoading={!prev && !before.isError}
             prevLabel={mode === 'year' ? 'the same dates last year' : 'the period before'}
             org={org}
           />

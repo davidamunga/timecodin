@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { Skeleton } from '@/components/base/skeleton/skeleton'
 import { AchievementList, LevelBar } from '../components/achievements'
 import { BracedTotal } from '../components/braced-total'
 import { Country } from '../components/country'
@@ -52,11 +53,17 @@ function Profile() {
               <Wordmark />
             </Link>
             {q.data && <PersonAvatar username={username} version={q.data.avatar} className="size-16" />}
+            {q.isPending && <Skeleton shape="circle" className="size-16" />}
             <h1>
               <bdi>{q.data?.display_name || username}</bdi>
             </h1>
             {q.data?.hireable && <OpenToWork />}
             {q.data && <Who p={q.data} />}
+            {q.isPending && (
+              <p className="small await" aria-hidden>
+                {username}
+              </p>
+            )}
           </header>
 
           {q.isError ? (
@@ -66,7 +73,7 @@ function Profile() {
               <LoadError what="this profile" error={q.error} onRetry={q.refetch} />
             )
           ) : !q.data ? (
-            <RowsSkeleton rows={6} label="Loading profile" />
+            <RowsSkeleton rows={14} label="Loading profile" />
           ) : (
             <>
               <div className="page-controls">
@@ -87,7 +94,7 @@ function Profile() {
             </>
           )}
           <p className="public-foot muted small">
-            <Link to="/leaderboard">Leaderboard</Link>
+            <Link to="/leaderboard/$">Leaderboard</Link>
             {' · '}
             Tracked with TimeCodin, a self-hostable time tracker for WakaTime editor plugins.
           </p>

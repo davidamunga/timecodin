@@ -1,6 +1,6 @@
 import { redirect } from '@tanstack/react-router'
 import { ApiError, api, type Me, TZ } from './api'
-import { meQuery } from './queries'
+import { hereQuery, meQuery } from './queries'
 import { queryClient } from './query'
 
 let zoneSavedFor = ''
@@ -13,6 +13,12 @@ function saveZone(me: Me) {
   if (me.demo || !TZ || TZ === known || (TZ === 'UTC' && known)) return
   zoneSavedFor = me.username
   api.setTimezone(TZ).catch(() => {}) // the next visit tries again
+}
+
+/** The signed-in user, or null for a visitor. */
+export async function whoIsHere() {
+  if (queryClient.getQueryData(meQuery.queryKey)) return requireUser()
+  return (await queryClient.fetchQuery(hereQuery)) ? requireUser() : null
 }
 
 /** Resolve the signed-in user or send them to the login page. */

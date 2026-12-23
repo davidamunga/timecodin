@@ -1,8 +1,12 @@
 import { redirect } from '@tanstack/react-router'
 import type { Me } from './api'
-import { orgsQuery, setupQuery } from './queries'
+import { joinRequestsQuery, orgsQuery, setupQuery } from './queries'
 import { queryClient } from './query'
 import { rememberWelcomed, ui } from './store'
+
+/** Invitations stand above every page. Asked for beside whatever else a page
+ * needs first, they cost no time. */
+export const loadFrame = () => queryClient.prefetchQuery(joinRequestsQuery)
 
 /** The organization the person last worked in, or their personal one. */
 export async function homeOrg(username: string) {

@@ -21,21 +21,21 @@ import (
 type pageHead struct {
 	title, description string
 	path               string // the one address this page should be known by
-	picture            string // below /share; fixed, but for leaderboards
+	picture            string // below /share; fixed, but for leaderboards and groups
 	alt                string // the picture in words
 	hidden             bool   // from search engines
 	data               map[string]any
 }
 
 const (
-	homeTitle = "TimeCodin: see where your coding time goes"
-	homeAbout = "Automatic time tracking for developers, from the editor you already use. See your languages, projects and streaks, and compare with friends. Open source."
+	homeTitle = "TimeCodin · Time tracking for developers"
+	homeAbout = "Time tracking for developers. Your editor counts the time by itself. See your languages, projects and streaks, and compare with friends. Open source."
 )
 
 // homeHead is for the front page. Everything without a head of its own
 // borrows its picture, so a link to it still looks like something.
 func homeHead() pageHead {
-	return pageHead{title: homeTitle, description: homeAbout, path: "/", picture: "/home.png", alt: "Where did your coding time go?",
+	return pageHead{title: homeTitle, description: homeAbout, path: "/", picture: "/home.png", alt: "Where did your coding time go? Time tracking for developers.",
 		data: map[string]any{
 			"@type": "SoftwareApplication", "name": "TimeCodin", "description": homeAbout,
 			"applicationCategory": "DeveloperApplication", "operatingSystem": "macOS, Linux, Windows",
@@ -66,6 +66,10 @@ func (s *Server) head(r *http.Request) pageHead {
 		return textHead(p, "About", "What TimeCodin is, who makes it, and how to help. "+homeAbout)
 	case "/changelog":
 		return textHead(p, "What’s new", "What changed in each version of TimeCodin, newest first.")
+	case "/groups":
+		h := textHead(p, "Code together", "Start a group with friends, classmates or a community, and see who coded what this week.")
+		h.picture, h.alt = "/group.png", "You’re invited."
+		return h
 	case "/help":
 		return textHead(p, "Help", "How to connect your editor, why your time may not show up, how it is counted, and what TimeCodin sends.")
 	}
@@ -138,7 +142,7 @@ func (s *Server) groupHead(r *http.Request, slug string) (pageHead, bool) {
 		return pageHead{}, false
 	}
 	at := "/groups/" + g.Slug
-	return pageHead{title: "Join " + g.Name, description: groupAbout(g), path: at, picture: "/group.png", alt: "You’re invited."}, true
+	return pageHead{title: "Join " + g.Name, description: groupAbout(g), path: at, picture: at + ".png", alt: "You’re invited to " + g.Name + ", " + groupSize(g)}, true
 }
 
 func (s *Server) groupInviteHead(r *http.Request, token string) (pageHead, bool) {

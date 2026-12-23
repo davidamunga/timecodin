@@ -6,7 +6,7 @@
 // Run it after adding or updating a library, and build the web app again. With
 // -check it only says whether the file is up to date (CI does this).
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
 const root = join(import.meta.dirname, '..')
@@ -73,7 +73,7 @@ const bundled = join(root, 'web/node_modules/.bundled-packages.json')
 if (!existsSync(bundled)) throw new Error('build the web app first: pnpm --dir web build')
 const web = new Set(JSON.parse(readFileSync(bundled, 'utf8')))
 for (const p of ['tailwindcss', '@fontsource-variable/hanken-grotesk', '@fontsource-variable/martian-mono'])
-  web.add(join(root, 'web/node_modules', p))
+  web.add(realpathSync(join(root, 'web/node_modules', p))) // where the build finds it too, so it is listed once
 const named = [...web].map((dir) => {
   const p = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
   return [`${p.name} ${p.version}`, dir]

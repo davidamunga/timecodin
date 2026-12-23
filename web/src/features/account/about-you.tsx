@@ -5,21 +5,35 @@ import { CountryField } from '../../components/ui/country-field'
 import { FormError, FormNote, LoadError } from '../../components/ui/feedback'
 import { TextField } from '../../components/ui/fields'
 import { Setting } from '../../components/ui/setting'
-import type { Me, Profile } from '../../lib/api'
+import type { Me, OwnProfile, Profile } from '../../lib/api'
 import { profileQuery } from '../../lib/queries'
 import { Picture } from './picture'
 import { useSaveProfile } from './use-save-profile'
+
+const BLANK: OwnProfile = {
+  public: false,
+  show_projects: false,
+  display_name: '',
+  bio: '',
+  country: '',
+  leaderboard: false,
+  plain_picture: false,
+  hireable: false,
+  off_leaderboard: false,
+  own_picture: false,
+}
 
 /** What others read beside your username, wherever they can see you. */
 export function AboutYou({ me }: { me: Me }) {
   const q = useQuery(profileQuery)
   if (q.isError) return <LoadError what="your profile" error={q.error} onRetry={q.refetch} />
-  if (!q.data) return null
+  // The same form, empty and switched off, until what they wrote is here.
+  const profile = q.data ?? BLANK
   return (
-    <>
-      <Picture me={me} profile={q.data} />
-      <Details profile={q.data} />
-    </>
+    <fieldset className="contents" disabled={!q.data}>
+      <Picture me={me} profile={profile} />
+      <Details key={q.data ? 'theirs' : 'blank'} profile={profile} />
+    </fieldset>
   )
 }
 
@@ -48,13 +62,13 @@ function Details({ profile }: { profile: Profile }) {
           value={country}
           onChange={(code) => setCountry(code ?? '')}
         />
-        <div>
+        <div className="actions">
           <Button type="submit" variant="secondary" disabled={save.busy}>
             Save
           </Button>
+          <FormError>{save.error}</FormError>
+          <FormNote>{save.done && 'Saved'}</FormNote>
         </div>
-        <FormError>{save.error}</FormError>
-        <FormNote>{save.done && 'Saved'}</FormNote>
       </form>
     </Setting>
   )

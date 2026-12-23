@@ -13,13 +13,13 @@ const KINDS = [
   { value: 'public', label: 'Public' },
 ] as const
 
-export function NewGroup({ org }: { org: string }) {
+export function NewGroup() {
   const navigate = useNavigate()
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [kind, setKind] = useState<'private' | 'public'>('private')
   const create = useAction(api.createGroup, {
-    onSuccess: (g) => navigate({ to: '/o/$org/groups/$group', params: { org, group: g.slug } }),
+    onSuccess: (g) => navigate({ to: '/groups/$group', params: { group: g.slug } }),
     refresh: [keys.groups],
   })
   return (

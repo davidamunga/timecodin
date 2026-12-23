@@ -3,7 +3,7 @@
 // that invalidates one always names the same key the reader used.
 
 import { infiniteQueryOptions, keepPreviousData, queryOptions, skipToken } from '@tanstack/react-query'
-import { api, type BoardDays, type EventKind } from './api'
+import { ApiError, api, type BoardDays, type EventKind } from './api'
 import type { BoardView } from './board-search'
 import type { Period } from './period'
 
@@ -36,6 +36,20 @@ export const timeKeys = [
 
 // Who is here
 export const meQuery = queryOptions({ queryKey: ['me'], queryFn: api.me, staleTime: 5 * 60_000 })
+/** The same for pages that visitors open too: null when nobody is signed in,
+ * remembered for a moment so that not every step asks again. */
+export const hereQuery = queryOptions({
+  queryKey: ['here'],
+  queryFn: async ({ client }) => {
+    try {
+      return await client.ensureQueryData(meQuery)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return null
+      throw err
+    }
+  },
+  staleTime: 30_000,
+})
 export const orgsQuery = queryOptions({ queryKey: ['orgs'], queryFn: api.orgs })
 export const configQuery = queryOptions({ queryKey: ['config'], queryFn: api.config })
 export const setupQuery = queryOptions({ queryKey: ['setup'], queryFn: api.setup })

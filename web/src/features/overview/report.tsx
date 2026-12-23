@@ -17,11 +17,13 @@ export function Report({
   s,
   prev,
   prevLabel,
+  prevLoading,
   org,
 }: {
   s: Summaries
   prev?: Summaries
   prevLabel: string
+  prevLoading: boolean
   org: OrgListItem
 }) {
   const { data: me } = useSuspenseQuery(meQuery)
@@ -34,7 +36,15 @@ export function Report({
 
   return (
     <>
-      <Hero s={s} projects={projects} languages={languages} prev={prev} prevLabel={prevLabel} spend={spend} />
+      <Hero
+        s={s}
+        projects={projects}
+        languages={languages}
+        prev={prev}
+        prevLabel={prevLabel}
+        prevLoading={prevLoading}
+        spend={spend}
+      />
       <TimeViews s={s} long={long} insights={insights} spend={spend} />
       <section className="section" aria-label="Projects">
         <SectionHead title="Projects" aside={<span className="muted small num">{projects.length}</span>} />

@@ -5,7 +5,8 @@ import { FOLDER_COLORS, type Folder, type FolderColor } from '../../lib/api'
 
 export type FolderDraft = Pick<Folder, 'name' | 'color' | 'parent_id'>
 
-export function NewFolder({ parents, onCreate }: { parents: Folder[]; onCreate: (f: FolderDraft) => void }) {
+/** parents is undefined until the folders are here. */
+export function NewFolder({ parents, onCreate }: { parents?: Folder[]; onCreate: (f: FolderDraft) => void }) {
   const form = useForm({
     defaultValues: { name: '', color: 'vermilion' as FolderColor, parent: '' },
     onSubmit: ({ value, formApi }) => {
@@ -39,7 +40,7 @@ export function NewFolder({ parents, onCreate }: { parents: Folder[]; onCreate: 
           />
         )}
       </form.Field>
-      {parents.length > 0 && (
+      {(!parents || parents.length > 0) && (
         <form.Field name="parent">
           {(field) => (
             <SelectField
@@ -48,7 +49,7 @@ export function NewFolder({ parents, onCreate }: { parents: Folder[]; onCreate: 
               onChange={field.handleChange}
               options={[
                 { value: '', label: 'Top level' },
-                ...parents.map((p) => ({ value: String(p.id), label: p.name })),
+                ...(parents ?? []).map((p) => ({ value: String(p.id), label: p.name })),
               ]}
             />
           )}

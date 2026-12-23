@@ -71,12 +71,12 @@ function Folders() {
             <span>Folders</span>
             <span>{data.length}</span>
           </h2>
-          {canEdit && <NewFolder parents={data} onCreate={create} />}
+          {canEdit && <NewFolder parents={isLoading ? undefined : data} onCreate={create} />}
           <FormError>{error}</FormError>
           {failed && data.length === 0 ? (
             <LoadError what="the folders" error={failed} onRetry={() => folders.utils.refetch()} />
           ) : isLoading ? (
-            <RowsSkeleton rows={4} label="Loading folders" />
+            <RowsSkeleton rows={8} label="Loading folders" />
           ) : data.length === 0 ? (
             <p className="empty-note">
               No folders yet.{' '}

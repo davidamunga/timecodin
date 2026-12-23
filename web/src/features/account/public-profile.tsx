@@ -37,21 +37,16 @@ export function PublicProfile({ username }: { username: string }) {
         >
           {shared ? 'Public' : 'Private'}
         </SwitchField>
-        {shared && (
-          <>
-            <CheckField checked={!!p?.show_projects} onChange={(v) => save.run({ show_projects: v })}>
-              Also show project names
-            </CheckField>
-            <CheckField checked={!!p?.hireable} onChange={(v) => save.run({ hireable: v })}>
-              Show that I’m open to work
-            </CheckField>
-            {p?.hireable && (
-              <p className="muted small">
-                A badge beside your name on your page and the leaderboard. Say how to reach you in your introduction.
-              </p>
-            )}
-          </>
-        )}
+        <CheckField checked={!!p?.show_projects} disabled={!shared} onChange={(v) => save.run({ show_projects: v })}>
+          Also show project names
+        </CheckField>
+        <CheckField checked={!!p?.hireable} disabled={!shared} onChange={(v) => save.run({ hireable: v })}>
+          Show that I’m open to work
+        </CheckField>
+        <p className="muted small">
+          Open to work puts a badge beside your name on your page and the leaderboard. Say how to reach you in your
+          introduction.
+        </p>
         <FormError>{save.error}</FormError>
       </Setting>
       <Setting
