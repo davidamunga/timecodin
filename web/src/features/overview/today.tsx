@@ -110,7 +110,7 @@ function WeekGoal({ goal, org }: { goal: Insights['goal']; org: string }) {
 function Streak({ streak }: { streak: Insights['streak'] }) {
   if (streak.current === 0) return null
   return (
-    <Fact value={`${streak.current}-day`}>
+    <Fact value={`${streak.current.toLocaleString()}-day`}>
       streak{!streak.today_done && `, ${Math.round(streak.threshold / 60)} minutes today keeps it`}
     </Fact>
   )

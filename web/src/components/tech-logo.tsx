@@ -1,4 +1,5 @@
 import { type LogoKind, logoNames } from '../lib/logos'
+import { WithIcon } from './with-icon'
 
 const files = (all: Record<string, string>) =>
   new Map(Object.entries(all).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -'.svg'.length), url]))
@@ -23,8 +24,7 @@ export function TechLogo({ kind, name }: { kind: LogoKind; name: string }) {
 /** A language as it is shown everywhere: its logo, then its name. */
 export const Language = ({ name }: { name: string }) => (
   <span className="with-logo">
-    <TechLogo kind="language" name={name} />
-    {name}
+    <WithIcon icon={<TechLogo kind="language" name={name} />} name={name} />
   </span>
 )
 

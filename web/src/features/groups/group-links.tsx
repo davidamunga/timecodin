@@ -19,7 +19,7 @@ export function GroupLinks({ groups, label }: { groups: Group[]; label: string }
                   </Chip>
                 )}
               </span>
-              {g.description && <span className="row-sub">{g.description}</span>}
+              {g.description && <bdi className="row-sub">{g.description}</bdi>}
             </span>
             <span className="muted small num">{plural(g.member_count, 'member')}</span>
           </Link>

@@ -26,7 +26,8 @@ export function Brace({ side }: { side: 'left' | 'right' }) {
  * the hours run to many digits. */
 export function BracedTotal({ seconds, of = 'in total' }: { seconds: number; of?: string }) {
   const { h, m } = hoursMinutes(seconds)
-  const digits = String(h).length + 2
+  const hours = h.toLocaleString()
+  const digits = hours.length + 2
   return (
     <p
       className="total num"
@@ -36,7 +37,7 @@ export function BracedTotal({ seconds, of = 'in total' }: { seconds: number; of?
     >
       <Brace side="left" />
       <span className="total-figure" aria-hidden>
-        {h}
+        {hours}
         <small>h</small>
         {String(m).padStart(2, '0')}
         <small>m</small>

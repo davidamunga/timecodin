@@ -49,9 +49,9 @@ function StreakGauge({ streak }: { streak: Insights['streak'] }) {
   return (
     <div className="gauge">
       <p className="gauge-big num">
-        <span className="sr-only">{streak.current}-day streak</span>
+        <span className="sr-only">{streak.current.toLocaleString()}-day streak</span>
         <span className="contents" aria-hidden>
-          {streak.current}
+          {streak.current.toLocaleString()}
           <small>{streak.current === 1 ? 'day' : 'days'}</small>
         </span>
       </p>
