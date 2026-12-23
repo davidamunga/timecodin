@@ -1,6 +1,7 @@
 # TimeCodin for VS Code
 
-See where your coding time goes, without starting or stopping a timer.
+Time tracking for Developers and Agents. See where your coding time goes, without
+starting or stopping a timer.
 
 - **Automatic:** your time is tracked by project, language and git branch as you
   code.

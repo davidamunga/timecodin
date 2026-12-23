@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://timecodin.com"><img src="docs/images/banner.png" alt="timecodin. Time tracking for developers" width="100%"></a>
+  <a href="https://timecodin.com"><img src="docs/images/banner.png" alt="timecodin. Time tracking for Developers and Agents" width="100%"></a>
 </p>
 
 <p align="center">
@@ -10,9 +10,9 @@
   <a href="CHANGELOG.md">What’s new</a>
 </p>
 
-TimeCodin shows where your coding time goes, by project, language and branch.
-An extension in your editor counts the time, so there is no timer to start or
-stop.
+TimeCodin shows where your coding time goes, by project, language and branch, and
+how much of the work your AI agents did. An extension in your editor counts the
+time, so there is no timer to start or stop.
 
 Use it on [timecodin.com](https://timecodin.com), or run it yourself. It is one
 program with the website inside.
@@ -35,6 +35,8 @@ program with the website inside.
   leaderboards for every country and language.
 - **Privacy.** The contents of your files are never sent, and nothing is public
   until you say so.
+
+<a id="quick-start"></a>
 
 ## Start
 

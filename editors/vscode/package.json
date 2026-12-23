@@ -1,7 +1,7 @@
 {
   "name": "timecodin",
   "displayName": "TimeCodin: Coding Time Tracker",
-  "description": "Automatic coding time tracking by project, language and branch. Use timecodin.com or your own server.",
+  "description": "Time tracking for Developers and Agents, by project, language and branch. Use timecodin.com or your own server.",
   "version": "0.1.0",
   "publisher": "damunga",
   "license": "AGPL-3.0-only",

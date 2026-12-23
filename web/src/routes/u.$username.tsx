@@ -96,7 +96,7 @@ function Profile() {
           <p className="public-foot muted small">
             <Link to="/leaderboard/$">Leaderboard</Link>
             {' · '}
-            Tracked with TimeCodin, a self-hostable time tracker for WakaTime editor plugins.
+            Tracked with TimeCodin: time tracking for Developers and Agents.
           </p>
         </div>
       </main>

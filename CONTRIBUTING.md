@@ -158,5 +158,6 @@ only.
 - Give each command its own block, with nothing in it to remove first.
 - Pictures in `docs/images` show the sample data (`timecodin serve -demo`), once
   in light and once in dark. Never use a real person's time.
-- The app and older versions link to the README's `#connect-your-editor`,
-  `#encryption`, `#the-server-page` and `#activity`. Keep those working.
+- The app and older versions link to the README's `#quick-start`,
+  `#connect-your-editor`, `#encryption`, `#the-server-page` and `#activity`. Keep
+  those working.
