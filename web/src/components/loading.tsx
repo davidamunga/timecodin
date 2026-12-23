@@ -52,8 +52,8 @@ function SectionSkeleton({ title = 'w-20', children }: { title?: string; childre
   )
 }
 
-/** The overview's report: the braced total, its story, the chart, the facts
- * and the first list. */
+/** The overview's report: the braced total, its story, the chart and
+ * the first list. */
 export function ReportSkeleton() {
   const heights = [45, 70, 60, 85, 50, 20, 30]
   return (
@@ -75,14 +75,25 @@ export function ReportSkeleton() {
   )
 }
 
-/** The "today" section of the overview. */
-export function NowSkeleton() {
+/** The strip about today, at the top of the overview. */
+export function TodaySkeleton() {
   return (
-    <Busy label="Loading today" className="section now now-loading">
-      <div className="section-head">
-        <Skeleton shape="text" className="h-5 w-20" />
-      </div>
+    <Busy label="Loading today" className="today">
       <Skeleton className="h-3.5 w-full rounded-md" />
+      <Skeleton shape="text" className="mx-auto mt-6 h-4 w-80 max-w-full" />
+    </Busy>
+  )
+}
+
+/** The progress page: the level, the three gauges and the first list. */
+export function ProgressSkeleton() {
+  return (
+    <Busy label="Loading your progress">
+      <div className="pr-level">
+        <Skeleton className="h-14 w-48 rounded-2xl" />
+        <Skeleton className="h-1 w-72 max-w-full" />
+        <Skeleton shape="text" className="h-3.5 w-40" />
+      </div>
       <div className="gauges">
         {[0, 1, 2].map((i) => (
           <div key={i} className="gauge">
@@ -94,6 +105,9 @@ export function NowSkeleton() {
           </div>
         ))}
       </div>
+      <SectionSkeleton>
+        <RowsSkeleton rows={4} />
+      </SectionSkeleton>
     </Busy>
   )
 }

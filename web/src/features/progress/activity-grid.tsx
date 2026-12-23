@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef } from 'react'
 import { LoadError } from '../../components/ui/feedback'
-import { duration, label } from '../../lib/format'
+import { duration, label, plural } from '../../lib/format'
 import { addDays, dayString, parseDay } from '../../lib/period'
 import { summariesQuery } from '../../lib/queries'
 
@@ -74,7 +74,7 @@ export function ActivityGrid({ slug }: { slug: string }) {
       <div className="section-head">
         <h2>Last 12 months</h2>
         <span className="muted small num">
-          {model ? `${duration(model.total)} · ${model.active} active days` : ' '}
+          {model ? `${duration(model.total)} · ${plural(model.active, 'active day')}` : ' '}
         </span>
       </div>
       <div className="activity-scroll" ref={scroller}>
@@ -96,7 +96,7 @@ export function ActivityGrid({ slug }: { slug: string }) {
             role="img"
             aria-label={
               model
-                ? `${model.active} active days in the last year, ${duration(model.total)} in total`
+                ? `${plural(model.active, 'active day')} in the last year, ${duration(model.total)} in total`
                 : 'Loading activity'
             }
           >

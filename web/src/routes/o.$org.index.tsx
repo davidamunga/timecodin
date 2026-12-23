@@ -9,6 +9,7 @@ import { CustomPeriod, PeriodControls } from '../components/ui/period-controls'
 import { Compare } from '../features/overview/compare'
 import { FirstRun } from '../features/overview/first-run'
 import { Report } from '../features/overview/report'
+import { Today } from '../features/overview/today'
 import { useOrg } from '../hooks/use-org'
 import { periodSearch, usePeriod } from '../hooks/use-period'
 import { api } from '../lib/api'
@@ -31,6 +32,7 @@ function Overview() {
 
   return (
     <div className="page overview">
+      <Today org={org} />
       <div className="ov-controls">
         <p className="eyebrow">
           <span className="ov-period">{label.range(s?.start ?? p.period.start, s?.end ?? p.period.end)}</span>

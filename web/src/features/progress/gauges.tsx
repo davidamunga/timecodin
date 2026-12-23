@@ -1,38 +1,21 @@
-import { useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
-import { NowSkeleton } from '../../components/loading'
-import { SectionHead } from '../../components/masthead'
-import { LoadError } from '../../components/ui/feedback'
 import { ProgressBar } from '../../components/ui/progress-bar'
-import type { InsightRecord, Insights } from '../../lib/api'
-import { type Colors, projectColors, rankSegments } from '../../lib/colors'
+import type { Insights } from '../../lib/api'
+import { projectColors, rankSegments } from '../../lib/colors'
 import { duration, plural } from '../../lib/format'
-import { insightsQuery } from '../../lib/queries'
-import { DayBar } from './day-bar'
 import { GoalRing } from './goal-ring'
 
-/**
- * How you are doing right now: today as a timeline, then the week's goal, the streak and focus, side by side. These are always
- * the viewer's own numbers, whichever organization is open.
- */
-export function Now({ team }: { team: boolean }) {
-  const q = useQuery(insightsQuery)
-  const colors = useMemo(() => projectColors(rankSegments(q.data?.week.flatMap((d) => d.segments) ?? [])), [q.data])
-  if (q.isPending) return <NowSkeleton />
-  if (!q.data) return <LoadError what="today" error={q.error} onRetry={q.refetch} />
-  const n = q.data
-  const fresh = n.records.filter((r) => r.new)
-
+/** The week's goal, the streak and focus side by side, then each project's own goal. */
+export function Gauges({ insights: n }: { insights: Insights }) {
+  const colors = projectColors(rankSegments(n.week.flatMap((d) => d.segments)))
   return (
-    <section className="section now" aria-label="You, right now">
-      <TodayLine today={n.today} colors={colors} who={team ? 'You today' : 'Today'} />
+    <section className="section pr-gauges" aria-label="Goal, streak and focus">
       <div className="gauges">
         <GoalRing goal={n.goal} />
         <StreakGauge streak={n.streak} />
         <FocusGauge focus={n.focus} />
       </div>
       {n.project_goals.length > 0 && (
-        <ul className="now-projects" aria-label="Project goals this week">
+        <ul className="project-goals" aria-label="Project goals this week">
           {n.project_goals.map((g) => (
             <li key={g.project}>
               <div className="ms-row">
@@ -52,47 +35,7 @@ export function Now({ team }: { team: boolean }) {
           ))}
         </ul>
       )}
-      {fresh.length > 0 && (
-        <p className="record-news" role="status">
-          <span className="record-badge">New record</span>
-          {fresh.map((r, i) => (
-            <span key={r.key}>
-              {i > 0 && ' · '}
-              {r.label} <b className="num">{recordValue(r)}</b>
-            </span>
-          ))}
-        </p>
-      )}
     </section>
-  )
-}
-
-function TodayLine({ today, colors, who }: { today: Insights['today']; colors: Colors; who: string }) {
-  const projects = rankSegments(today.segments)
-  return (
-    <div className="today-line-wrap">
-      <SectionHead
-        title={who}
-        aside={
-          <span className="muted small num">
-            {today.segments.length === 0
-              ? 'Nothing yet'
-              : `${duration(today.seconds)} · ${plural(projects.length, 'project')} · ${plural(today.switches, 'switch', 'switches')}`}
-          </span>
-        }
-      />
-      <DayBar date={today.date} segments={today.segments} colors={colors} now={Date.now() / 1000} ticks />
-      {projects.length > 0 && (
-        <p className="legend small">
-          {projects.slice(0, 5).map((p) => (
-            <span key={p}>
-              <i className="dot" style={{ background: colors(p) }} />
-              {p}
-            </span>
-          ))}
-        </p>
-      )}
-    </div>
   )
 }
 
@@ -162,10 +105,4 @@ function FocusGauge({ focus }: { focus: Insights['focus'] }) {
       </div>
     </div>
   )
-}
-
-function recordValue(r: InsightRecord) {
-  if (r.unit === 'seconds') return duration(r.value)
-  if (r.unit === 'days') return plural(r.value, 'day')
-  return String(r.value)
 }

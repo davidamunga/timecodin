@@ -4,8 +4,8 @@ import { type Segment, Segmented } from '../../components/ui/segmented'
 import type { Insights, Spend, Summaries } from '../../lib/api'
 import { projectColors, rankSegments } from '../../lib/colors'
 import { DayBars } from './day-bars'
-import { WeekTimeline } from './patterns'
 import { ProjectStream } from './stream'
+import { WeekTimeline } from './week-timeline'
 
 type View = 'days' | 'projects' | 'flow' | 'week'
 
