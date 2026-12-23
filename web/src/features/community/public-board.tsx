@@ -1,26 +1,24 @@
-import { useQuery } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { Flag } from '../../components/country'
 import { Wordmark } from '../../components/logo'
 import { SiteNav } from '../../components/site-nav'
 import { SourceNote } from '../../components/source-note'
-import { useTitle } from '../../hooks/use-title'
-import { boardPath, boardTitle, guessLanguage } from '../../lib/board-address'
 import type { BoardView } from '../../lib/board-search'
-import { leaderboardQuery } from '../../lib/queries'
 import { BoardInvite } from './board-invite'
 import { Leaderboard } from './leaderboard'
 
-/** A leaderboard for anyone, signed in or not: everyone, one country, one
- * language, or both. */
-export function PublicBoard({ view }: { view: BoardView }) {
-  const navigate = useNavigate()
-  const { data: b } = useQuery(leaderboardQuery(view))
-  const missing = !!view.language && b?.language === ''
-  const language = view.language && (b?.language || guessLanguage(view.language))
-  const title = missing ? 'No such leaderboard' : boardTitle(view.country, language)
-  useTitle(title)
+type Props = {
+  view: BoardView
+  title: string
+  language?: string
+  /** Nobody has written that language here. */
+  missing: boolean
+  empty: boolean
+  onView: (next: BoardView) => void
+}
 
+/** A leaderboard for someone who isn't signed in. */
+export function PublicBoard({ view, title, language, missing, empty, onView }: Props) {
   return (
     <>
       <SiteNav />
@@ -37,7 +35,7 @@ export function PublicBoard({ view }: { view: BoardView }) {
             <p className="muted small">
               {missing ? (
                 <>
-                  Nobody has written that language here. <Link to="/leaderboard">See the whole leaderboard</Link>
+                  Nobody has written that language here. <Link to="/leaderboard/$">See the whole leaderboard</Link>
                 </>
               ) : (
                 'Time coded by people who chose to share it'
@@ -46,16 +44,8 @@ export function PublicBoard({ view }: { view: BoardView }) {
           </header>
           {!missing && (
             <>
-              <BoardInvite view={view} language={language} empty={!!b && !b.pending && b.people === 0} />
-              <Leaderboard
-                view={view}
-                onView={(next) => {
-                  const path = boardPath(next)
-                  const how = { search: { days: next.days, q: next.q, page: next.page }, resetScroll: false }
-                  if (path) navigate({ to: '/leaderboard/$', params: { _splat: path }, ...how })
-                  else navigate({ to: '/leaderboard', ...how })
-                }}
-              />
+              <BoardInvite view={view} language={language} empty={empty} />
+              <Leaderboard view={view} onView={onView} />
             </>
           )}
         </div>

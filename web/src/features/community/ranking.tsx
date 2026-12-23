@@ -13,25 +13,22 @@ import { OpenToWork } from './open-to-work'
 export function Ranking({
   rows,
   label,
-  org,
   actions,
 }: {
   rows: Ranked[]
   label: string
-  /** Set inside the app, where links stay in it. */
-  org?: string
   actions?: (row: Ranked) => ReactNode
 }) {
   return (
     <ol className="standings ranking" aria-label={label}>
       {rows.map((r) => (
-        <RankedRow key={r.username} row={r} org={org} actions={actions?.(r)} />
+        <RankedRow key={r.username} row={r} actions={actions?.(r)} />
       ))}
     </ol>
   )
 }
 
-export function RankedRow({ row: r, org, actions }: { row: Ranked; org?: string; actions?: ReactNode }) {
+export function RankedRow({ row: r, actions }: { row: Ranked; actions?: ReactNode }) {
   return (
     <li data-you={r.you || undefined}>
       <span className="place num">{r.rank}</span>
@@ -39,7 +36,7 @@ export function RankedRow({ row: r, org, actions }: { row: Ranked; org?: string;
         <PersonAvatar username={r.username} version={r.avatar} />
         <span className="min-w-0">
           <PersonName row={r} />
-          <RowAbout row={r} org={org} />
+          <RowAbout row={r} />
         </span>
       </span>
       <span className="standing-score">
@@ -55,17 +52,17 @@ export function RankedRow({ row: r, org, actions }: { row: Ranked; org?: string;
 }
 
 /** Their country and languages, each leading to its own leaderboard. */
-function RowAbout({ row: r, org }: { row: Ranked; org?: string }) {
+function RowAbout({ row: r }: { row: Ranked }) {
   if (!r.country && r.languages.length === 0) return null
   return (
     <span className="row-sub row-about">
       {r.country && (
-        <BoardLink org={org} country={r.country}>
+        <BoardLink country={r.country}>
           <Country code={r.country} />
         </BoardLink>
       )}
       {r.languages.map((l) => (
-        <BoardLink key={l} org={org} language={boardSlug(l)}>
+        <BoardLink key={l} language={boardSlug(l)}>
           <Language name={l} />
         </BoardLink>
       ))}

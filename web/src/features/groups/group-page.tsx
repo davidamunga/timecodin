@@ -1,37 +1,30 @@
 import { useQuery } from '@tanstack/react-query'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Chip } from '@/components/base/badges/chip'
 import { Button } from '@/components/base/buttons/button'
-import { RowsSkeleton } from '../components/loading'
-import { Masthead, SectionHead } from '../components/masthead'
-import { FormError, LoadError } from '../components/ui/feedback'
-import { Segmented } from '../components/ui/segmented'
-import { GetCounted } from '../features/community/get-counted'
-import { Ranking } from '../features/community/ranking'
-import { GroupInvite } from '../features/groups/group-invite'
-import { DeleteGroup, GroupSettings, LeaveGroup } from '../features/groups/group-settings'
-import { useAction } from '../hooks/use-action'
-import { ApiError, api, type BoardDays, type Group } from '../lib/api'
-import { plural } from '../lib/format'
-import { groupQuery, keys, setupQuery } from '../lib/queries'
-import { queryClient } from '../lib/query'
+import { RowsSkeleton } from '../../components/loading'
+import { Masthead, SectionHead } from '../../components/masthead'
+import { CopyButton } from '../../components/ui/copy-button'
+import { FormError, LoadError } from '../../components/ui/feedback'
+import { Segmented } from '../../components/ui/segmented'
+import { useAction } from '../../hooks/use-action'
+import { useTitle } from '../../hooks/use-title'
+import { ApiError, api, type BoardDays, type Group } from '../../lib/api'
+import { plural } from '../../lib/format'
+import { groupQuery, keys } from '../../lib/queries'
+import { GetCounted } from '../community/get-counted'
+import { Ranking } from '../community/ranking'
+import { GroupInvite } from './group-invite'
+import { DeleteGroup, GroupSettings, LeaveGroup } from './group-settings'
 
-export const Route = createFileRoute('/o/$org/groups/$group')({
-  validateSearch: (s: Record<string, unknown>): { days?: BoardDays } => ({
-    days: Number(s.days) === 30 ? 30 : undefined,
-  }),
-  // Decides what stands above the ranking, so it comes first.
-  beforeLoad: () => queryClient.prefetchQuery(setupQuery),
-  component: GroupPage,
-})
+type Props = { slug: string; days: BoardDays; onDays: (days: BoardDays) => void }
 
-function GroupPage() {
-  const { org, group: slug } = Route.useParams()
-  const { days = 7 } = Route.useSearch()
-  const navigate = useNavigate({ from: Route.fullPath })
+/** A group inside the app. */
+export function GroupPage({ slug, days, onDays }: Props) {
   const q = useQuery(groupQuery(slug, days))
   const remove = useAction((username: string) => api.removeFromGroup(slug, username), { refresh: [keys.groups] })
-  const crumbs = [{ label: 'Groups', to: '/o/$org/groups', params: { org } }, { label: q.data?.group.name ?? 'Group' }]
+  const crumbs = [{ label: 'Groups', to: '/groups' }, { label: q.data?.group.name ?? 'Group' }]
+
+  useTitle(q.data?.group.name)
 
   if (q.isPending) return <RowsSkeleton rows={5} label="Loading group" />
   // Left, removed or deleted: what was loaded before is no longer theirs to see.
@@ -67,6 +60,9 @@ function GroupPage() {
             </Chip>
           </>
         }
+        actions={
+          !group.private && <CopyButton label="Copy link" text={`${window.location.origin}/groups/${group.slug}`} />
+        }
       >
         {group.description}
       </Masthead>
@@ -82,9 +78,7 @@ function GroupPage() {
         <Segmented
           label="Period"
           value={String(days) as '7' | '30'}
-          onChange={(v) =>
-            navigate({ search: { days: v === '30' ? 30 : undefined }, replace: true, resetScroll: false })
-          }
+          onChange={(v) => onDays(v === '30' ? 30 : 7)}
           options={[
             { value: '7', label: '7 days' },
             { value: '30', label: '30 days' },
@@ -93,7 +87,6 @@ function GroupPage() {
       </div>
       <FormError center>{remove.error}</FormError>
       <Ranking
-        org={org}
         rows={data}
         label={`Members of ${group.name}`}
         actions={(r) =>
@@ -126,8 +119,8 @@ function GroupPage() {
           <SectionHead title="Group" />
           {(owner || (member && !group.private)) && <GroupInvite group={group} />}
           {owner && <GroupSettings group={group} removed={removed ?? []} />}
-          {member && <LeaveGroup org={org} group={group} owner={owner} />}
-          {can_delete && <DeleteGroup org={org} group={group} />}
+          {member && <LeaveGroup group={group} owner={owner} />}
+          {can_delete && <DeleteGroup group={group} />}
         </section>
       )}
     </div>

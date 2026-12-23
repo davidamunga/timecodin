@@ -16,7 +16,7 @@ import (
 	"github.com/davidamunga/timecodin/internal/store"
 )
 
-// The picture for links to a leaderboard, and the two files search engines ask for.
+// The pictures for links to a leaderboard or a group, and the two files search engines ask for.
 
 const (
 	cardsHeld  = 50 // drawn pictures kept in memory, about 70 KB each
@@ -27,6 +27,7 @@ const (
 func (s *Server) shareRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /share/leaderboard/{path...}", s.getBoardCard)
 	mux.HandleFunc("GET /share/leaderboard.png", s.getBoardCard)
+	mux.HandleFunc("GET /share/groups/{file}", s.getGroupCard)
 	mux.HandleFunc("GET /robots.txt", s.robots)
 	mux.HandleFunc("GET /sitemap.xml", s.sitemap)
 }
@@ -41,8 +42,11 @@ type cardCache struct {
 
 var errCardBusy = errors.New("too many pictures to draw")
 
-func (c *cardCache) png(ctx context.Context, d card.Card) ([]byte, error) {
-	key := fmt.Sprintf("%+v", d)
+// drawing is a picture that a comparison of its text tells apart from others.
+type drawing interface{ PNG() ([]byte, error) }
+
+func (c *cardCache) png(ctx context.Context, d drawing) ([]byte, error) {
+	key := fmt.Sprintf("%T%+v", d, d)
 	look := func() []byte {
 		c.mu.Lock()
 		defer c.mu.Unlock()
@@ -75,12 +79,45 @@ func (c *cardCache) png(ctx context.Context, d card.Card) ([]byte, error) {
 	return b, nil
 }
 
-// getBoardCard is the only picture drawn from data. A leaderboard without
-// anyone on it has a fixed one, like all other pages.
+// mayDraw turns away someone asking for pictures faster than a person would.
+func (s *Server) mayDraw(w http.ResponseWriter, r *http.Request) bool {
+	if s.pageViews.try(s.visitor(r)) {
+		return true
+	}
+	w.Header().Set("Retry-After", "60")
+	writeErr(w, http.StatusTooManyRequests, "too many requests, try again in a minute")
+	return false
+}
+
+// getGroupCard is a public group's invite: its name, what it is for and its
+// size, as on the page. A private one looks missing.
+func (s *Server) getGroupCard(w http.ResponseWriter, r *http.Request) {
+	if !s.mayDraw(w, r) {
+		return
+	}
+	slug, ok := strings.CutSuffix(r.PathValue("file"), ".png")
+	g, err := s.store.GroupBySlug(r.Context(), slug)
+	if !ok || (err == nil && g.Private) {
+		err = store.ErrNotFound
+	}
+	if err != nil {
+		s.fail(w, err, "picture")
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=600")
+	name := card.Clean(g.Name, "")
+	if name == "" { // in letters the font doesn't have
+		http.ServeFileFS(w, r, s.cfg.UI, "share/group.png")
+		return
+	}
+	_, host, _ := strings.Cut(s.publicBase(), "://")
+	s.sendCard(w, r, card.Invite{Name: name, About: card.Clean(g.Description, ""), Size: groupSize(g), Address: host + "/groups/" + g.Slug})
+}
+
+// getBoardCard draws the top of a leaderboard. One without anyone on it has a
+// fixed picture, like most pages.
 func (s *Server) getBoardCard(w http.ResponseWriter, r *http.Request) {
-	if !s.pageViews.try(s.visitor(r)) {
-		w.Header().Set("Retry-After", "60")
-		writeErr(w, http.StatusTooManyRequests, "too many requests, try again in a minute")
+	if !s.mayDraw(w, r) {
 		return
 	}
 	what, ok := strings.CutSuffix(r.URL.Path, ".png")
@@ -99,6 +136,10 @@ func (s *Server) getBoardCard(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, s.cfg.UI, "share/open.png")
 		return
 	}
+	s.sendCard(w, r, d)
+}
+
+func (s *Server) sendCard(w http.ResponseWriter, r *http.Request, d drawing) {
 	img, err := s.cards.png(r.Context(), d)
 	if err != nil {
 		w.Header().Del("Cache-Control")
@@ -169,7 +210,7 @@ func (s *Server) robots(w http.ResponseWriter, r *http.Request) {
 
 // sitemap lists the leaderboards that have someone on them, and the pages of
 // the people there. Public groups are listed only for people with an
-// account, so they are not in it.
+// account, so the sitemap leaves them out.
 func (s *Server) sitemap(w http.ResponseWriter, r *http.Request) {
 	base := s.publicBase()
 	if base == "" {
@@ -206,11 +247,11 @@ func (s *Server) sitemap(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	paths := []string{"/", "/about", "/changelog", "/help", "/leaderboard"}
+	paths := []string{"/", "/about", "/changelog", "/groups", "/help", "/leaderboard"}
 	for p := range boards {
 		paths = append(paths, p)
 	}
-	sort.Strings(paths[5:])
+	sort.Strings(paths[6:])
 	sort.Strings(users)
 
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")

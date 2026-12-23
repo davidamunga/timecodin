@@ -5,10 +5,10 @@ import type { BoardView } from '../../lib/board-search'
 import { duration, plural } from '../../lib/format'
 import { BoardLink } from './board-link'
 
-type Props = { rows: Leaderboard['countries']; view: BoardView; org?: string }
+type Props = { rows: Leaderboard['countries']; view: BoardView }
 
 /** Countries by the time their people coded together. */
-export function Countries({ rows, view, org }: Props) {
+export function Countries({ rows, view }: Props) {
   const max = Math.max(1, ...rows.map((r) => r.total_seconds))
   return (
     <section className="section">
@@ -16,7 +16,7 @@ export function Countries({ rows, view, org }: Props) {
       <ol className="country-list">
         {rows.map((r) => (
           <li key={r.code}>
-            <BoardLink {...view} org={org} country={r.code}>
+            <BoardLink {...view} country={r.code}>
               <Country code={r.code} />
             </BoardLink>
             <span className="time-track" aria-hidden>

@@ -27,12 +27,10 @@ const PERIODS = [
 type Props = {
   view: BoardView
   onView: (next: BoardView) => void
-  /** Set inside the app, where links stay in it. */
-  org?: string
 }
 
 /** Everyone who chose to be ranked, by period, country and language. */
-export function Leaderboard({ view, onView, org }: Props) {
+export function Leaderboard({ view, onView }: Props) {
   const { days = 7, country, language, q: find } = view
   const q = useQuery(leaderboardQuery(view))
   const top = useRef<HTMLDivElement>(null)
@@ -93,7 +91,7 @@ export function Leaderboard({ view, onView, org }: Props) {
                   : 'Nobody has coded and joined yet. You could be first.'}
             </p>
           ) : (
-            <Ranking rows={b.data} label="Leaderboard" org={org} />
+            <Ranking rows={b.data} label="Leaderboard" />
           )}
           <Pagination
             page={b.page}
@@ -105,7 +103,7 @@ export function Leaderboard({ view, onView, org }: Props) {
           />
           {b.you && (
             <ol className="standings ranking your-place" aria-label="Your place">
-              <RankedRow row={b.you} org={org} />
+              <RankedRow row={b.you} />
             </ol>
           )}
           {b.people > 0 && (
@@ -114,14 +112,14 @@ export function Leaderboard({ view, onView, org }: Props) {
               {plural(b.people, 'person', 'people')}. Time typed in by hand doesn’t count. Updated every 10 minutes.
             </p>
           )}
-          {!find && !country && b.countries.length > 0 && <Countries rows={b.countries} view={place} org={org} />}
+          {!find && !country && b.countries.length > 0 && <Countries rows={b.countries} view={place} />}
           {!find && !language && b.languages.length > 0 && (
             <section className="section">
               <SectionHead title="Languages" aside={<span className="muted small">most used first</span>} />
               <ul className="language-list">
                 {b.languages.map((l) => (
                   <li key={l}>
-                    <BoardLink {...place} org={org} language={boardSlug(l)}>
+                    <BoardLink {...place} language={boardSlug(l)}>
                       <Language name={l} />
                     </BoardLink>
                   </li>

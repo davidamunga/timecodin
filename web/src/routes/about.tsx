@@ -9,7 +9,7 @@ export const Route = createFileRoute('/about')({ component: About })
 function About() {
   useTitle('About')
   return (
-    <InfoPage title="About TimeCodin" intro="Automatic time tracking for developers, from the editor you already use.">
+    <InfoPage title="About TimeCodin" intro="Time tracking for developers">
       <section className="section">
         <SectionHead title="What it is" />
         <p>

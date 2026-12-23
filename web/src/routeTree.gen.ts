@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as OpenRouteImport } from './routes/_open'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as ChangelogRouteImport } from './routes/changelog'
 import { Route as DeviceRouteImport } from './routes/device'
@@ -22,32 +23,36 @@ import { Route as StartRouteImport } from './routes/start'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as WelcomeRouteImport } from './routes/welcome'
-import { Route as GroupsGroupRouteImport } from './routes/groups.$group'
 import { Route as JoinTokenRouteImport } from './routes/join.$token'
-import { Route as LeaderboardIndexRouteImport } from './routes/leaderboard.index'
-import { Route as LeaderboardSplatRouteImport } from './routes/leaderboard.$'
 import { Route as LeaderboardJoinRouteImport } from './routes/leaderboard.join'
 import { Route as OOrgRouteImport } from './routes/o.$org'
 import { Route as UUsernameRouteImport } from './routes/u.$username'
+import { Route as OpenGroupsIndexRouteImport } from './routes/_open.groups.index'
+import { Route as OpenGroupsGroupRouteImport } from './routes/_open.groups.$group'
+import { Route as OpenLeaderboardSplatRouteImport } from './routes/_open.leaderboard.$'
 import { Route as GroupsJoinTokenRouteImport } from './routes/groups.join.$token'
 import { Route as OOrgIndexRouteImport } from './routes/o.$org.index'
 import { Route as OOrgAccountRouteImport } from './routes/o.$org.account'
 import { Route as OOrgAdminRouteImport } from './routes/o.$org.admin'
 import { Route as OOrgAgentsRouteImport } from './routes/o.$org.agents'
 import { Route as OOrgFoldersRouteImport } from './routes/o.$org.folders'
-import { Route as OOrgLeaderboardRouteImport } from './routes/o.$org.leaderboard'
 import { Route as OOrgMembersRouteImport } from './routes/o.$org.members'
 import { Route as OOrgProgressRouteImport } from './routes/o.$org.progress'
 import { Route as OOrgSettingsRouteImport } from './routes/o.$org.settings'
-import { Route as OOrgGroupsIndexRouteImport } from './routes/o.$org.groups.index'
-import { Route as OOrgGroupsGroupRouteImport } from './routes/o.$org.groups.$group'
+import { Route as OOrgLeaderboardRouteImport } from './routes/o.$org_.leaderboard'
 import { Route as OOrgProjectsProjectRouteImport } from './routes/o.$org.projects.$project'
 import { Route as OOrgTeamsIndexRouteImport } from './routes/o.$org.teams.index'
 import { Route as OOrgTeamsTeamRouteImport } from './routes/o.$org.teams.$team'
+import { Route as OOrgGroupsIndexRouteImport } from './routes/o.$org_.groups.index'
+import { Route as OOrgGroupsGroupRouteImport } from './routes/o.$org_.groups.$group'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OpenRoute = OpenRouteImport.update({
+  id: '/_open',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AboutRoute = AboutRouteImport.update({
@@ -110,24 +115,9 @@ const WelcomeRoute = WelcomeRouteImport.update({
   path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GroupsGroupRoute = GroupsGroupRouteImport.update({
-  id: '/groups/$group',
-  path: '/groups/$group',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const JoinTokenRoute = JoinTokenRouteImport.update({
   id: '/join/$token',
   path: '/join/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LeaderboardIndexRoute = LeaderboardIndexRouteImport.update({
-  id: '/leaderboard/',
-  path: '/leaderboard/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LeaderboardSplatRoute = LeaderboardSplatRouteImport.update({
-  id: '/leaderboard/$',
-  path: '/leaderboard/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LeaderboardJoinRoute = LeaderboardJoinRouteImport.update({
@@ -144,6 +134,21 @@ const UUsernameRoute = UUsernameRouteImport.update({
   id: '/u/$username',
   path: '/u/$username',
   getParentRoute: () => rootRouteImport,
+} as any)
+const OpenGroupsIndexRoute = OpenGroupsIndexRouteImport.update({
+  id: '/groups/',
+  path: '/groups/',
+  getParentRoute: () => OpenRoute,
+} as any)
+const OpenGroupsGroupRoute = OpenGroupsGroupRouteImport.update({
+  id: '/groups/$group',
+  path: '/groups/$group',
+  getParentRoute: () => OpenRoute,
+} as any)
+const OpenLeaderboardSplatRoute = OpenLeaderboardSplatRouteImport.update({
+  id: '/leaderboard/$',
+  path: '/leaderboard/$',
+  getParentRoute: () => OpenRoute,
 } as any)
 const GroupsJoinTokenRoute = GroupsJoinTokenRouteImport.update({
   id: '/groups/join/$token',
@@ -175,11 +180,6 @@ const OOrgFoldersRoute = OOrgFoldersRouteImport.update({
   path: '/folders',
   getParentRoute: () => OOrgRoute,
 } as any)
-const OOrgLeaderboardRoute = OOrgLeaderboardRouteImport.update({
-  id: '/leaderboard',
-  path: '/leaderboard',
-  getParentRoute: () => OOrgRoute,
-} as any)
 const OOrgMembersRoute = OOrgMembersRouteImport.update({
   id: '/members',
   path: '/members',
@@ -195,15 +195,10 @@ const OOrgSettingsRoute = OOrgSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => OOrgRoute,
 } as any)
-const OOrgGroupsIndexRoute = OOrgGroupsIndexRouteImport.update({
-  id: '/groups/',
-  path: '/groups/',
-  getParentRoute: () => OOrgRoute,
-} as any)
-const OOrgGroupsGroupRoute = OOrgGroupsGroupRouteImport.update({
-  id: '/groups/$group',
-  path: '/groups/$group',
-  getParentRoute: () => OOrgRoute,
+const OOrgLeaderboardRoute = OOrgLeaderboardRouteImport.update({
+  id: '/o/$org_/leaderboard',
+  path: '/o/$org/leaderboard',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const OOrgProjectsProjectRoute = OOrgProjectsProjectRouteImport.update({
   id: '/projects/$project',
@@ -220,6 +215,16 @@ const OOrgTeamsTeamRoute = OOrgTeamsTeamRouteImport.update({
   path: '/teams/$team',
   getParentRoute: () => OOrgRoute,
 } as any)
+const OOrgGroupsIndexRoute = OOrgGroupsIndexRouteImport.update({
+  id: '/o/$org_/groups/',
+  path: '/o/$org/groups/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OOrgGroupsGroupRoute = OOrgGroupsGroupRouteImport.update({
+  id: '/o/$org_/groups/$group',
+  path: '/o/$org/groups/$group',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -235,28 +240,28 @@ export interface FileRoutesByFullPath {
   '/unsubscribe': typeof UnsubscribeRoute
   '/verify': typeof VerifyRoute
   '/welcome': typeof WelcomeRoute
-  '/groups/$group': typeof GroupsGroupRoute
   '/join/$token': typeof JoinTokenRoute
-  '/leaderboard/$': typeof LeaderboardSplatRoute
   '/leaderboard/join': typeof LeaderboardJoinRoute
   '/o/$org': typeof OOrgRouteWithChildren
   '/u/$username': typeof UUsernameRoute
-  '/leaderboard/': typeof LeaderboardIndexRoute
+  '/groups/$group': typeof OpenGroupsGroupRoute
+  '/leaderboard/$': typeof OpenLeaderboardSplatRoute
   '/groups/join/$token': typeof GroupsJoinTokenRoute
   '/o/$org/account': typeof OOrgAccountRoute
   '/o/$org/admin': typeof OOrgAdminRoute
   '/o/$org/agents': typeof OOrgAgentsRoute
   '/o/$org/folders': typeof OOrgFoldersRoute
-  '/o/$org/leaderboard': typeof OOrgLeaderboardRoute
   '/o/$org/members': typeof OOrgMembersRoute
   '/o/$org/progress': typeof OOrgProgressRoute
   '/o/$org/settings': typeof OOrgSettingsRoute
+  '/o/$org/leaderboard': typeof OOrgLeaderboardRoute
+  '/groups/': typeof OpenGroupsIndexRoute
   '/o/$org/': typeof OOrgIndexRoute
-  '/o/$org/groups/$group': typeof OOrgGroupsGroupRoute
   '/o/$org/projects/$project': typeof OOrgProjectsProjectRoute
   '/o/$org/teams/$team': typeof OOrgTeamsTeamRoute
-  '/o/$org/groups/': typeof OOrgGroupsIndexRoute
+  '/o/$org/groups/$group': typeof OOrgGroupsGroupRoute
   '/o/$org/teams/': typeof OOrgTeamsIndexRoute
+  '/o/$org/groups/': typeof OOrgGroupsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -272,31 +277,32 @@ export interface FileRoutesByTo {
   '/unsubscribe': typeof UnsubscribeRoute
   '/verify': typeof VerifyRoute
   '/welcome': typeof WelcomeRoute
-  '/groups/$group': typeof GroupsGroupRoute
   '/join/$token': typeof JoinTokenRoute
-  '/leaderboard/$': typeof LeaderboardSplatRoute
   '/leaderboard/join': typeof LeaderboardJoinRoute
   '/u/$username': typeof UUsernameRoute
-  '/leaderboard': typeof LeaderboardIndexRoute
+  '/groups/$group': typeof OpenGroupsGroupRoute
+  '/leaderboard/$': typeof OpenLeaderboardSplatRoute
   '/groups/join/$token': typeof GroupsJoinTokenRoute
   '/o/$org/account': typeof OOrgAccountRoute
   '/o/$org/admin': typeof OOrgAdminRoute
   '/o/$org/agents': typeof OOrgAgentsRoute
   '/o/$org/folders': typeof OOrgFoldersRoute
-  '/o/$org/leaderboard': typeof OOrgLeaderboardRoute
   '/o/$org/members': typeof OOrgMembersRoute
   '/o/$org/progress': typeof OOrgProgressRoute
   '/o/$org/settings': typeof OOrgSettingsRoute
+  '/o/$org/leaderboard': typeof OOrgLeaderboardRoute
+  '/groups': typeof OpenGroupsIndexRoute
   '/o/$org': typeof OOrgIndexRoute
-  '/o/$org/groups/$group': typeof OOrgGroupsGroupRoute
   '/o/$org/projects/$project': typeof OOrgProjectsProjectRoute
   '/o/$org/teams/$team': typeof OOrgTeamsTeamRoute
-  '/o/$org/groups': typeof OOrgGroupsIndexRoute
+  '/o/$org/groups/$group': typeof OOrgGroupsGroupRoute
   '/o/$org/teams': typeof OOrgTeamsIndexRoute
+  '/o/$org/groups': typeof OOrgGroupsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_open': typeof OpenRouteWithChildren
   '/about': typeof AboutRoute
   '/changelog': typeof ChangelogRoute
   '/device': typeof DeviceRoute
@@ -309,28 +315,28 @@ export interface FileRoutesById {
   '/unsubscribe': typeof UnsubscribeRoute
   '/verify': typeof VerifyRoute
   '/welcome': typeof WelcomeRoute
-  '/groups/$group': typeof GroupsGroupRoute
   '/join/$token': typeof JoinTokenRoute
-  '/leaderboard/$': typeof LeaderboardSplatRoute
   '/leaderboard/join': typeof LeaderboardJoinRoute
   '/o/$org': typeof OOrgRouteWithChildren
   '/u/$username': typeof UUsernameRoute
-  '/leaderboard/': typeof LeaderboardIndexRoute
+  '/_open/groups/$group': typeof OpenGroupsGroupRoute
+  '/_open/leaderboard/$': typeof OpenLeaderboardSplatRoute
   '/groups/join/$token': typeof GroupsJoinTokenRoute
   '/o/$org/account': typeof OOrgAccountRoute
   '/o/$org/admin': typeof OOrgAdminRoute
   '/o/$org/agents': typeof OOrgAgentsRoute
   '/o/$org/folders': typeof OOrgFoldersRoute
-  '/o/$org/leaderboard': typeof OOrgLeaderboardRoute
   '/o/$org/members': typeof OOrgMembersRoute
   '/o/$org/progress': typeof OOrgProgressRoute
   '/o/$org/settings': typeof OOrgSettingsRoute
+  '/o/$org_/leaderboard': typeof OOrgLeaderboardRoute
+  '/_open/groups/': typeof OpenGroupsIndexRoute
   '/o/$org/': typeof OOrgIndexRoute
-  '/o/$org/groups/$group': typeof OOrgGroupsGroupRoute
   '/o/$org/projects/$project': typeof OOrgProjectsProjectRoute
   '/o/$org/teams/$team': typeof OOrgTeamsTeamRoute
-  '/o/$org/groups/': typeof OOrgGroupsIndexRoute
+  '/o/$org_/groups/$group': typeof OOrgGroupsGroupRoute
   '/o/$org/teams/': typeof OOrgTeamsIndexRoute
+  '/o/$org_/groups/': typeof OOrgGroupsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -348,28 +354,28 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/verify'
     | '/welcome'
-    | '/groups/$group'
     | '/join/$token'
-    | '/leaderboard/$'
     | '/leaderboard/join'
     | '/o/$org'
     | '/u/$username'
-    | '/leaderboard/'
+    | '/groups/$group'
+    | '/leaderboard/$'
     | '/groups/join/$token'
     | '/o/$org/account'
     | '/o/$org/admin'
     | '/o/$org/agents'
     | '/o/$org/folders'
-    | '/o/$org/leaderboard'
     | '/o/$org/members'
     | '/o/$org/progress'
     | '/o/$org/settings'
+    | '/o/$org/leaderboard'
+    | '/groups/'
     | '/o/$org/'
-    | '/o/$org/groups/$group'
     | '/o/$org/projects/$project'
     | '/o/$org/teams/$team'
-    | '/o/$org/groups/'
+    | '/o/$org/groups/$group'
     | '/o/$org/teams/'
+    | '/o/$org/groups/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -385,30 +391,31 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/verify'
     | '/welcome'
-    | '/groups/$group'
     | '/join/$token'
-    | '/leaderboard/$'
     | '/leaderboard/join'
     | '/u/$username'
-    | '/leaderboard'
+    | '/groups/$group'
+    | '/leaderboard/$'
     | '/groups/join/$token'
     | '/o/$org/account'
     | '/o/$org/admin'
     | '/o/$org/agents'
     | '/o/$org/folders'
-    | '/o/$org/leaderboard'
     | '/o/$org/members'
     | '/o/$org/progress'
     | '/o/$org/settings'
+    | '/o/$org/leaderboard'
+    | '/groups'
     | '/o/$org'
-    | '/o/$org/groups/$group'
     | '/o/$org/projects/$project'
     | '/o/$org/teams/$team'
-    | '/o/$org/groups'
+    | '/o/$org/groups/$group'
     | '/o/$org/teams'
+    | '/o/$org/groups'
   id:
     | '__root__'
     | '/'
+    | '/_open'
     | '/about'
     | '/changelog'
     | '/device'
@@ -421,32 +428,33 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/verify'
     | '/welcome'
-    | '/groups/$group'
     | '/join/$token'
-    | '/leaderboard/$'
     | '/leaderboard/join'
     | '/o/$org'
     | '/u/$username'
-    | '/leaderboard/'
+    | '/_open/groups/$group'
+    | '/_open/leaderboard/$'
     | '/groups/join/$token'
     | '/o/$org/account'
     | '/o/$org/admin'
     | '/o/$org/agents'
     | '/o/$org/folders'
-    | '/o/$org/leaderboard'
     | '/o/$org/members'
     | '/o/$org/progress'
     | '/o/$org/settings'
+    | '/o/$org_/leaderboard'
+    | '/_open/groups/'
     | '/o/$org/'
-    | '/o/$org/groups/$group'
     | '/o/$org/projects/$project'
     | '/o/$org/teams/$team'
-    | '/o/$org/groups/'
+    | '/o/$org_/groups/$group'
     | '/o/$org/teams/'
+    | '/o/$org_/groups/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  OpenRoute: typeof OpenRouteWithChildren
   AboutRoute: typeof AboutRoute
   ChangelogRoute: typeof ChangelogRoute
   DeviceRoute: typeof DeviceRoute
@@ -459,14 +467,14 @@ export interface RootRouteChildren {
   UnsubscribeRoute: typeof UnsubscribeRoute
   VerifyRoute: typeof VerifyRoute
   WelcomeRoute: typeof WelcomeRoute
-  GroupsGroupRoute: typeof GroupsGroupRoute
   JoinTokenRoute: typeof JoinTokenRoute
-  LeaderboardSplatRoute: typeof LeaderboardSplatRoute
   LeaderboardJoinRoute: typeof LeaderboardJoinRoute
   OOrgRoute: typeof OOrgRouteWithChildren
   UUsernameRoute: typeof UUsernameRoute
-  LeaderboardIndexRoute: typeof LeaderboardIndexRoute
   GroupsJoinTokenRoute: typeof GroupsJoinTokenRoute
+  OOrgLeaderboardRoute: typeof OOrgLeaderboardRoute
+  OOrgGroupsGroupRoute: typeof OOrgGroupsGroupRoute
+  OOrgGroupsIndexRoute: typeof OOrgGroupsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -476,6 +484,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_open': {
+      id: '/_open'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof OpenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/about': {
@@ -562,32 +577,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/groups/$group': {
-      id: '/groups/$group'
-      path: '/groups/$group'
-      fullPath: '/groups/$group'
-      preLoaderRoute: typeof GroupsGroupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/join/$token': {
       id: '/join/$token'
       path: '/join/$token'
       fullPath: '/join/$token'
       preLoaderRoute: typeof JoinTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/leaderboard/': {
-      id: '/leaderboard/'
-      path: '/leaderboard'
-      fullPath: '/leaderboard/'
-      preLoaderRoute: typeof LeaderboardIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/leaderboard/$': {
-      id: '/leaderboard/$'
-      path: '/leaderboard/$'
-      fullPath: '/leaderboard/$'
-      preLoaderRoute: typeof LeaderboardSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/leaderboard/join': {
@@ -610,6 +604,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/u/$username'
       preLoaderRoute: typeof UUsernameRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_open/groups/': {
+      id: '/_open/groups/'
+      path: '/groups'
+      fullPath: '/groups/'
+      preLoaderRoute: typeof OpenGroupsIndexRouteImport
+      parentRoute: typeof OpenRoute
+    }
+    '/_open/groups/$group': {
+      id: '/_open/groups/$group'
+      path: '/groups/$group'
+      fullPath: '/groups/$group'
+      preLoaderRoute: typeof OpenGroupsGroupRouteImport
+      parentRoute: typeof OpenRoute
+    }
+    '/_open/leaderboard/$': {
+      id: '/_open/leaderboard/$'
+      path: '/leaderboard/$'
+      fullPath: '/leaderboard/$'
+      preLoaderRoute: typeof OpenLeaderboardSplatRouteImport
+      parentRoute: typeof OpenRoute
     }
     '/groups/join/$token': {
       id: '/groups/join/$token'
@@ -653,13 +668,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OOrgFoldersRouteImport
       parentRoute: typeof OOrgRoute
     }
-    '/o/$org/leaderboard': {
-      id: '/o/$org/leaderboard'
-      path: '/leaderboard'
-      fullPath: '/o/$org/leaderboard'
-      preLoaderRoute: typeof OOrgLeaderboardRouteImport
-      parentRoute: typeof OOrgRoute
-    }
     '/o/$org/members': {
       id: '/o/$org/members'
       path: '/members'
@@ -681,19 +689,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OOrgSettingsRouteImport
       parentRoute: typeof OOrgRoute
     }
-    '/o/$org/groups/': {
-      id: '/o/$org/groups/'
-      path: '/groups'
-      fullPath: '/o/$org/groups/'
-      preLoaderRoute: typeof OOrgGroupsIndexRouteImport
-      parentRoute: typeof OOrgRoute
-    }
-    '/o/$org/groups/$group': {
-      id: '/o/$org/groups/$group'
-      path: '/groups/$group'
-      fullPath: '/o/$org/groups/$group'
-      preLoaderRoute: typeof OOrgGroupsGroupRouteImport
-      parentRoute: typeof OOrgRoute
+    '/o/$org_/leaderboard': {
+      id: '/o/$org_/leaderboard'
+      path: '/o/$org/leaderboard'
+      fullPath: '/o/$org/leaderboard'
+      preLoaderRoute: typeof OOrgLeaderboardRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/o/$org/projects/$project': {
       id: '/o/$org/projects/$project'
@@ -716,23 +717,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OOrgTeamsTeamRouteImport
       parentRoute: typeof OOrgRoute
     }
+    '/o/$org_/groups/': {
+      id: '/o/$org_/groups/'
+      path: '/o/$org/groups'
+      fullPath: '/o/$org/groups/'
+      preLoaderRoute: typeof OOrgGroupsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/o/$org_/groups/$group': {
+      id: '/o/$org_/groups/$group'
+      path: '/o/$org/groups/$group'
+      fullPath: '/o/$org/groups/$group'
+      preLoaderRoute: typeof OOrgGroupsGroupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
+
+interface OpenRouteChildren {
+  OpenGroupsGroupRoute: typeof OpenGroupsGroupRoute
+  OpenLeaderboardSplatRoute: typeof OpenLeaderboardSplatRoute
+  OpenGroupsIndexRoute: typeof OpenGroupsIndexRoute
+}
+
+const OpenRouteChildren: OpenRouteChildren = {
+  OpenGroupsGroupRoute: OpenGroupsGroupRoute,
+  OpenLeaderboardSplatRoute: OpenLeaderboardSplatRoute,
+  OpenGroupsIndexRoute: OpenGroupsIndexRoute,
+}
+
+const OpenRouteWithChildren = OpenRoute._addFileChildren(OpenRouteChildren)
 
 interface OOrgRouteChildren {
   OOrgAccountRoute: typeof OOrgAccountRoute
   OOrgAdminRoute: typeof OOrgAdminRoute
   OOrgAgentsRoute: typeof OOrgAgentsRoute
   OOrgFoldersRoute: typeof OOrgFoldersRoute
-  OOrgLeaderboardRoute: typeof OOrgLeaderboardRoute
   OOrgMembersRoute: typeof OOrgMembersRoute
   OOrgProgressRoute: typeof OOrgProgressRoute
   OOrgSettingsRoute: typeof OOrgSettingsRoute
   OOrgIndexRoute: typeof OOrgIndexRoute
-  OOrgGroupsGroupRoute: typeof OOrgGroupsGroupRoute
   OOrgProjectsProjectRoute: typeof OOrgProjectsProjectRoute
   OOrgTeamsTeamRoute: typeof OOrgTeamsTeamRoute
-  OOrgGroupsIndexRoute: typeof OOrgGroupsIndexRoute
   OOrgTeamsIndexRoute: typeof OOrgTeamsIndexRoute
 }
 
@@ -741,15 +767,12 @@ const OOrgRouteChildren: OOrgRouteChildren = {
   OOrgAdminRoute: OOrgAdminRoute,
   OOrgAgentsRoute: OOrgAgentsRoute,
   OOrgFoldersRoute: OOrgFoldersRoute,
-  OOrgLeaderboardRoute: OOrgLeaderboardRoute,
   OOrgMembersRoute: OOrgMembersRoute,
   OOrgProgressRoute: OOrgProgressRoute,
   OOrgSettingsRoute: OOrgSettingsRoute,
   OOrgIndexRoute: OOrgIndexRoute,
-  OOrgGroupsGroupRoute: OOrgGroupsGroupRoute,
   OOrgProjectsProjectRoute: OOrgProjectsProjectRoute,
   OOrgTeamsTeamRoute: OOrgTeamsTeamRoute,
-  OOrgGroupsIndexRoute: OOrgGroupsIndexRoute,
   OOrgTeamsIndexRoute: OOrgTeamsIndexRoute,
 }
 
@@ -757,6 +780,7 @@ const OOrgRouteWithChildren = OOrgRoute._addFileChildren(OOrgRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  OpenRoute: OpenRouteWithChildren,
   AboutRoute: AboutRoute,
   ChangelogRoute: ChangelogRoute,
   DeviceRoute: DeviceRoute,
@@ -769,14 +793,14 @@ const rootRouteChildren: RootRouteChildren = {
   UnsubscribeRoute: UnsubscribeRoute,
   VerifyRoute: VerifyRoute,
   WelcomeRoute: WelcomeRoute,
-  GroupsGroupRoute: GroupsGroupRoute,
   JoinTokenRoute: JoinTokenRoute,
-  LeaderboardSplatRoute: LeaderboardSplatRoute,
   LeaderboardJoinRoute: LeaderboardJoinRoute,
   OOrgRoute: OOrgRouteWithChildren,
   UUsernameRoute: UUsernameRoute,
-  LeaderboardIndexRoute: LeaderboardIndexRoute,
   GroupsJoinTokenRoute: GroupsJoinTokenRoute,
+  OOrgLeaderboardRoute: OOrgLeaderboardRoute,
+  OOrgGroupsGroupRoute: OOrgGroupsGroupRoute,
+  OOrgGroupsIndexRoute: OOrgGroupsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -106,6 +106,7 @@ func TestLinkPreviews(t *testing.T) {
 		"/leaderboard/kenya/go":      {"Go coders in Kenya", false},
 		"/leaderboard/japan":         {"Top coders in Japan", false},
 		"/u/ada":                     {"Ada <L>’s coding time", false},
+		"/groups":                    {"Code together", false},
 		"/groups/" + open:            {"Join Open gophers", false},
 		"/groups/join/" + link.Token: {"You’re invited to Secret club", true},
 		"/join/" + team.Token:        {"You’re invited to join The Crew", true},
@@ -135,8 +136,12 @@ func TestLinkPreviews(t *testing.T) {
 			t.Errorf("%s: picture %s: %v", path, picture, err)
 		}
 	}
-	for _, picture := range []string{"/share/leaderboard/buy-my-pills.png", "/share/leaderboard/kenya"} {
+	for _, picture := range []string{"/share/leaderboard/buy-my-pills.png", "/share/leaderboard/kenya",
+		"/share/groups/" + open, "/share/groups/" + closed + ".png", "/share/groups/nothing.png"} {
 		anon.must(404, "GET", picture, "")
+	}
+	if anon.must(200, "GET", "/share/groups/"+open+".png", "") == blank.String() {
+		t.Error("a public group has no picture of its own")
 	}
 	// Only a leaderboard with someone on it is drawn.
 	for path, drawn := range map[string]bool{"/share/leaderboard.png": true, "/share/leaderboard/kenya/go.png": true, "/share/leaderboard/japan.png": false} {
@@ -152,7 +157,7 @@ func TestLinkPreviews(t *testing.T) {
 		t.Fatal(err)
 	}
 	const at = "https://time.example"
-	if got, want := strings.Join(urls.Loc, " "), strings.Join([]string{at + "/", at + "/about", at + "/changelog", at + "/help", at + "/leaderboard", at + "/leaderboard/go", at + "/leaderboard/kenya",
+	if got, want := strings.Join(urls.Loc, " "), strings.Join([]string{at + "/", at + "/about", at + "/changelog", at + "/groups", at + "/help", at + "/leaderboard", at + "/leaderboard/go", at + "/leaderboard/kenya",
 		at + "/leaderboard/kenya/go", at + "/u/ada"}, " "); got != want {
 		t.Errorf("sitemap: %s", got)
 	}

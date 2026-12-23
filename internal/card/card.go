@@ -1,6 +1,6 @@
 // Package card draws the picture that chat apps and social networks show for
-// a link to a leaderboard: 1200 by 630 pixels, in the colours of the dark
-// theme. All other links have fixed pictures, from scripts/share-pictures.mjs.
+// a link to a leaderboard or a group: 1200 by 630 pixels, in the colours of
+// the dark theme. All other links have fixed pictures, from scripts/share-pictures.mjs.
 package card
 
 import (
@@ -67,10 +67,12 @@ func Clean(s, instead string) string {
 }
 
 // PNG draws the card.
-func (c Card) PNG() ([]byte, error) {
+func (c Card) PNG() ([]byte, error) { return render(c.paint) }
+
+func render(paint func(*painter)) ([]byte, error) {
 	p := &painter{img: image.NewRGBA(image.Rect(0, 0, Width, Height))}
 	draw.Draw(p.img, p.img.Bounds(), image.NewUniform(paper), image.Point{}, draw.Src)
-	c.paint(p)
+	paint(p)
 	if p.err != nil {
 		return nil, p.err
 	}
