@@ -103,6 +103,8 @@ what a release contains.
 - **The description** follows [the template](.github/pull_request_template.md).
   "What changes", "Why" and "How it was tested" can't be empty.
 - **Say what you didn't test**, and what could go wrong.
+- **Add your name** to the About page with your first change, at the end of the
+  list in [web/src/lib/project.ts](web/src/lib/project.ts).
 
 To check a title and description the way CI does:
 

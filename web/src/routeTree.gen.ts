@@ -10,8 +10,10 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AboutRouteImport } from './routes/about'
 import { Route as DeviceRouteImport } from './routes/device'
 import { Route as ForgotRouteImport } from './routes/forgot'
+import { Route as HelpRouteImport } from './routes/help'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NewRouteImport } from './routes/new'
 import { Route as ResetRouteImport } from './routes/reset'
@@ -46,6 +48,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DeviceRoute = DeviceRouteImport.update({
   id: '/device',
   path: '/device',
@@ -54,6 +61,11 @@ const DeviceRoute = DeviceRouteImport.update({
 const ForgotRoute = ForgotRouteImport.update({
   id: '/forgot',
   path: '/forgot',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HelpRoute = HelpRouteImport.update({
+  id: '/help',
+  path: '/help',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -199,8 +211,10 @@ const OOrgTeamsTeamRoute = OOrgTeamsTeamRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/device': typeof DeviceRoute
   '/forgot': typeof ForgotRoute
+  '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
   '/reset': typeof ResetRoute
@@ -232,8 +246,10 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/device': typeof DeviceRoute
   '/forgot': typeof ForgotRoute
+  '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
   '/reset': typeof ResetRoute
@@ -265,8 +281,10 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/device': typeof DeviceRoute
   '/forgot': typeof ForgotRoute
+  '/help': typeof HelpRoute
   '/login': typeof LoginRoute
   '/new': typeof NewRoute
   '/reset': typeof ResetRoute
@@ -300,8 +318,10 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
     | '/device'
     | '/forgot'
+    | '/help'
     | '/login'
     | '/new'
     | '/reset'
@@ -333,8 +353,10 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
     | '/device'
     | '/forgot'
+    | '/help'
     | '/login'
     | '/new'
     | '/reset'
@@ -365,8 +387,10 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/about'
     | '/device'
     | '/forgot'
+    | '/help'
     | '/login'
     | '/new'
     | '/reset'
@@ -399,8 +423,10 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AboutRoute: typeof AboutRoute
   DeviceRoute: typeof DeviceRoute
   ForgotRoute: typeof ForgotRoute
+  HelpRoute: typeof HelpRoute
   LoginRoute: typeof LoginRoute
   NewRoute: typeof NewRoute
   ResetRoute: typeof ResetRoute
@@ -427,6 +453,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/device': {
       id: '/device'
       path: '/device'
@@ -439,6 +472,13 @@ declare module '@tanstack/react-router' {
       path: '/forgot'
       fullPath: '/forgot'
       preLoaderRoute: typeof ForgotRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/help': {
+      id: '/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof HelpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -676,8 +716,10 @@ const OOrgRouteWithChildren = OOrgRoute._addFileChildren(OOrgRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AboutRoute: AboutRoute,
   DeviceRoute: DeviceRoute,
   ForgotRoute: ForgotRoute,
+  HelpRoute: HelpRoute,
   LoginRoute: LoginRoute,
   NewRoute: NewRoute,
   ResetRoute: ResetRoute,

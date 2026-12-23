@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { Chip } from '@/components/base/badges/chip'
 import { Button } from '@/components/base/buttons/button'
 import { Kbd } from '@/components/base/kbd/kbd'
+import { GitHubLink } from '../../components/github'
 import { Wordmark } from '../../components/logo'
 import { PersonAvatar } from '../../components/person-avatar'
 import { SourceNote } from '../../components/source-note'
@@ -104,6 +105,7 @@ export function Shell({
             >
               {THEME_LABEL[theme]}
             </Button>
+            <GitHubLink />
             <Button variant="ghost" size="small" onClick={signOut}>
               Sign out
             </Button>

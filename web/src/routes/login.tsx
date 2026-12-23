@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, redirect, useNavigate, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
+import { SiteNav } from '../components/site-nav'
 import { SourceNote } from '../components/source-note'
 import { AuthPage } from '../components/ui/auth-page'
 import { FormError } from '../components/ui/feedback'
@@ -78,26 +79,29 @@ function Login() {
     ...(config.key_sign_in ? [{ value: 'key' as const, label: 'API key' }] : []),
   ]
   return (
-    <AuthPage
-      title={mode === 'signup' ? 'Create your account' : 'Sign in'}
-      intro={<p>Time tracking for the editor you already use.</p>}
-      after={<SourceNote />}
-    >
-      <OutsideSignIn providers={config.providers} passkeys={config.passkeys && passkeysWork()} onIn={goIn} />
-      <FormError center>{error && (OUTSIDE_ERRORS[error] ?? 'Sign-in didn’t work. Try again.')}</FormError>
-      {reset && (
-        <p role="status" className="small text-center">
-          Your password is changed, and every device was signed out. Sign in with the new one.
-        </p>
-      )}
-      <Segmented label="How to sign in" value={mode} onChange={setMode} options={modes} />
-      <CredentialsForm
-        key={mode}
-        mode={mode}
-        canReset={config.email}
-        onOutcome={(o) => (o === 'in' ? goIn() : 'newKey' in o ? begin(o.newKey) : setChallenge(o.challenge))}
-      />
-      {config.demo && <DemoPanel demo={config.demo} />}
-    </AuthPage>
+    <>
+      <SiteNav />
+      <AuthPage
+        title={mode === 'signup' ? 'Create your account' : 'Sign in'}
+        intro={<p>Time tracking for the editor you already use.</p>}
+        after={<SourceNote />}
+      >
+        <OutsideSignIn providers={config.providers} passkeys={config.passkeys && passkeysWork()} onIn={goIn} />
+        <FormError center>{error && (OUTSIDE_ERRORS[error] ?? 'Sign-in didn’t work. Try again.')}</FormError>
+        {reset && (
+          <p role="status" className="small text-center">
+            Your password is changed, and every device was signed out. Sign in with the new one.
+          </p>
+        )}
+        <Segmented label="How to sign in" value={mode} onChange={setMode} options={modes} />
+        <CredentialsForm
+          key={mode}
+          mode={mode}
+          canReset={config.email}
+          onOutcome={(o) => (o === 'in' ? goIn() : 'newKey' in o ? begin(o.newKey) : setChallenge(o.challenge))}
+        />
+        {config.demo && <DemoPanel demo={config.demo} />}
+      </AuthPage>
+    </>
   )
 }

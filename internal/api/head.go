@@ -43,6 +43,13 @@ func homeHead() pageHead {
 		}}
 }
 
+// textHead is for the pages that only hold words.
+func textHead(at, title, about string) pageHead {
+	h := homeHead()
+	h.title, h.description, h.path, h.data = title, about, at, nil
+	return h
+}
+
 func hiddenHead() pageHead {
 	h := homeHead()
 	h.title, h.path, h.data, h.hidden = "TimeCodin", "", nil, true
@@ -53,6 +60,12 @@ func (s *Server) head(r *http.Request) pageHead {
 	p := path.Clean(r.URL.Path)
 	if p == "/" || p == "/login" { // signed out, the first leads to the second
 		return homeHead()
+	}
+	switch p {
+	case "/about":
+		return textHead(p, "About", "What TimeCodin is, who makes it, and how to help. "+homeAbout)
+	case "/help":
+		return textHead(p, "Help", "How to connect your editor, why your time may not show up, how it is counted, and what TimeCodin sends.")
 	}
 	if rest, ok := strings.CutPrefix(p, "/leaderboard"); ok && (rest == "" || rest[0] == '/') {
 		return boardHead(rest)
